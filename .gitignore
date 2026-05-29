@@ -1,0 +1,6 @@
+.DS_Store
+.Rhistory
+tcgdex_fr_export/
+supabase_schema.sql
+export_tcgdex_fr.py
+build_booster_app_data.py

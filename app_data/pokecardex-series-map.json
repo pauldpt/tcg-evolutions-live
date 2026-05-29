@@ -1,0 +1,1732 @@
+{
+  "source": {
+    "url": "https://www.pokecardex.com/fr/series",
+    "extractedAt": "2026-05-27T12:19:28.573Z",
+    "series": 246,
+    "matchedCollections": 115
+  },
+  "series": [
+    {
+      "code": "CRI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CRI.png",
+      "name": "Chaos Ascendant",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CRI.png",
+      "url": "https://www.pokecardex.com/series/CRI"
+    },
+    {
+      "code": "POR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POR.png",
+      "name": "Équilibre Parfait",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POR.png",
+      "url": "https://www.pokecardex.com/series/POR"
+    },
+    {
+      "code": "ASC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ASC.png",
+      "name": "Héros Transcendants",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ASC.png",
+      "url": "https://www.pokecardex.com/series/ASC"
+    },
+    {
+      "code": "PFL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PFL.png",
+      "name": "Flammes Fantasmagoriques",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PFL.png",
+      "url": "https://www.pokecardex.com/series/PFL"
+    },
+    {
+      "code": "MEG",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MEG.png",
+      "name": "Méga-Évolution",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MEG.png",
+      "url": "https://www.pokecardex.com/series/MEG"
+    },
+    {
+      "code": "MEE",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MEE.png",
+      "name": "Énergies Méga-Évolution",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MEE.png",
+      "url": "https://www.pokecardex.com/series/MEE"
+    },
+    {
+      "code": "MEP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MEP.png",
+      "name": "Promos Méga-Évolution",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MEP.png",
+      "url": "https://www.pokecardex.com/series/MEP"
+    },
+    {
+      "code": "BLK",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BLK.png",
+      "name": "Foudre Noire",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BLK.png",
+      "url": "https://www.pokecardex.com/series/BLK"
+    },
+    {
+      "code": "WHT",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WHT.png",
+      "name": "Flamme Blanche",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WHT.png",
+      "url": "https://www.pokecardex.com/series/WHT"
+    },
+    {
+      "code": "DRI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DRI.png",
+      "name": "Rivalités Destinées",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DRI.png",
+      "url": "https://www.pokecardex.com/series/DRI"
+    },
+    {
+      "code": "JTG",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/JTG.png",
+      "name": "Aventures Ensemble",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/JTG.png",
+      "url": "https://www.pokecardex.com/series/JTG"
+    },
+    {
+      "code": "PRE",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRE.png",
+      "name": "Évolutions Prismatiques",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRE.png",
+      "url": "https://www.pokecardex.com/series/PRE"
+    },
+    {
+      "code": "SSP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SSP.png",
+      "name": "Étincelles Déferlantes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SSP.png",
+      "url": "https://www.pokecardex.com/series/SSP"
+    },
+    {
+      "code": "SCR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SCR.png",
+      "name": "Couronne Stellaire",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SCR.png",
+      "url": "https://www.pokecardex.com/series/SCR"
+    },
+    {
+      "code": "SFA",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SFA.png",
+      "name": "Fable Nébuleuse",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SFA.png",
+      "url": "https://www.pokecardex.com/series/SFA"
+    },
+    {
+      "code": "TWM",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TWM.png",
+      "name": "Mascarade Crépusculaire",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TWM.png",
+      "url": "https://www.pokecardex.com/series/TWM"
+    },
+    {
+      "code": "TEF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TEF.png",
+      "name": "Forces Temporelles",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TEF.png",
+      "url": "https://www.pokecardex.com/series/TEF"
+    },
+    {
+      "code": "PAF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PAF.png",
+      "name": "Destinées de Paldea",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PAF.png",
+      "url": "https://www.pokecardex.com/series/PAF"
+    },
+    {
+      "code": "PAR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PAR.png",
+      "name": "Faille Paradoxe",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PAR.png",
+      "url": "https://www.pokecardex.com/series/PAR"
+    },
+    {
+      "code": "MEW",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MEW.png",
+      "name": "151",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MEW.png",
+      "url": "https://www.pokecardex.com/series/MEW"
+    },
+    {
+      "code": "OBF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/OBF.png",
+      "name": "Flammes Obsidiennes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/OBF.png",
+      "url": "https://www.pokecardex.com/series/OBF"
+    },
+    {
+      "code": "PAL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PAL.png",
+      "name": "Évolutions à Paldea",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PAL.png",
+      "url": "https://www.pokecardex.com/series/PAL"
+    },
+    {
+      "code": "SVI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SVI.png",
+      "name": "Écarlate et Violet",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SVI.png",
+      "url": "https://www.pokecardex.com/series/SVI"
+    },
+    {
+      "code": "SVE",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SVE.png",
+      "name": "Énergies Écarlate et Violet",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SVE.png",
+      "url": "https://www.pokecardex.com/series/SVE"
+    },
+    {
+      "code": "SVP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SVP.png",
+      "name": "Promos Écarlate et Violet",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SVP.png",
+      "url": "https://www.pokecardex.com/series/SVP"
+    },
+    {
+      "code": "CRZ",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CRZ.png",
+      "name": "Zénith Suprême",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CRZ.png",
+      "url": "https://www.pokecardex.com/series/CRZ"
+    },
+    {
+      "code": "SIT",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SIT.png",
+      "name": "Tempête Argentée",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SIT.png",
+      "url": "https://www.pokecardex.com/series/SIT"
+    },
+    {
+      "code": "LOR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/LOR.png",
+      "name": "Origine Perdue",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/LOR.png",
+      "url": "https://www.pokecardex.com/series/LOR"
+    },
+    {
+      "code": "PGO",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PGO.png",
+      "name": "Pokémon GO",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PGO.png",
+      "url": "https://www.pokecardex.com/series/PGO"
+    },
+    {
+      "code": "ASR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ASR.png",
+      "name": "Astres Radieux",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ASR.png",
+      "url": "https://www.pokecardex.com/series/ASR"
+    },
+    {
+      "code": "BRS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BRS.png",
+      "name": "Stars Étincelantes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BRS.png",
+      "url": "https://www.pokecardex.com/series/BRS"
+    },
+    {
+      "code": "FST",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/FST.png",
+      "name": "Poing de Fusion",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/FST.png",
+      "url": "https://www.pokecardex.com/series/FST"
+    },
+    {
+      "code": "CEL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CEL.png",
+      "name": "Célébrations",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CEL.png",
+      "url": "https://www.pokecardex.com/series/CEL"
+    },
+    {
+      "code": "EVS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/EVS.png",
+      "name": "Évolution Céleste",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/EVS.png",
+      "url": "https://www.pokecardex.com/series/EVS"
+    },
+    {
+      "code": "CRE",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CRE.png",
+      "name": "Règne de Glace",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CRE.png",
+      "url": "https://www.pokecardex.com/series/CRE"
+    },
+    {
+      "code": "SWSH5",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SWSH5.png",
+      "name": "Styles de Combat",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SWSH5.png",
+      "url": "https://www.pokecardex.com/series/SWSH5"
+    },
+    {
+      "code": "SWSH45",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SWSH45.png",
+      "name": "Destinées Radieuses",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SWSH45.png",
+      "url": "https://www.pokecardex.com/series/SWSH45"
+    },
+    {
+      "code": "SWSH4",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SWSH4.png",
+      "name": "Voltage Éclatant",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SWSH4.png",
+      "url": "https://www.pokecardex.com/series/SWSH4"
+    },
+    {
+      "code": "SWSH35",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SWSH35.png",
+      "name": "La Voie du Maître",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SWSH35.png",
+      "url": "https://www.pokecardex.com/series/SWSH35"
+    },
+    {
+      "code": "SWSH3",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SWSH3.png",
+      "name": "Ténèbres Embrasées",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SWSH3.png",
+      "url": "https://www.pokecardex.com/series/SWSH3"
+    },
+    {
+      "code": "SWSH2",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SWSH2.png",
+      "name": "Clash des Rebelles",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SWSH2.png",
+      "url": "https://www.pokecardex.com/series/SWSH2"
+    },
+    {
+      "code": "SWSH1",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SWSH1.png",
+      "name": "Épée et Bouclier",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SWSH1.png",
+      "url": "https://www.pokecardex.com/series/SWSH1"
+    },
+    {
+      "code": "PRSWSH",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRSWSH.png",
+      "name": "Promos Épée et Bouclier",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRSWSH.png",
+      "url": "https://www.pokecardex.com/series/PRSWSH"
+    },
+    {
+      "code": "SM12",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM12.png",
+      "name": "Éclipse Cosmique",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM12.png",
+      "url": "https://www.pokecardex.com/series/SM12"
+    },
+    {
+      "code": "SM115",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM115.png",
+      "name": "Destinées Occultes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM115.png",
+      "url": "https://www.pokecardex.com/series/SM115"
+    },
+    {
+      "code": "SM11",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM11.png",
+      "name": "Harmonie des Esprits",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM11.png",
+      "url": "https://www.pokecardex.com/series/SM11"
+    },
+    {
+      "code": "SM10",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM10.png",
+      "name": "Alliance Infaillible",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM10.png",
+      "url": "https://www.pokecardex.com/series/SM10"
+    },
+    {
+      "code": "SM09",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM09.png",
+      "name": "Duo de Choc",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM09.png",
+      "url": "https://www.pokecardex.com/series/SM09"
+    },
+    {
+      "code": "SM08",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM08.png",
+      "name": "Tonnerre Perdu",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM08.png",
+      "url": "https://www.pokecardex.com/series/SM08"
+    },
+    {
+      "code": "SM75",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM75.png",
+      "name": "Majesté des Dragons",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM75.png",
+      "url": "https://www.pokecardex.com/series/SM75"
+    },
+    {
+      "code": "SM07",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM07.png",
+      "name": "Tempête Céleste",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM07.png",
+      "url": "https://www.pokecardex.com/series/SM07"
+    },
+    {
+      "code": "SM06",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM06.png",
+      "name": "Lumière Interdite",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM06.png",
+      "url": "https://www.pokecardex.com/series/SM06"
+    },
+    {
+      "code": "SM05",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM05.png",
+      "name": "Ultra-Prisme",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM05.png",
+      "url": "https://www.pokecardex.com/series/SM05"
+    },
+    {
+      "code": "SM04",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM04.png",
+      "name": "Invasion Carmin",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM04.png",
+      "url": "https://www.pokecardex.com/series/SM04"
+    },
+    {
+      "code": "SLE",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SLE.png",
+      "name": "Légendes Brillantes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SLE.png",
+      "url": "https://www.pokecardex.com/series/SLE"
+    },
+    {
+      "code": "SM03",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM03.png",
+      "name": "Ombres Ardentes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM03.png",
+      "url": "https://www.pokecardex.com/series/SM03"
+    },
+    {
+      "code": "SM02",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM02.png",
+      "name": "Gardiens Ascendants",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM02.png",
+      "url": "https://www.pokecardex.com/series/SM02"
+    },
+    {
+      "code": "SM01",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SM01.png",
+      "name": "Soleil et Lune",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SM01.png",
+      "url": "https://www.pokecardex.com/series/SM01"
+    },
+    {
+      "code": "PRSM",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRSM.png",
+      "name": "Promos Soleil et Lune",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRSM.png",
+      "url": "https://www.pokecardex.com/series/PRSM"
+    },
+    {
+      "code": "EVO",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/EVO.png",
+      "name": "Évolutions",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/EVO.png",
+      "url": "https://www.pokecardex.com/series/EVO"
+    },
+    {
+      "code": "STS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/STS.png",
+      "name": "Offensive Vapeur",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/STS.png",
+      "url": "https://www.pokecardex.com/series/STS"
+    },
+    {
+      "code": "FAC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/FAC.png",
+      "name": "Impact des Destins",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/FAC.png",
+      "url": "https://www.pokecardex.com/series/FAC"
+    },
+    {
+      "code": "GNR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/GNR.png",
+      "name": "Générations",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/GNR.png",
+      "url": "https://www.pokecardex.com/series/GNR"
+    },
+    {
+      "code": "BKP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BKP.png",
+      "name": "Rupture Turbo",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BKP.png",
+      "url": "https://www.pokecardex.com/series/BKP"
+    },
+    {
+      "code": "BKT",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BKT.png",
+      "name": "Impulsion Turbo",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BKT.png",
+      "url": "https://www.pokecardex.com/series/BKT"
+    },
+    {
+      "code": "AOR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/AOR.png",
+      "name": "Origines Antiques",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/AOR.png",
+      "url": "https://www.pokecardex.com/series/AOR"
+    },
+    {
+      "code": "ROS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ROS.png",
+      "name": "Ciel Rugissant",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ROS.png",
+      "url": "https://www.pokecardex.com/series/ROS"
+    },
+    {
+      "code": "DCR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DCR.png",
+      "name": "Double Danger",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DCR.png",
+      "url": "https://www.pokecardex.com/series/DCR"
+    },
+    {
+      "code": "PRC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRC.png",
+      "name": "Primo-Choc",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRC.png",
+      "url": "https://www.pokecardex.com/series/PRC"
+    },
+    {
+      "code": "PHF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PHF.png",
+      "name": "Vigueur Spectrale",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PHF.png",
+      "url": "https://www.pokecardex.com/series/PHF"
+    },
+    {
+      "code": "FFI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/FFI.png",
+      "name": "Poings Furieux",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/FFI.png",
+      "url": "https://www.pokecardex.com/series/FFI"
+    },
+    {
+      "code": "FLF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/FLF.png",
+      "name": "Étincelles",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/FLF.png",
+      "url": "https://www.pokecardex.com/series/FLF"
+    },
+    {
+      "code": "XY",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/XY.png",
+      "name": "XY",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/XY.png",
+      "url": "https://www.pokecardex.com/series/XY"
+    },
+    {
+      "code": "KSS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/KSS.png",
+      "name": "Bienvenue à Kalos",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/KSS.png",
+      "url": "https://www.pokecardex.com/series/KSS"
+    },
+    {
+      "code": "PRXY",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRXY.png",
+      "name": "Promos X&Y",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRXY.png",
+      "url": "https://www.pokecardex.com/series/PRXY"
+    },
+    {
+      "code": "LTR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/LTR.png",
+      "name": "Legendary Treasures",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/LTR.png",
+      "url": "https://www.pokecardex.com/series/LTR"
+    },
+    {
+      "code": "PLB",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PLB.png",
+      "name": "Explosion Plasma",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PLB.png",
+      "url": "https://www.pokecardex.com/series/PLB"
+    },
+    {
+      "code": "PLF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PLF.png",
+      "name": "Glaciation Plasma",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PLF.png",
+      "url": "https://www.pokecardex.com/series/PLF"
+    },
+    {
+      "code": "PLS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PLS.png",
+      "name": "Tempête Plasma",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PLS.png",
+      "url": "https://www.pokecardex.com/series/PLS"
+    },
+    {
+      "code": "BCR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BCR.png",
+      "name": "Frontières Franchies",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BCR.png",
+      "url": "https://www.pokecardex.com/series/BCR"
+    },
+    {
+      "code": "DRV",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DRV.png",
+      "name": "Coffre des Dragons",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DRV.png",
+      "url": "https://www.pokecardex.com/series/DRV"
+    },
+    {
+      "code": "DRX",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DRX.png",
+      "name": "Dragons Exaltés",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DRX.png",
+      "url": "https://www.pokecardex.com/series/DRX"
+    },
+    {
+      "code": "DEX",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DEX.png",
+      "name": "Explorateurs Obscurs",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DEX.png",
+      "url": "https://www.pokecardex.com/series/DEX"
+    },
+    {
+      "code": "NXD",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/NXD.png",
+      "name": "Destinées Futures",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/NXD.png",
+      "url": "https://www.pokecardex.com/series/NXD"
+    },
+    {
+      "code": "NVI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/NVI.png",
+      "name": "Nobles Victoires",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/NVI.png",
+      "url": "https://www.pokecardex.com/series/NVI"
+    },
+    {
+      "code": "EPO",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/EPO.png",
+      "name": "Pouvoirs Émergents",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/EPO.png",
+      "url": "https://www.pokecardex.com/series/EPO"
+    },
+    {
+      "code": "BLW",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BLW.png",
+      "name": "Noir et Blanc",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BLW.png",
+      "url": "https://www.pokecardex.com/series/BLW"
+    },
+    {
+      "code": "PRBW",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRBW.png",
+      "name": "Promos Black Star Noir & Blanc",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRBW.png",
+      "url": "https://www.pokecardex.com/series/PRBW"
+    },
+    {
+      "code": "CL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CL.png",
+      "name": "L'appel des légendes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CL.png",
+      "url": "https://www.pokecardex.com/series/CL"
+    },
+    {
+      "code": "TM",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TM.png",
+      "name": "HS : Triomphe",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TM.png",
+      "url": "https://www.pokecardex.com/series/TM"
+    },
+    {
+      "code": "UD",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/UD.png",
+      "name": "HS : Indomptable",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/UD.png",
+      "url": "https://www.pokecardex.com/series/UD"
+    },
+    {
+      "code": "UL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/UL.png",
+      "name": "HS : Déchaînement",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/UL.png",
+      "url": "https://www.pokecardex.com/series/UL"
+    },
+    {
+      "code": "HGSS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/HGSS.png",
+      "name": "HeartGold SoulSilver",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/HGSS.png",
+      "url": "https://www.pokecardex.com/series/HGSS"
+    },
+    {
+      "code": "PRHS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRHS.png",
+      "name": "Promos Black Star HeartGold SoulSilver",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRHS.png",
+      "url": "https://www.pokecardex.com/series/PRHS"
+    },
+    {
+      "code": "AR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/AR.png",
+      "name": "Platine : Arceus",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/AR.png",
+      "url": "https://www.pokecardex.com/series/AR"
+    },
+    {
+      "code": "SV",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SV.png",
+      "name": "Platine : Vainqueurs Suprêmes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SV.png",
+      "url": "https://www.pokecardex.com/series/SV"
+    },
+    {
+      "code": "RR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/RR.png",
+      "name": "Platine : Rivaux Émergeants",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/RR.png",
+      "url": "https://www.pokecardex.com/series/RR"
+    },
+    {
+      "code": "PT",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PT.png",
+      "name": "Platine",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PT.png",
+      "url": "https://www.pokecardex.com/series/PT"
+    },
+    {
+      "code": "SF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SF.png",
+      "name": "Diamant & Perle : Tempête",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SF.png",
+      "url": "https://www.pokecardex.com/series/SF"
+    },
+    {
+      "code": "LA",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/LA.png",
+      "name": "Diamant & Perle : Eveil des Légendes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/LA.png",
+      "url": "https://www.pokecardex.com/series/LA"
+    },
+    {
+      "code": "MD",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MD.png",
+      "name": "Diamant & Perle : Aube Majestueuse",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MD.png",
+      "url": "https://www.pokecardex.com/series/MD"
+    },
+    {
+      "code": "GE",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/GE.png",
+      "name": "Diamant & Perle : Duels au Sommet",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/GE.png",
+      "url": "https://www.pokecardex.com/series/GE"
+    },
+    {
+      "code": "SW",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SW.png",
+      "name": "Diamant & Perle : Merveilles Secrètes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SW.png",
+      "url": "https://www.pokecardex.com/series/SW"
+    },
+    {
+      "code": "MT",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MT.png",
+      "name": "Diamant & Perle : Trésors Mystérieux",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MT.png",
+      "url": "https://www.pokecardex.com/series/MT"
+    },
+    {
+      "code": "DP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DP.png",
+      "name": "Diamant & Perle",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DP.png",
+      "url": "https://www.pokecardex.com/series/DP"
+    },
+    {
+      "code": "PRDP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRDP.png",
+      "name": "Promos Black Star DP",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRDP.png",
+      "url": "https://www.pokecardex.com/series/PRDP"
+    },
+    {
+      "code": "PK",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PK.png",
+      "name": "EX : Gardiens du Pouvoir",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PK.png",
+      "url": "https://www.pokecardex.com/series/PK"
+    },
+    {
+      "code": "DF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DF.png",
+      "name": "EX : Île des Dragons",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DF.png",
+      "url": "https://www.pokecardex.com/series/DF"
+    },
+    {
+      "code": "CG",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CG.png",
+      "name": "EX : Gardiens de Cristal",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CG.png",
+      "url": "https://www.pokecardex.com/series/CG"
+    },
+    {
+      "code": "HP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/HP.png",
+      "name": "EX : Fantômes Holon",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/HP.png",
+      "url": "https://www.pokecardex.com/series/HP"
+    },
+    {
+      "code": "LM",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/LM.png",
+      "name": "EX : Créateurs de Légendes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/LM.png",
+      "url": "https://www.pokecardex.com/series/LM"
+    },
+    {
+      "code": "DS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DS.png",
+      "name": "EX : Espèces Delta",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DS.png",
+      "url": "https://www.pokecardex.com/series/DS"
+    },
+    {
+      "code": "UF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/UF.png",
+      "name": "EX : Forces Cachées",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/UF.png",
+      "url": "https://www.pokecardex.com/series/UF"
+    },
+    {
+      "code": "EM",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/EM.png",
+      "name": "EX : Émeraude",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/EM.png",
+      "url": "https://www.pokecardex.com/series/EM"
+    },
+    {
+      "code": "DX",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DX.png",
+      "name": "EX : Deoxys",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DX.png",
+      "url": "https://www.pokecardex.com/series/DX"
+    },
+    {
+      "code": "TRR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TRR.png",
+      "name": "EX : Team Rocket Returns",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TRR.png",
+      "url": "https://www.pokecardex.com/series/TRR"
+    },
+    {
+      "code": "RFVF",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/RFVF.png",
+      "name": "EX : Rouge Feu & Vert Feuille",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/RFVF.png",
+      "url": "https://www.pokecardex.com/series/RFVF"
+    },
+    {
+      "code": "HL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/HL.png",
+      "name": "EX : Légendes Oubliées",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/HL.png",
+      "url": "https://www.pokecardex.com/series/HL"
+    },
+    {
+      "code": "TMTA",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TMTA.png",
+      "name": "EX : Team Magma VS Team Aqua",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TMTA.png",
+      "url": "https://www.pokecardex.com/series/TMTA"
+    },
+    {
+      "code": "DR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DR.png",
+      "name": "EX : Dragon",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DR.png",
+      "url": "https://www.pokecardex.com/series/DR"
+    },
+    {
+      "code": "SS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SS.png",
+      "name": "EX : Tempête de Sable",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SS.png",
+      "url": "https://www.pokecardex.com/series/SS"
+    },
+    {
+      "code": "RS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/RS.png",
+      "name": "EX : Rubis & Saphir",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/RS.png",
+      "url": "https://www.pokecardex.com/series/RS"
+    },
+    {
+      "code": "PRNI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRNI.png",
+      "name": "Black Star Nintendo",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRNI.png",
+      "url": "https://www.pokecardex.com/series/PRNI"
+    },
+    {
+      "code": "SK",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SK.png",
+      "name": "Skyridge",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SK.png",
+      "url": "https://www.pokecardex.com/series/SK"
+    },
+    {
+      "code": "AQ",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/AQ.png",
+      "name": "Aquapolis",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/AQ.png",
+      "url": "https://www.pokecardex.com/series/AQ"
+    },
+    {
+      "code": "EX",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/EX.png",
+      "name": "Expedition",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/EX.png",
+      "url": "https://www.pokecardex.com/series/EX"
+    },
+    {
+      "code": "LC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/LC.png",
+      "name": "Legendary Collection",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/LC.png",
+      "url": "https://www.pokecardex.com/series/LC"
+    },
+    {
+      "code": "N4",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/N4.png",
+      "name": "Neo Destiny",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/N4.png",
+      "url": "https://www.pokecardex.com/series/N4"
+    },
+    {
+      "code": "NR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/NR.png",
+      "name": "Neo Revelation",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/NR.png",
+      "url": "https://www.pokecardex.com/series/NR"
+    },
+    {
+      "code": "ND",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ND.png",
+      "name": "Neo Discovery",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ND.png",
+      "url": "https://www.pokecardex.com/series/ND"
+    },
+    {
+      "code": "NG",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/NG.png",
+      "name": "Neo Genesis",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/NG.png",
+      "url": "https://www.pokecardex.com/series/NG"
+    },
+    {
+      "code": "GC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/GC.png",
+      "name": "Gym Challenge",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/GC.png",
+      "url": "https://www.pokecardex.com/series/GC"
+    },
+    {
+      "code": "GH",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/GH.png",
+      "name": "Gym Heroes",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/GH.png",
+      "url": "https://www.pokecardex.com/series/GH"
+    },
+    {
+      "code": "TR",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TR.png",
+      "name": "Team Rocket",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TR.png",
+      "url": "https://www.pokecardex.com/series/TR"
+    },
+    {
+      "code": "BS2",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BS2.png",
+      "name": "Base Set 2",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BS2.png",
+      "url": "https://www.pokecardex.com/series/BS2"
+    },
+    {
+      "code": "FO",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/FO.png",
+      "name": "Fossile",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/FO.png",
+      "url": "https://www.pokecardex.com/series/FO"
+    },
+    {
+      "code": "JU",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/JU.png",
+      "name": "Jungle",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/JU.png",
+      "url": "https://www.pokecardex.com/series/JU"
+    },
+    {
+      "code": "BS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BS.png",
+      "name": "Set de base",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BS.png",
+      "url": "https://www.pokecardex.com/series/BS"
+    },
+    {
+      "code": "PRWC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRWC.png",
+      "name": "Promo Black Star Wizards Of The Coast",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRWC.png",
+      "url": "https://www.pokecardex.com/series/PRWC"
+    },
+    {
+      "code": "TOT24",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TOT24.png",
+      "name": "Trick or Trade 2024",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TOT24.png",
+      "url": "https://www.pokecardex.com/series/TOT24"
+    },
+    {
+      "code": "CLB",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CLB.png",
+      "name": "TCG Classic Blastoise & Suicune",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CLB.png",
+      "url": "https://www.pokecardex.com/series/CLB"
+    },
+    {
+      "code": "CLC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CLC.png",
+      "name": "TCG Classic Charizard & Ho-Oh",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CLC.png",
+      "url": "https://www.pokecardex.com/series/CLC"
+    },
+    {
+      "code": "CLV",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CLV.png",
+      "name": "TCG Classic Venusaur & Lugia",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CLV.png",
+      "url": "https://www.pokecardex.com/series/CLV"
+    },
+    {
+      "code": "TOT23",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TOT23.png",
+      "name": "Trick or Trade 2023",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TOT23.png",
+      "url": "https://www.pokecardex.com/series/TOT23"
+    },
+    {
+      "code": "TOT22",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TOT22.png",
+      "name": "Trick or Trade 2022",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TOT22.png",
+      "url": "https://www.pokecardex.com/series/TOT22"
+    },
+    {
+      "code": "FUTSAL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/FUTSAL.png",
+      "name": "Pokémon Futsal Collection",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/FUTSAL.png",
+      "url": "https://www.pokecardex.com/series/FUTSAL"
+    },
+    {
+      "code": "DPK",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/DPK.png",
+      "name": "Détective Pikachu",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/DPK.png",
+      "url": "https://www.pokecardex.com/series/DPK"
+    },
+    {
+      "code": "TPCI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TPCI.png",
+      "name": "TPCi Black Star Promo",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TPCI.png",
+      "url": "https://www.pokecardex.com/series/TPCI"
+    },
+    {
+      "code": "PRAL",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRAL.png",
+      "name": "Promos Alternative",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRAL.png",
+      "url": "https://www.pokecardex.com/series/PRAL"
+    },
+    {
+      "code": "RUM",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/RUM.png",
+      "name": "Rumble set",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/RUM.png",
+      "url": "https://www.pokecardex.com/series/RUM"
+    },
+    {
+      "code": "PCP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PCP.png",
+      "name": "Poké Card Creator Pack",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PCP.png",
+      "url": "https://www.pokecardex.com/series/PCP"
+    },
+    {
+      "code": "SI",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/SI.png",
+      "name": "Southern Islands",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/SI.png",
+      "url": "https://www.pokecardex.com/series/SI"
+    },
+    {
+      "code": "UPC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/UPC.png",
+      "name": "Promos non numérotées",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/UPC.png",
+      "url": "https://www.pokecardex.com/series/UPC"
+    },
+    {
+      "code": "WBP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WBP.png",
+      "name": "WOTC Best Promos",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WBP.png",
+      "url": "https://www.pokecardex.com/series/WBP"
+    },
+    {
+      "code": "BXT",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/BXT.png",
+      "name": "Box Topper",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/BXT.png",
+      "url": "https://www.pokecardex.com/series/BXT"
+    },
+    {
+      "code": "PRZP",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PRZP.png",
+      "name": "Pack Récompense",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PRZP.png",
+      "url": "https://www.pokecardex.com/series/PRZP"
+    },
+    {
+      "code": "POP9",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP9.png",
+      "name": "POP 9",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP9.png",
+      "url": "https://www.pokecardex.com/series/POP9"
+    },
+    {
+      "code": "POP8",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP8.png",
+      "name": "POP 8",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP8.png",
+      "url": "https://www.pokecardex.com/series/POP8"
+    },
+    {
+      "code": "POP7",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP7.png",
+      "name": "POP 7",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP7.png",
+      "url": "https://www.pokecardex.com/series/POP7"
+    },
+    {
+      "code": "POP6",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP6.png",
+      "name": "POP 6",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP6.png",
+      "url": "https://www.pokecardex.com/series/POP6"
+    },
+    {
+      "code": "POP5",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP5.png",
+      "name": "POP 5",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP5.png",
+      "url": "https://www.pokecardex.com/series/POP5"
+    },
+    {
+      "code": "POP4",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP4.png",
+      "name": "POP 4",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP4.png",
+      "url": "https://www.pokecardex.com/series/POP4"
+    },
+    {
+      "code": "POP3",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP3.png",
+      "name": "POP 3",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP3.png",
+      "url": "https://www.pokecardex.com/series/POP3"
+    },
+    {
+      "code": "POP2",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP2.png",
+      "name": "POP 2",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP2.png",
+      "url": "https://www.pokecardex.com/series/POP2"
+    },
+    {
+      "code": "POP1",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/POP1.png",
+      "name": "POP 1",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/POP1.png",
+      "url": "https://www.pokecardex.com/series/POP1"
+    },
+    {
+      "code": "JUMBO",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/JUMBO.png",
+      "name": "Jumbo",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/JUMBO.png",
+      "url": "https://www.pokecardex.com/series/JUMBO"
+    },
+    {
+      "code": "ADC3-D",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC3-D.png",
+      "name": "Académie de Combat 2024 (Deck Darkrai)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC3-D.png",
+      "url": "https://www.pokecardex.com/series/ADC3-D"
+    },
+    {
+      "code": "ADC3-P",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC3-P.png",
+      "name": "Académie de Combat 2024 (Deck Pikachu)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC3-P.png",
+      "url": "https://www.pokecardex.com/series/ADC3-P"
+    },
+    {
+      "code": "ADC3-C",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC3-C.png",
+      "name": "Académie de Combat 2024 (Deck Carmadura)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC3-C.png",
+      "url": "https://www.pokecardex.com/series/ADC3-C"
+    },
+    {
+      "code": "MFB23",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MFB23.png",
+      "name": "Mon Premier Combat",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MFB23.png",
+      "url": "https://www.pokecardex.com/series/MFB23"
+    },
+    {
+      "code": "ADC2-E",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC2-E.png",
+      "name": "Académie de Combat 2022 (Deck Évoli)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC2-E.png",
+      "url": "https://www.pokecardex.com/series/ADC2-E"
+    },
+    {
+      "code": "ADC2-P",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC2-P.png",
+      "name": "Académie de Combat 2022 (Deck Pikachu)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC2-P.png",
+      "url": "https://www.pokecardex.com/series/ADC2-P"
+    },
+    {
+      "code": "ADC2-C",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC2-C.png",
+      "name": "Académie de Combat 2022 (Deck Pyrobut)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC2-C.png",
+      "url": "https://www.pokecardex.com/series/ADC2-C"
+    },
+    {
+      "code": "ADC-M",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC-M.png",
+      "name": "Académie de Combat (Deck Mewtwo)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC-M.png",
+      "url": "https://www.pokecardex.com/series/ADC-M"
+    },
+    {
+      "code": "ADC-P",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC-P.png",
+      "name": "Académie de Combat (Deck Pikachu)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC-P.png",
+      "url": "https://www.pokecardex.com/series/ADC-P"
+    },
+    {
+      "code": "ADC-D",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ADC-D.png",
+      "name": "Académie de Combat (Deck Dracaufeu)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ADC-D.png",
+      "url": "https://www.pokecardex.com/series/ADC-D"
+    },
+    {
+      "code": "TK11-S",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK11-S.png",
+      "name": "SL Kit du Dresseur (Sablaireau d'Alola)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK11-S.png",
+      "url": "https://www.pokecardex.com/series/TK11-S"
+    },
+    {
+      "code": "TK11-F",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK11-F.png",
+      "name": "SL Kit du Dresseur (Feunard d'Alola)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK11-F.png",
+      "url": "https://www.pokecardex.com/series/TK11-F"
+    },
+    {
+      "code": "TK10-R",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK10-R.png",
+      "name": "SL Kit du Dresseur (Raichu d'Alola)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK10-R.png",
+      "url": "https://www.pokecardex.com/series/TK10-R"
+    },
+    {
+      "code": "TK10-L",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK10-L.png",
+      "name": "SL Kit du Dresseur (Lougaroc)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK10-L.png",
+      "url": "https://www.pokecardex.com/series/TK10-L"
+    },
+    {
+      "code": "TK9-S",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK9-S.png",
+      "name": "XY Trainer Kit (Suicune)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK9-S.png",
+      "url": "https://www.pokecardex.com/series/TK9-S"
+    },
+    {
+      "code": "TK9-P",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK9-P.png",
+      "name": "XY Trainer Kit (Pikachu Catcheur)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK9-P.png",
+      "url": "https://www.pokecardex.com/series/TK9-P"
+    },
+    {
+      "code": "TK8-LO",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK8-LO.png",
+      "name": "XY Trainer Kit (Latios)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK8-LO.png",
+      "url": "https://www.pokecardex.com/series/TK8-LO"
+    },
+    {
+      "code": "TK8-LA",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK8-LA.png",
+      "name": "XY Trainer Kit (Latias)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK8-LA.png",
+      "url": "https://www.pokecardex.com/series/TK8-LA"
+    },
+    {
+      "code": "TK7-G",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK7-G.png",
+      "name": "XY Trainer Kit (Grodoudou)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK7-G.png",
+      "url": "https://www.pokecardex.com/series/TK7-G"
+    },
+    {
+      "code": "TK7-S",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK7-S.png",
+      "name": "XY Trainer Kit (Scalproie)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK7-S.png",
+      "url": "https://www.pokecardex.com/series/TK7-S"
+    },
+    {
+      "code": "TK6-B",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK6-B.png",
+      "name": "XY Kit du Dresseur (Bruyverne)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK6-B.png",
+      "url": "https://www.pokecardex.com/series/TK6-B"
+    },
+    {
+      "code": "TK6-N",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK6-N.png",
+      "name": "XY Kit du Dresseur (Nymphali)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK6-N.png",
+      "url": "https://www.pokecardex.com/series/TK6-N"
+    },
+    {
+      "code": "TK5-M",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK5-M.png",
+      "name": "N&B Kit du Dresseur (Minotaupe)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK5-M.png",
+      "url": "https://www.pokecardex.com/series/TK5-M"
+    },
+    {
+      "code": "TK5-Z",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK5-Z.png",
+      "name": "N&B Kit du Dresseur (Zoroark)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK5-Z.png",
+      "url": "https://www.pokecardex.com/series/TK5-Z"
+    },
+    {
+      "code": "TK4-R",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK4-R.png",
+      "name": "HS Kit du Dresseur (Raichu)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK4-R.png",
+      "url": "https://www.pokecardex.com/series/TK4-R"
+    },
+    {
+      "code": "TK4-L",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK4-L.png",
+      "name": "HS Kit du Dresseur (Léviator)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK4-L.png",
+      "url": "https://www.pokecardex.com/series/TK4-L"
+    },
+    {
+      "code": "TK3-M",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK3-M.png",
+      "name": "D&P Kit Dresseur (Manaphy)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK3-M.png",
+      "url": "https://www.pokecardex.com/series/TK3-M"
+    },
+    {
+      "code": "TK3-L",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK3-L.png",
+      "name": "D&P Kit Dresseur (Lucario)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK3-L.png",
+      "url": "https://www.pokecardex.com/series/TK3-L"
+    },
+    {
+      "code": "TK2-P",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK2-P.png",
+      "name": "EX Kit Dresseur (Posipi)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK2-P.png",
+      "url": "https://www.pokecardex.com/series/TK2-P"
+    },
+    {
+      "code": "TK2-N",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK2-N.png",
+      "name": "EX Kit Dresseur (Negapi)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK2-N.png",
+      "url": "https://www.pokecardex.com/series/TK2-N"
+    },
+    {
+      "code": "TK1-LO",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK1-LO.png",
+      "name": "EX Kit Dresseur (Latios)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK1-LO.png",
+      "url": "https://www.pokecardex.com/series/TK1-LO"
+    },
+    {
+      "code": "TK1-LA",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TK1-LA.png",
+      "name": "EX Kit Dresseur (Latias)",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TK1-LA.png",
+      "url": "https://www.pokecardex.com/series/TK1-LA"
+    },
+    {
+      "code": "WC24",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC24.png",
+      "name": "World Championships 2024",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC24.png",
+      "url": "https://www.pokecardex.com/series/WC24"
+    },
+    {
+      "code": "WC23",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC23.png",
+      "name": "World Championships 2023",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC23.png",
+      "url": "https://www.pokecardex.com/series/WC23"
+    },
+    {
+      "code": "WC22",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC22.png",
+      "name": "World Championships 2022",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC22.png",
+      "url": "https://www.pokecardex.com/series/WC22"
+    },
+    {
+      "code": "WC19",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC19.png",
+      "name": "World Championships 2019",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC19.png",
+      "url": "https://www.pokecardex.com/series/WC19"
+    },
+    {
+      "code": "WC18",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC18.png",
+      "name": "World Championships 2018",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC18.png",
+      "url": "https://www.pokecardex.com/series/WC18"
+    },
+    {
+      "code": "WC17",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC17.png",
+      "name": "World Championships 2017",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC17.png",
+      "url": "https://www.pokecardex.com/series/WC17"
+    },
+    {
+      "code": "WC16",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC16.png",
+      "name": "World Championships 2016",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC16.png",
+      "url": "https://www.pokecardex.com/series/WC16"
+    },
+    {
+      "code": "WC15",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC15.png",
+      "name": "World Championships 2015",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC15.png",
+      "url": "https://www.pokecardex.com/series/WC15"
+    },
+    {
+      "code": "WC14",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC14.png",
+      "name": "World Championships 2014",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC14.png",
+      "url": "https://www.pokecardex.com/series/WC14"
+    },
+    {
+      "code": "WC13",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC13.png",
+      "name": "World Championships 2013",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC13.png",
+      "url": "https://www.pokecardex.com/series/WC13"
+    },
+    {
+      "code": "WC12",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC12.png",
+      "name": "World Championships 2012",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC12.png",
+      "url": "https://www.pokecardex.com/series/WC12"
+    },
+    {
+      "code": "WC11",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC11.png",
+      "name": "World Championships 2011",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC11.png",
+      "url": "https://www.pokecardex.com/series/WC11"
+    },
+    {
+      "code": "WC10",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC10.png",
+      "name": "World Championships 2010",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC10.png",
+      "url": "https://www.pokecardex.com/series/WC10"
+    },
+    {
+      "code": "WC09",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC09.png",
+      "name": "World Championships 2009",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC09.png",
+      "url": "https://www.pokecardex.com/series/WC09"
+    },
+    {
+      "code": "WC08",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC08.png",
+      "name": "World Championships 2008",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC08.png",
+      "url": "https://www.pokecardex.com/series/WC08"
+    },
+    {
+      "code": "WC07",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC07.png",
+      "name": "World Championships 2007",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC07.png",
+      "url": "https://www.pokecardex.com/series/WC07"
+    },
+    {
+      "code": "WC06",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC06.png",
+      "name": "World Championships 2006",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC06.png",
+      "url": "https://www.pokecardex.com/series/WC06"
+    },
+    {
+      "code": "WC05",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC05.png",
+      "name": "World Championships 2005",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC05.png",
+      "url": "https://www.pokecardex.com/series/WC05"
+    },
+    {
+      "code": "WC04",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/WC04.png",
+      "name": "World Championships 2004",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/WC04.png",
+      "url": "https://www.pokecardex.com/series/WC04"
+    },
+    {
+      "code": "M24",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/M24.png",
+      "name": "Promo McDonald's 2024",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/M24.png",
+      "url": "https://www.pokecardex.com/series/M24"
+    },
+    {
+      "code": "M23",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/M23.png",
+      "name": "Promo McDonald's 2023",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/M23.png",
+      "url": "https://www.pokecardex.com/series/M23"
+    },
+    {
+      "code": "MC11US",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC11US.png",
+      "name": "Promo McDonald's 2022",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC11US.png",
+      "url": "https://www.pokecardex.com/series/MC11US"
+    },
+    {
+      "code": "MC10US",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC10US.png",
+      "name": "Promo McDonald's 2021",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC10US.png",
+      "url": "https://www.pokecardex.com/series/MC10US"
+    },
+    {
+      "code": "MC9",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC9.png",
+      "name": "Promo McDonald's 2019",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC9.png",
+      "url": "https://www.pokecardex.com/series/MC9"
+    },
+    {
+      "code": "MC9US",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC9US.png",
+      "name": "Promo McDonald's 2019 - USA",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC9US.png",
+      "url": "https://www.pokecardex.com/series/MC9US"
+    },
+    {
+      "code": "MC8US",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC8US.png",
+      "name": "Promo McDonald's 2018 - USA",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC8US.png",
+      "url": "https://www.pokecardex.com/series/MC8US"
+    },
+    {
+      "code": "MC8",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC8.png",
+      "name": "Promo McDonald's 2018",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC8.png",
+      "url": "https://www.pokecardex.com/series/MC8"
+    },
+    {
+      "code": "MC7",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC7.png",
+      "name": "Promo McDonald's 2017",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC7.png",
+      "url": "https://www.pokecardex.com/series/MC7"
+    },
+    {
+      "code": "MC6",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC6.png",
+      "name": "Promo McDonald's 2016",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC6.png",
+      "url": "https://www.pokecardex.com/series/MC6"
+    },
+    {
+      "code": "MC5",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC5.png",
+      "name": "Promo McDonald's 2015",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC5.png",
+      "url": "https://www.pokecardex.com/series/MC5"
+    },
+    {
+      "code": "MC4",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC4.png",
+      "name": "Promo McDonald's 2014",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC4.png",
+      "url": "https://www.pokecardex.com/series/MC4"
+    },
+    {
+      "code": "MC3",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC3.png",
+      "name": "Promo McDonald's 2013",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC3.png",
+      "url": "https://www.pokecardex.com/series/MC3"
+    },
+    {
+      "code": "MC2",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC2.png",
+      "name": "Promo McDonald's 2012",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC2.png",
+      "url": "https://www.pokecardex.com/series/MC2"
+    },
+    {
+      "code": "MC1",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/MC1.png",
+      "name": "Promo McDonald's 2011",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/MC1.png",
+      "url": "https://www.pokecardex.com/series/MC1"
+    },
+    {
+      "code": "CP25",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CP25.png",
+      "name": "Calendrier des Fêtes 2025",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CP25.png",
+      "url": "https://www.pokecardex.com/series/CP25"
+    },
+    {
+      "code": "CP24",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CP24.png",
+      "name": "Calendrier des Fêtes 2024",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CP24.png",
+      "url": "https://www.pokecardex.com/series/CP24"
+    },
+    {
+      "code": "CP23",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CP23.png",
+      "name": "Calendrier des Fêtes 2023",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CP23.png",
+      "url": "https://www.pokecardex.com/series/CP23"
+    },
+    {
+      "code": "CP22",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CP22.png",
+      "name": "Holiday Calendar 2022",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CP22.png",
+      "url": "https://www.pokecardex.com/series/CP22"
+    },
+    {
+      "code": "NRGY",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/NRGY.png",
+      "name": "Énergies",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/NRGY.png",
+      "url": "https://www.pokecardex.com/series/NRGY"
+    },
+    {
+      "code": "ARTAC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/ARTAC.png",
+      "name": "Art Academy",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/ARTAC.png",
+      "url": "https://www.pokecardex.com/series/ARTAC"
+    },
+    {
+      "code": "CP10",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CP10.png",
+      "name": "Calendrier Pokémon 2010",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CP10.png",
+      "url": "https://www.pokecardex.com/series/CP10"
+    },
+    {
+      "code": "CP09",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/CP09.png",
+      "name": "Calendrier Pokémon 2009",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/CP09.png",
+      "url": "https://www.pokecardex.com/series/CP09"
+    },
+    {
+      "code": "JFC",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/JFC.png",
+      "name": "Premier Défi",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/JFC.png",
+      "url": "https://www.pokecardex.com/series/JFC"
+    },
+    {
+      "code": "PWC98",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PWC98.png",
+      "name": "Pikachu World Collection 2000",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PWC98.png",
+      "url": "https://www.pokecardex.com/series/PWC98"
+    },
+    {
+      "code": "TOPPS",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/TOPPS.png",
+      "name": "Topps",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/TOPPS.png",
+      "url": "https://www.pokecardex.com/series/TOPPS"
+    },
+    {
+      "code": "PWC10",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/PWC10.png",
+      "name": "Pikachu World Collection 2010",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/PWC10.png",
+      "url": "https://www.pokecardex.com/series/PWC10"
+    },
+    {
+      "code": "LMN6",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/LMN6.png",
+      "name": "Lamincards 2006",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/LMN6.png",
+      "url": "https://www.pokecardex.com/series/LMN6"
+    },
+    {
+      "code": "LMN5",
+      "logo": "https://pokecardex.b-cdn.net/assets/images/logos/LMN5.png",
+      "name": "Lamincards 2005",
+      "symbol": "https://pokecardex.b-cdn.net/assets/images/symboles/LMN5.png",
+      "url": "https://www.pokecardex.com/series/LMN5"
+    }
+  ]
+}

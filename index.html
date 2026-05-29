@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TCG Evolutions</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="profile-strip">
+          <div class="avatar">P</div>
+          <div>
+            <strong>Niveau <span id="playerLevel">1</span></strong>
+            <span><b id="playerXp">0</b>/<b id="nextXp">100</b> XP • <b id="coins">0</b></span>
+          </div>
+        </div>
+
+        <nav class="app-tabs" aria-label="Navigation">
+          <button class="tab-button active" type="button" data-view="opener">Booster</button>
+          <button class="tab-button" type="button" data-view="sets">Séries</button>
+          <button class="tab-button" type="button" data-view="inventory">Inventaire</button>
+          <button class="tab-button" type="button" data-view="collection">Collection</button>
+          <button class="tab-button" type="button" data-view="trade">Trade</button>
+          <button class="tab-button" type="button" data-view="history">Historique</button>
+        </nav>
+      </aside>
+
+      <section class="arena view-panel active" data-panel="opener">
+        <header class="arena-header">
+          <div>
+            <span id="setMeta" class="kicker">Chargement</span>
+            <h2 id="setTitle">Préparation du booster</h2>
+          </div>
+          <div class="score-strip">
+            <div>
+              <span>Booster</span>
+              <strong id="packsOpened">0</strong>
+            </div>
+            <div>
+              <span>Dernier booster</span>
+              <strong id="totalValue">0.00 €</strong>
+            </div>
+            <div>
+              <span>Meilleur pull</span>
+              <strong id="bestPull">--</strong>
+            </div>
+          </div>
+        </header>
+
+        <section class="booster-stage">
+          <div class="pack-zone">
+            <div class="pack-card" id="packArt">
+              <div class="pack-glow"></div>
+              <span id="packSet">Collection</span>
+              <strong id="packPrice">--</strong>
+              <small>Prix booster</small>
+            </div>
+
+            <div class="pack-controls">
+              <button id="openPack" class="primary-button" type="button" disabled>Ouvrir un booster</button>
+              <button id="openTen" class="ghost-button" type="button" disabled>Ouvrir x10</button>
+              <div id="packPriceNote" class="pack-price-note">--</div>
+              <div id="moneyError" class="money-error" role="alert"></div>
+              <button id="clearSession" class="ghost-button" type="button">Reset session</button>
+            </div>
+          </div>
+
+          <section class="results-section opening-panel">
+            <div class="section-heading">
+              <h3>Aperçu</h3>
+              <span id="packValue">0.00 €</span>
+            </div>
+            <div id="packResults" class="card-grid"></div>
+          </section>
+
+          <div class="rules-panel">
+            <div class="section-heading">
+              <strong>Meilleures cartes à obtenir</strong>
+              <small id="collectionProgress" class="hidden-count">0/0</small>
+            </div>
+            <div id="rarityRates" class="rate-grid possible-grid"></div>
+          </div>
+        </section>
+      </section>
+
+      <section class="sets-view view-panel" data-panel="sets">
+        <header class="view-header">
+          <span>Séries</span>
+          <strong id="setCount">0</strong>
+        </header>
+        <div class="toolbar sets-toolbar">
+          <input id="collectionSearch" type="search" placeholder="Chercher une série" autocomplete="off" />
+          <select id="sortCollections" aria-label="Tri collections">
+            <option value="name">Nom</option>
+            <option value="priceAsc">Prix booster ↑</option>
+            <option value="priceDesc">Prix booster ↓</option>
+            <option value="owned">Progression</option>
+            <option value="cards">Cartes</option>
+            <option value="unlocked">Débloquées</option>
+          </select>
+        </div>
+        <div id="collectionList" class="collection-list"></div>
+      </section>
+
+      <section class="collection-view view-panel" data-panel="inventory">
+        <header class="view-header">
+          <span>Mes cartes</span>
+          <strong id="binderProgress">0 carte</strong>
+        </header>
+        <div class="collection-filter inventory-filter">
+          <input id="cardSearch" type="search" placeholder="Chercher une carte" autocomplete="off" />
+          <select id="cardSort" aria-label="Tri des cartes obtenues">
+            <option value="rarity">Rareté</option>
+            <option value="type">Type</option>
+            <option value="duplicates">Doublons</option>
+            <option value="priceAsc">Prix ↑</option>
+            <option value="priceDesc">Prix ↓</option>
+            <option value="name">Nom</option>
+          </select>
+          <select id="cardTypeFilter" aria-label="Filtre par type">
+            <option value="">Tous types</option>
+            <option value="plante">Plante</option>
+            <option value="feu">Feu</option>
+            <option value="eau">Eau</option>
+            <option value="electrique">Électrique</option>
+            <option value="psy">Psy</option>
+            <option value="combat">Combat / Terre</option>
+            <option value="obscurite">Obscurité</option>
+            <option value="metal">Métal</option>
+            <option value="dragon">Dragon</option>
+            <option value="incolore">Incolore</option>
+            <option value="dresseur">Dresseur</option>
+            <option value="energie">Énergie</option>
+          </select>
+          <select id="cardRarityFilter" aria-label="Filtre par rareté">
+            <option value="">Toutes raretés</option>
+            <option value="common">Communes</option>
+            <option value="holo">Holo / Rare</option>
+            <option value="v">V / EX / GX</option>
+            <option value="vmax">VMAX / VSTAR</option>
+            <option value="illustration">Illustration</option>
+            <option value="rainbow">Arc-en-ciel / Secret</option>
+            <option value="hyper">Hyper / Gold</option>
+          </select>
+          <select id="cardDuplicateFilter" aria-label="Filtre doublons">
+            <option value="">Toutes quantités</option>
+            <option value="dupes">Doublons seulement</option>
+            <option value="single">Uniques seulement</option>
+          </select>
+        </div>
+        <div id="binderGrid" class="owned-grid"></div>
+      </section>
+
+      <section class="collection-view view-panel" data-panel="collection">
+        <header class="view-header">
+          <span id="fullCollectionTitle">Collection</span>
+          <strong id="fullCollectionProgress">0/0</strong>
+        </header>
+        <div class="collection-filter">
+          <button id="collectionBack" class="ghost-button collection-back hidden" type="button">Séries</button>
+          <input id="fullCollectionSearch" type="search" placeholder="Chercher une série ou une carte" autocomplete="off" />
+          <select id="fullCollectionSort" aria-label="Tri collection complète">
+            <option value="name">Nom</option>
+            <option value="owned">Progression</option>
+            <option value="cards">Cartes</option>
+            <option value="level">Niveau</option>
+            <option value="rarity">Rareté</option>
+            <option value="missing">Manquantes</option>
+            <option value="priceDesc">Prix ↓</option>
+          </select>
+        </div>
+        <div id="fullCollectionGrid" class="owned-grid collection-dex"></div>
+      </section>
+
+      <section class="trade-view view-panel" data-panel="trade">
+        <header class="view-header">
+          <span>Trade</span>
+          <strong id="tradeStatus">0 carte</strong>
+        </header>
+        <section class="live-trade-panel">
+          <div>
+            <strong id="liveTradeTitle">Trade direct</strong>
+            <span id="liveTradeStatus">Appuie sur Rechercher pour rejoindre le lobby.</span>
+          </div>
+          <div class="live-trade-actions">
+            <button id="findLiveTrade" class="primary-button" type="button">Rechercher un trade</button>
+          </div>
+        </section>
+        <div class="trade-layout">
+          <section class="trade-panel">
+            <h3>Ton offre</h3>
+            <label class="stake-control trade-money">
+              <span>Crédits</span>
+              <input id="tradeCoins" type="number" min="0" step="1" value="0" inputmode="decimal" />
+              <b>€</b>
+            </label>
+            <div id="tradeSelected" class="trade-selected"></div>
+            <div class="collection-filter trade-search">
+              <input id="tradeSearch" type="search" placeholder="Chercher une carte à déposer" autocomplete="off" />
+            </div>
+            <div id="tradeCards" class="owned-grid trade-card-grid"></div>
+          </section>
+          <section class="trade-panel">
+            <h3>Session en direct</h3>
+            <div id="liveTradeRoom" class="live-trade-room">
+              <p>Aucune session active.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="history-view view-panel" data-panel="history">
+        <header class="view-header">
+          <span>Meilleurs boosters</span>
+          <strong id="historyCount">0 série</strong>
+        </header>
+        <div id="historyGrid" class="history-grid"></div>
+      </section>
+
+    </main>
+
+    <div id="cardModal" class="card-modal hidden">
+      <div class="modal-card">
+        <button id="closeModal" type="button">×</button>
+        <div id="modalContent"></div>
+      </div>
+    </div>
+
+    <div id="revealOverlay" class="reveal-overlay hidden">
+      <button id="closeReveal" class="close-reveal" type="button" aria-label="Fermer l'ouverture">×</button>
+      <div class="reveal-burst"></div>
+      <div id="revealCounter" class="reveal-counter">1/10</div>
+      <div id="revealStage" class="reveal-stage"></div>
+      <div class="tap-hint">Appuie pour révéler la suite</div>
+    </div>
+
+    <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
+    <script src="game.js"></script>
+  </body>
+</html>
