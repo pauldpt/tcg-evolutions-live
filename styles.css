@@ -4449,3 +4449,169 @@ input {
     max-height: min(60dvh, 433px) !important;
   }
 }
+
+/* Hard stop for chase-card stacking and smoother loading/reveal. */
+.loading {
+  background:
+    linear-gradient(rgba(245, 249, 255, .78), rgba(235, 244, 255, .82)),
+    url("pokemon fond filli.png") center / cover no-repeat !important;
+  color: #263650 !important;
+  font-size: clamp(1.15rem, 2vw, 1.75rem) !important;
+  letter-spacing: 0 !important;
+}
+
+.loading::after {
+  content: "";
+  width: min(280px, 62vw);
+  height: 8px;
+  margin-top: 72px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #61c0ff, #8069ff, #58d7a8);
+  box-shadow: 0 14px 34px rgba(74, 118, 220, .25);
+  animation: loadingPulse 900ms ease-in-out infinite alternate;
+}
+
+@keyframes loadingPulse {
+  from { transform: scaleX(.72); opacity: .62; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+.rules-panel {
+  container-type: inline-size;
+}
+
+.possible-grid {
+  grid-template-columns: repeat(auto-fill, minmax(124px, 124px)) !important;
+  grid-auto-rows: 176px !important;
+  grid-auto-flow: row dense !important;
+  justify-content: center !important;
+  align-content: start !important;
+  gap: 18px !important;
+  overflow: auto !important;
+  content-visibility: visible !important;
+  contain: layout paint !important;
+}
+
+.possible-card {
+  width: 124px !important;
+  height: 176px !important;
+  min-width: 124px !important;
+  min-height: 176px !important;
+  max-width: 124px !important;
+  max-height: 176px !important;
+  aspect-ratio: auto !important;
+  align-self: start !important;
+  justify-self: center !important;
+  overflow: hidden !important;
+}
+
+.possible-thumb,
+.possible-card img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.possible-thumb img,
+.possible-card img {
+  object-fit: contain !important;
+}
+
+.pack-logo {
+  position: relative;
+  z-index: 3;
+  display: block;
+  width: min(78%, 340px);
+  max-height: 56%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 24px rgba(42, 54, 88, .16));
+}
+
+.pack-logo[hidden] {
+  display: none !important;
+}
+
+.pack-card[data-has-logo="true"]::before {
+  display: none !important;
+}
+
+.open-pack-logo {
+  position: relative;
+  z-index: 2;
+  width: 72%;
+  max-height: 34%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 20px rgba(35, 48, 80, .18));
+}
+
+.rare-suspense {
+  width: min(88vw, 430px) !important;
+  min-height: min(70dvh, 610px) !important;
+  gap: 0 !important;
+}
+
+.suspense-aura {
+  position: absolute;
+  inset: 10%;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, rgba(255,255,255,.86), transparent 58%),
+    conic-gradient(from 0deg, rgba(93, 204, 255, .55), rgba(255, 221, 90, .58), rgba(255, 97, 188, .5), rgba(93, 204, 255, .55));
+  filter: blur(12px);
+  opacity: .72;
+  animation: suspenseSpin 1.8s linear infinite;
+}
+
+.suspense-fragments {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(58vw, 292px);
+  aspect-ratio: 63 / 88;
+  border-radius: 22px;
+  overflow: hidden;
+  filter: drop-shadow(0 28px 48px rgba(45, 64, 120, .24));
+}
+
+.suspense-fragments i {
+  display: block;
+  background:
+    var(--card-art) calc(var(--x) * -100%) calc(var(--y) * -100%) / 300% 300% no-repeat,
+    linear-gradient(145deg, rgba(95, 196, 255, .86), rgba(133, 102, 255, .84));
+  opacity: calc(.55 + var(--suspense-progress) * .45);
+  animation: fragmentSettle 560ms cubic-bezier(.18, .86, .22, 1) both;
+  animation-delay: calc(var(--i) * 22ms);
+}
+
+.rare-suspense.legendary .suspense-fragments {
+  filter: drop-shadow(0 30px 58px rgba(255, 92, 188, .26));
+}
+
+@keyframes fragmentSettle {
+  from {
+    opacity: .2;
+    transform: translate(var(--tx), var(--ty)) scale(.84) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@container (max-width: 720px) {
+  .possible-grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 92px)) !important;
+    grid-auto-rows: 131px !important;
+    gap: 12px !important;
+  }
+
+  .possible-card {
+    width: 92px !important;
+    height: 131px !important;
+    min-width: 92px !important;
+    min-height: 131px !important;
+    max-width: 92px !important;
+    max-height: 131px !important;
+  }
+}

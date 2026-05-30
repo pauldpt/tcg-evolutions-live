@@ -37,6 +37,7 @@ const ui = {
   moneyError: document.getElementById("moneyError"),
   packSet: document.getElementById("packSet"),
   packArt: document.getElementById("packArt"),
+  packLogo: document.getElementById("packLogo"),
   openPack: document.getElementById("openPack"),
   openTen: document.getElementById("openTen"),
   clearSession: document.getElementById("clearSession"),
@@ -332,6 +333,7 @@ function effectiveRarityScore(card) {
 }
 
 async function init() {
+  ui.loading.textContent = "Chargement des données...";
   const response = await fetch(DATA_URL);
   if (!response.ok) throw new Error(`Dataset introuvable: ${response.status}`);
   state.data = await response.json();
@@ -347,10 +349,12 @@ async function init() {
 
   loadSave();
   state.selectedSet = pickDefaultCollection();
+  await preloadInitialAssets();
+  ui.loading.textContent = "Préparation de l'interface...";
+  renderAll();
   ui.loading.classList.add("hidden");
   ui.openPack.disabled = false;
   ui.openTen.disabled = false;
-  renderAll();
   window.setInterval(() => {
     refreshVisiblePrices().catch((error) => console.warn("Prix live indisponible", error));
   }, 120000);
@@ -450,6 +454,10 @@ function renderSelectedCollection(options = {}) {
   const logo = set.logo || set.symbol || "";
   ui.packArt.dataset.hasLogo = logo ? "true" : "false";
   ui.packArt.style.setProperty("--set-logo", logo ? `url("${logo}")` : "none");
+  if (ui.packLogo) {
+    ui.packLogo.src = logo || "";
+    ui.packLogo.hidden = !logo;
+  }
   ui.packsOpened.textContent = `${setStats.opened}/${cards.length}`;
   ui.totalValue.textContent = money(setStats.value);
   ui.bestPull.textContent = setStats.best ? setStats.best.name : "--";
@@ -466,10 +474,62 @@ function renderPossibleCards(cards) {
   const sorted = [...cards].sort((a, b) => effectiveRarityScore(b) - effectiveRarityScore(a) || cardValue(b) - cardValue(a)).slice(0, 72);
   ui.rarityRates.innerHTML = sorted.map((card) => `
     <button class="possible-card" type="button" data-card="${card.id}">
-      <span class="possible-thumb">${imageTag(card, "loading=\"lazy\"")}</span>
+      <span class="possible-thumb">${imageTag(card, "loading=\"eager\" decoding=\"async\"")}</span>
       <b>${ownedCount(card.id) || ""}</b>
     </button>
   `).join("");
+}
+
+const preloadedImages = new Set();
+
+function preloadImage(url) {
+  if (!url || preloadedImages.has(url)) return Promise.resolve();
+  preloadedImages.add(url);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = resolve;
+    image.onerror = resolve;
+    image.decoding = "async";
+    image.src = url;
+  });
+}
+
+async function preloadImages(urls, onProgress, concurrency = 12) {
+  const queue = [...new Set(urls.filter(Boolean))];
+  let done = 0;
+  let index = 0;
+  const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
+    while (index < queue.length) {
+      const url = queue[index++];
+      await preloadImage(url);
+      done += 1;
+      if (done % 8 === 0 || done === queue.length) onProgress?.(done, queue.length);
+    }
+  });
+  await Promise.all(workers);
+}
+
+function bestCardsForPreload(set) {
+  const pullable = state.pullableCardsBySet.get(set?.id) || [];
+  return [...pullable]
+    .sort((a, b) => effectiveRarityScore(b) - effectiveRarityScore(a) || cardValue(b) - cardValue(a));
+}
+
+async function preloadInitialAssets() {
+  const set = state.selectedSet;
+  const logoUrls = state.data.collections.flatMap((item) => [item.logo, item.symbol]).filter(Boolean);
+  const cardUrls = bestCardsForPreload(set).map(cardImage).filter(Boolean);
+  const urls = [...logoUrls, ...cardUrls];
+  ui.loading.textContent = "Préchargement des cartes...";
+  await preloadImages(urls, (done, total) => {
+    ui.loading.textContent = `Préchargement des cartes ${done}/${total}`;
+  });
+}
+
+function preloadSetCards(set) {
+  runWhenIdle(() => {
+    preloadImages(bestCardsForPreload(set).map(cardImage).filter(Boolean), null, 8);
+  }, 30);
 }
 
 function dynamicDropRate(card) {
@@ -2242,12 +2302,18 @@ function renderSuspenseCard(card) {
   const total = Math.max(1, state.suspenseClicksTotal || suspenseClicksForCard(card));
   const done = Math.max(0, total - state.suspenseClicksRemaining);
   const phase = Math.min(total, done + 1);
+  const art = cardImage(card);
+  const fragments = Array.from({ length: 9 }, (_, index) => {
+    const x = index % 3;
+    const y = Math.floor(index / 3);
+    return `<i style="--i:${index};--x:${x};--y:${y};--tx:${(x - 1) * 28}px;--ty:${(y - 1) * 22}px"></i>`;
+  }).join("");
   return `
     <div class="rare-suspense ${legendary ? "legendary" : "epic"} phase-${phase}" style="--suspense-progress:${done / total}">
-      <div class="suspense-ring"></div>
-      <div class="suspense-card-back"></div>
-      <strong>${legendary ? "Quelque chose d'énorme arrive..." : "Gros hit détecté..."}</strong>
-      <span>${state.suspenseClicksRemaining > 1 ? `${state.suspenseClicksRemaining} charges restantes` : "Appuie pour révéler"}</span>
+      <div class="suspense-aura"></div>
+      <div class="suspense-fragments" style="${art ? `--card-art:url('${escapeAttr(art)}')` : ""}">
+        ${fragments}
+      </div>
     </div>
   `;
 }
@@ -2259,6 +2325,7 @@ function renderPackOpening() {
     <div class="open-pack-scene">
       <div class="open-pack" style="--pack-hue:${hashHue(set?.id || "pack")}deg;${logo ? `--set-logo:url('${logo}')` : ""}">
         <div class="pack-seal"></div>
+        ${logo ? `<img class="open-pack-logo" src="${escapeAttr(logo)}" alt="${escapeAttr(set?.displayName || set?.name || "Logo série")}" />` : ""}
         <strong>${set?.displayName || set?.name || "Booster"}</strong>
         <span>Appuie pour ouvrir</span>
       </div>
@@ -2742,6 +2809,7 @@ ui.collectionList?.addEventListener("click", (event) => {
   renderPlayer();
   renderSelectedCollection({ skipPossibleCards: true });
   renderPack();
+  preloadSetCards(collection);
   window.requestAnimationFrame(() => {
     renderPossibleCards(state.pullableCardsBySet.get(collection.id) || []);
   });
