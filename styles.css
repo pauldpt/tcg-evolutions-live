@@ -4221,3 +4221,231 @@ body.no-money .primary-button {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Fluidity + final visual fixes. */
+body,
+.app-shell,
+.sidebar,
+.profile-strip,
+.app-tabs,
+.arena-header,
+.booster-stage,
+.pack-controls,
+.rules-panel,
+.collection-view,
+.sets-view,
+.trade-view,
+.history-view,
+.trade-panel,
+.live-trade-panel,
+.collection-filter,
+.score-strip div,
+.modal-card,
+.sell-panel,
+.stake-control,
+.trade-selected,
+.live-trade-room {
+  background-image:
+    linear-gradient(rgba(255,255,255,.72), rgba(255,255,255,.72)),
+    url("pokemon fond filli.png") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: cover !important;
+}
+
+.view-panel {
+  transition: opacity 180ms ease, transform 180ms ease !important;
+  will-change: opacity, transform;
+}
+
+.view-panel:not(.active) {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+
+.view-panel.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.tab-button,
+.collection-card,
+.owned-card,
+.dex-card,
+.possible-card,
+.summary-card,
+.sell-button,
+.summary-sell-all,
+.primary-button,
+.ghost-button,
+.filter-row select,
+.collection-filter select,
+.inventory-filter select,
+input {
+  transition:
+    transform 140ms ease,
+    opacity 140ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease !important;
+}
+
+.owned-grid,
+.collection-list,
+.possible-grid,
+.history-grid,
+.trade-card-grid {
+  content-visibility: auto;
+  contain-intrinsic-size: 900px;
+}
+
+.rules-panel {
+  overflow: hidden !important;
+}
+
+.possible-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 136px)) !important;
+  grid-auto-rows: auto !important;
+  grid-auto-flow: row !important;
+  align-items: start !important;
+  justify-content: center !important;
+  gap: 16px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 14px 18px 22px !important;
+}
+
+.possible-card {
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: 63 / 88 !important;
+  overflow: hidden !important;
+  contain: layout paint;
+  border-radius: 14px !important;
+  padding: 7px !important;
+  transform: translateZ(0);
+}
+
+.possible-card:hover {
+  transform: translateY(-2px) translateZ(0);
+}
+
+.possible-thumb {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  border-radius: 10px !important;
+}
+
+.possible-card img,
+.possible-thumb img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  transform: none !important;
+}
+
+.pack-card {
+  display: grid !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  background:
+    linear-gradient(rgba(255,255,255,.68), rgba(255,255,255,.68)),
+    url("pokemon fond filli.png") center / cover no-repeat !important;
+}
+
+.pack-card[data-has-logo="true"]::before {
+  inset: 50% 8% auto !important;
+  height: 48% !important;
+  transform: translateY(-50%) !important;
+}
+
+.pack-controls #clearSession {
+  display: none !important;
+}
+
+.reveal-overlay {
+  place-items: center !important;
+}
+
+.reveal-stage {
+  width: min(94vw, 520px) !important;
+  max-height: calc(100dvh - 70px) !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.big-reveal {
+  width: min(94vw, 520px) !important;
+  max-height: calc(100dvh - 70px) !important;
+  display: grid !important;
+  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+  place-items: center !important;
+  gap: 10px !important;
+  overflow: visible !important;
+}
+
+.big-card-frame {
+  width: min(58vw, 330px) !important;
+  height: auto !important;
+  max-width: 330px !important;
+  max-height: min(62dvh, 462px) !important;
+  aspect-ratio: 63 / 88 !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: visible !important;
+}
+
+.big-card-frame img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
+
+.open-pack-scene {
+  display: grid !important;
+  place-items: center !important;
+}
+
+.open-pack {
+  display: grid !important;
+  place-items: center !important;
+  background:
+    linear-gradient(rgba(255,255,255,.38), rgba(255,255,255,.38)),
+    url("pokemon fond filli.png") center / cover no-repeat !important;
+  color: #263650 !important;
+  box-shadow: 0 24px 54px rgba(63, 84, 128, .18) !important;
+}
+
+.open-pack::before,
+.open-pack::after {
+  display: none !important;
+}
+
+.open-pack strong,
+.open-pack span {
+  color: #263650 !important;
+}
+
+@media (max-width: 900px) {
+  .possible-grid {
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)) !important;
+    gap: 10px !important;
+    padding: 10px !important;
+  }
+
+  .big-card-frame {
+    width: min(78vw, 310px) !important;
+    max-height: min(60dvh, 433px) !important;
+  }
+}

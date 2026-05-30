@@ -14,7 +14,7 @@ Puis ouvre `http://127.0.0.1:4173/`.
 
 En ligne:
 
-- Vercel: `https://fait-un-pokemon-unite-mais-avec.vercel.app`
+- Vercel: `https://tcg-evolutions.vercel.app`
 - GitHub Pages: `https://pauldpt.github.io/tcg-evolutions-live/`
 
 Astuce affichage: si l'interface parait trop grande sur un petit ecran, joue en zoom navigateur `75%`.

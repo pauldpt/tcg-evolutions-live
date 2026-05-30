@@ -376,6 +376,24 @@ function renderAll() {
   renderCasino();
 }
 
+function runWhenIdle(callback, delay = 90) {
+  if (window.requestIdleCallback) {
+    window.requestIdleCallback(callback, { timeout: 650 });
+    return;
+  }
+  window.setTimeout(callback, delay);
+}
+
+function refreshHeavyViews(options = {}) {
+  runWhenIdle(() => {
+    renderBinder();
+    renderFullCollection();
+    renderTrade();
+    if (!options.skipSelectedCollection) renderSelectedCollection({ skipPossibleCards: true });
+    saveGame();
+  });
+}
+
 function renderPlayer() {
   const next = xpForLevel(state.level + 1) - xpForLevel(state.level);
   const current = state.xp - xpForLevel(state.level);
@@ -880,15 +898,9 @@ function sellCard(cardId, amount = 1) {
   if (entry.count <= 0) state.binder.delete(cardId);
   else state.binder.set(cardId, entry);
   renderPlayer();
-  renderBinder();
-  renderFullCollection();
-  renderTrade();
   if (state.binder.has(cardId)) showCardInfo(entry.card);
   else ui.cardModal.classList.add("hidden");
-  window.setTimeout(() => {
-    renderSelectedCollection();
-    saveGame();
-  }, 0);
+  refreshHeavyViews();
 }
 
 function renderHistory() {
@@ -2332,18 +2344,14 @@ function sellSummaryPack() {
     total += cardValue(item.card);
   });
   if (total <= 0) return;
-  state.coins += total;
-  renderPlayer();
-  renderBinder();
-  renderFullCollection();
-  renderTrade();
-  renderSelectedCollection();
-  saveGame();
   const button = ui.revealStage?.querySelector("[data-sell-summary]");
   if (button) {
     button.textContent = `Vendu • +${money(total)}`;
     button.disabled = true;
   }
+  state.coins += total;
+  renderPlayer();
+  refreshHeavyViews();
 }
 
 function closeRevealOverlay() {
@@ -2708,11 +2716,13 @@ function clearSession() {
 function switchView(view) {
   ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === view));
   ui.panels.forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
-  if (view === "history") renderHistory();
-  if (view === "inventory") renderBinder();
-  if (view === "collection") renderFullCollection();
-  if (view === "trade") renderTrade();
-  if (view === "casino") renderCasino();
+  window.requestAnimationFrame(() => {
+    if (view === "history") renderHistory();
+    if (view === "inventory") renderBinder();
+    if (view === "collection") renderFullCollection();
+    if (view === "trade") renderTrade();
+    if (view === "casino") renderCasino();
+  });
 }
 
 ui.tabs.forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
@@ -2728,8 +2738,19 @@ ui.collectionList?.addEventListener("click", (event) => {
   state.awaitingPackOpen = false;
   state.pendingPacks = [];
   state.summaryMode = false;
-  renderAll();
   switchView("opener");
+  renderPlayer();
+  renderSelectedCollection({ skipPossibleCards: true });
+  renderPack();
+  window.requestAnimationFrame(() => {
+    renderPossibleCards(state.pullableCardsBySet.get(collection.id) || []);
+  });
+  runWhenIdle(() => {
+    renderCollections();
+    renderBinder();
+    renderFullCollection();
+    renderHistory();
+  });
 });
 
 ui.collectionSearch?.addEventListener("input", (event) => {
