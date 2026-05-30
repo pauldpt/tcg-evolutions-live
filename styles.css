@@ -3544,6 +3544,123 @@ body.no-money .primary-button {
   }
 }
 
+/* Final opener polish: clean pack logo, scrollable chase grid, soft watermark. */
+.arena-header,
+.booster-stage,
+.rules-panel,
+.collection-view,
+.sets-view,
+.trade-view,
+.history-view,
+.trade-panel,
+.live-trade-panel,
+.profile-strip,
+.app-tabs {
+  background-image:
+    linear-gradient(rgba(255,255,255,.84), rgba(255,255,255,.84)),
+    url("pokemon fond filli.png") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: min(620px, 86%) auto !important;
+}
+
+.pack-card {
+  min-height: 205px !important;
+  border: 1px solid rgba(103, 127, 169, .14) !important;
+  border-radius: 24px !important;
+  background:
+    linear-gradient(rgba(255,255,255,.78), rgba(255,255,255,.78)),
+    url("pokemon fond filli.png") center / 88% auto no-repeat !important;
+  box-shadow: 0 18px 34px rgba(72, 96, 140, .12) !important;
+}
+
+.pack-card .pack-glow {
+  display: none !important;
+}
+
+.pack-card[data-has-logo="true"]::before {
+  display: block !important;
+  inset: 50% 11% auto !important;
+  height: 42% !important;
+  opacity: 1 !important;
+  transform: translateY(-50%);
+  background-image: var(--set-logo) !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-size: contain !important;
+  filter: drop-shadow(0 10px 22px rgba(56, 75, 110, .18));
+}
+
+.pack-card[data-has-logo="true"] #packPrice,
+.pack-card[data-has-logo="true"] small,
+.pack-card[data-has-logo="true"] span,
+.pack-card[data-has-logo="true"] strong {
+  display: none !important;
+}
+
+.rules-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-radius: 24px;
+  padding: 14px;
+  overflow: hidden;
+}
+
+.rules-panel .section-heading {
+  justify-content: center;
+  margin-bottom: 12px !important;
+}
+
+.rules-panel .section-heading strong {
+  color: #263650;
+  font-size: clamp(1.05rem, 1.7vw, 1.55rem);
+}
+
+.possible-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)) !important;
+  grid-auto-flow: row !important;
+  grid-auto-columns: unset !important;
+  align-content: start;
+  gap: 12px !important;
+  min-height: 0;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 10px 12px 16px !important;
+  scrollbar-gutter: stable;
+}
+
+.possible-card {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 63 / 88 !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  padding: 7px !important;
+  background: rgba(255,255,255,.74) !important;
+  box-shadow: 0 12px 24px rgba(80, 102, 146, .16) !important;
+}
+
+.possible-thumb {
+  height: 100% !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+}
+
+.possible-card img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+
+@media (max-width: 900px) {
+  .possible-grid {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important;
+    gap: 8px !important;
+  }
+}
+
 /* Booster summary centering. */
 .reveal-overlay.is-summary {
   justify-items: center !important;

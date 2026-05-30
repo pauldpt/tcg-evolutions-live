@@ -419,7 +419,7 @@ function renderCollections() {
   }).join("");
 }
 
-function renderSelectedCollection() {
+function renderSelectedCollection(options = {}) {
   const set = state.selectedSet;
   const cards = state.cardsBySet.get(set.id) || [];
   const pullable = state.pullableCardsBySet.get(set.id) || [];
@@ -441,11 +441,11 @@ function renderSelectedCollection() {
   renderSelectedCollectionButtons();
 
   if (ui.collectionProgress) ui.collectionProgress.textContent = `${ownedInSet(set.id)}/${cards.length}`;
-  renderPossibleCards(pullable);
+  if (!options.skipPossibleCards) renderPossibleCards(pullable);
 }
 
 function renderPossibleCards(cards) {
-  const sorted = [...cards].sort((a, b) => effectiveRarityScore(b) - effectiveRarityScore(a) || cardValue(b) - cardValue(a)).slice(0, 96);
+  const sorted = [...cards].sort((a, b) => effectiveRarityScore(b) - effectiveRarityScore(a) || cardValue(b) - cardValue(a)).slice(0, 72);
   ui.rarityRates.innerHTML = sorted.map((card) => `
     <button class="possible-card" type="button" data-card="${card.id}">
       <span class="possible-thumb">${imageTag(card, "loading=\"lazy\"")}</span>
@@ -2358,8 +2358,19 @@ function closeRevealOverlay() {
   state.suspenseClicksTotal = 0;
   state.pendingPacks = [];
   window.setTimeout(() => {
-    renderAll();
+    renderPlayer();
+    renderSelectedCollection({ skipPossibleCards: true });
+    renderPack();
     saveGame();
+    window.requestIdleCallback?.(() => {
+      renderBinder();
+      renderFullCollection();
+      renderHistory();
+    }) || window.setTimeout(() => {
+      renderBinder();
+      renderFullCollection();
+      renderHistory();
+    }, 120);
   }, 0);
 }
 
