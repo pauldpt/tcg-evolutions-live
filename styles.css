@@ -4615,3 +4615,20 @@ input {
     max-height: 131px !important;
   }
 }
+
+/* Restore the previous rare-hit suspense animation with the new copy. */
+.rare-suspense {
+  gap: 18px !important;
+}
+
+.rare-suspense .suspense-ring,
+.rare-suspense .suspense-card-back,
+.rare-suspense strong,
+.rare-suspense span {
+  display: revert !important;
+}
+
+.suspense-aura,
+.suspense-fragments {
+  display: none !important;
+}

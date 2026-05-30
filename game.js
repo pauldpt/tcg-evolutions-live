@@ -355,6 +355,7 @@ async function init() {
   ui.loading.classList.add("hidden");
   ui.openPack.disabled = false;
   ui.openTen.disabled = false;
+  preloadRemainingAssets();
   window.setInterval(() => {
     refreshVisiblePrices().catch((error) => console.warn("Prix live indisponible", error));
   }, 120000);
@@ -481,6 +482,7 @@ function renderPossibleCards(cards) {
 }
 
 const preloadedImages = new Set();
+const INITIAL_CARD_PRELOAD_LIMIT = 2400;
 
 function preloadImage(url) {
   if (!url || preloadedImages.has(url)) return Promise.resolve();
@@ -515,21 +517,41 @@ function bestCardsForPreload(set) {
     .sort((a, b) => effectiveRarityScore(b) - effectiveRarityScore(a) || cardValue(b) - cardValue(a));
 }
 
+function globalCardsForPreload() {
+  const selectedId = state.selectedSet?.id;
+  return [...state.data.cards].sort((a, b) => {
+    const setBoost = (b.setId === selectedId ? 2 : 0) - (a.setId === selectedId ? 2 : 0);
+    return setBoost || effectiveRarityScore(b) - effectiveRarityScore(a) || cardValue(b) - cardValue(a);
+  });
+}
+
 async function preloadInitialAssets() {
   const set = state.selectedSet;
   const logoUrls = state.data.collections.flatMap((item) => [item.logo, item.symbol]).filter(Boolean);
-  const cardUrls = bestCardsForPreload(set).map(cardImage).filter(Boolean);
+  const selectedCards = bestCardsForPreload(set);
+  const globalCards = globalCardsForPreload().filter((card) => card.setId !== set?.id).slice(0, INITIAL_CARD_PRELOAD_LIMIT);
+  const cardUrls = [...selectedCards, ...globalCards].map(cardImage).filter(Boolean);
   const urls = [...logoUrls, ...cardUrls];
-  ui.loading.textContent = "Préchargement des cartes...";
-  await preloadImages(urls, (done, total) => {
+  ui.loading.textContent = "Préchargement intensif des cartes...";
+  const preload = preloadImages(urls, (done, total) => {
     ui.loading.textContent = `Préchargement des cartes ${done}/${total}`;
-  });
+  }, 16);
+  await Promise.race([
+    preload,
+    new Promise((resolve) => window.setTimeout(resolve, 22000))
+  ]);
 }
 
 function preloadSetCards(set) {
   runWhenIdle(() => {
     preloadImages(bestCardsForPreload(set).map(cardImage).filter(Boolean), null, 8);
   }, 30);
+}
+
+function preloadRemainingAssets() {
+  runWhenIdle(() => {
+    preloadImages(globalCardsForPreload().map(cardImage).filter(Boolean), null, 4);
+  }, 450);
 }
 
 function dynamicDropRate(card) {
@@ -2302,18 +2324,12 @@ function renderSuspenseCard(card) {
   const total = Math.max(1, state.suspenseClicksTotal || suspenseClicksForCard(card));
   const done = Math.max(0, total - state.suspenseClicksRemaining);
   const phase = Math.min(total, done + 1);
-  const art = cardImage(card);
-  const fragments = Array.from({ length: 9 }, (_, index) => {
-    const x = index % 3;
-    const y = Math.floor(index / 3);
-    return `<i style="--i:${index};--x:${x};--y:${y};--tx:${(x - 1) * 28}px;--ty:${(y - 1) * 22}px"></i>`;
-  }).join("");
   return `
     <div class="rare-suspense ${legendary ? "legendary" : "epic"} phase-${phase}" style="--suspense-progress:${done / total}">
-      <div class="suspense-aura"></div>
-      <div class="suspense-fragments" style="${art ? `--card-art:url('${escapeAttr(art)}')` : ""}">
-        ${fragments}
-      </div>
+      <div class="suspense-ring"></div>
+      <div class="suspense-card-back"></div>
+      <strong>!?!?!?!?</strong>
+      <span>${state.suspenseClicksRemaining > 1 ? `${state.suspenseClicksRemaining} charges restantes` : "Appuie pour révéler"}</span>
     </div>
   `;
 }
