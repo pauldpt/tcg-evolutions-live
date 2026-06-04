@@ -4,11 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TCG Evolutions</title>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=psa-sleeves-20260604" />
   </head>
   <body>
     <main class="app-shell">
       <aside class="sidebar">
+        <div class="brand-lockup" aria-label="TCG Evolutions">
+          <span class="brand-mark"><img src="brand-logo.png" alt="" /></span>
+          <div>
+            <strong>TCG</strong>
+            <span>Evolutions</span>
+          </div>
+        </div>
         <div class="profile-strip">
           <div class="avatar">P</div>
           <div>
@@ -18,10 +25,15 @@
         </div>
 
         <nav class="app-tabs" aria-label="Navigation">
+          <button class="tab-button" type="button" data-view="guide">Tutorial</button>
           <button class="tab-button active" type="button" data-view="opener">Booster</button>
           <button class="tab-button" type="button" data-view="sets">Séries</button>
           <button class="tab-button" type="button" data-view="inventory">Inventaire</button>
-          <button class="tab-button" type="button" data-view="collection">Collection</button>
+          <button class="tab-button" type="button" data-view="collection">Cartes</button>
+          <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
+          <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
+          <button class="tab-button" type="button" data-view="sleeve">Sleeve</button>
+          <button class="tab-button" type="button" data-view="achievements">Succès</button>
           <button class="tab-button" type="button" data-view="trade">Trade</button>
           <button class="tab-button" type="button" data-view="history">Historique</button>
         </nav>
@@ -94,11 +106,11 @@
           <input id="collectionSearch" type="search" placeholder="Chercher une série" autocomplete="off" />
           <select id="sortCollections" aria-label="Tri collections">
             <option value="name">Nom</option>
+            <option value="unlocked" selected>Niveau</option>
             <option value="priceAsc">Prix booster ↑</option>
             <option value="priceDesc">Prix booster ↓</option>
             <option value="owned">Progression</option>
             <option value="cards">Cartes</option>
-            <option value="unlocked">Débloquées</option>
           </select>
         </div>
         <div id="collectionList" class="collection-list"></div>
@@ -149,13 +161,14 @@
             <option value="dupes">Doublons seulement</option>
             <option value="single">Uniques seulement</option>
           </select>
+          <button id="sellFilteredDupes" class="sell-filtered-button" type="button" disabled>Vendre doublons filtrés</button>
         </div>
         <div id="binderGrid" class="owned-grid"></div>
       </section>
 
       <section class="collection-view view-panel" data-panel="collection">
         <header class="view-header">
-          <span id="fullCollectionTitle">Collection</span>
+          <span id="fullCollectionTitle">Cartes à débloquer</span>
           <strong id="fullCollectionProgress">0/0</strong>
         </header>
         <div class="collection-filter">
@@ -165,13 +178,134 @@
             <option value="name">Nom</option>
             <option value="owned">Progression</option>
             <option value="cards">Cartes</option>
-            <option value="level">Niveau</option>
+            <option value="level" selected>Niveau</option>
             <option value="rarity">Rareté</option>
             <option value="missing">Manquantes</option>
             <option value="priceDesc">Prix ↓</option>
           </select>
         </div>
         <div id="fullCollectionGrid" class="owned-grid collection-dex"></div>
+      </section>
+
+      <section class="upgrade-view view-panel" data-panel="upgrade">
+        <header class="view-header">
+          <span>Upgrade</span>
+          <strong id="upgradeStatus">Choisis une carte</strong>
+        </header>
+        <div class="upgrade-toolbar">
+          <input id="upgradeSearch" type="search" placeholder="Chercher une carte à upgrade" autocomplete="off" />
+          <div class="upgrade-multipliers" role="group" aria-label="Multiplicateur upgrade">
+            <button class="active" type="button" data-upgrade-multiplier="1.5">x1.5</button>
+            <button type="button" data-upgrade-multiplier="2">x2</button>
+            <button type="button" data-upgrade-multiplier="5">x5</button>
+            <button type="button" data-upgrade-multiplier="10">x10</button>
+          </div>
+        </div>
+        <div class="upgrade-layout">
+          <section class="upgrade-panel">
+            <h3>Tes cartes</h3>
+            <div id="upgradeSourceGrid" class="upgrade-grid"></div>
+          </section>
+          <section class="upgrade-panel upgrade-action-panel">
+            <div id="upgradePreview" class="upgrade-preview"></div>
+            <button id="upgradeButton" class="primary-button" type="button" disabled>Upgrade</button>
+          </section>
+          <section class="upgrade-panel">
+            <h3>Cibles</h3>
+            <div id="upgradeTargetGrid" class="upgrade-grid"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="rarity-lab-view view-panel" data-panel="rarityLab">
+        <header class="view-header">
+          <span>Bonus permanents</span>
+          <strong id="rarityLabStatus">Niveau 1</strong>
+        </header>
+        <div class="rarity-lab-layout">
+          <section class="rarity-lab-panel">
+            <h3>Table PSA</h3>
+            <div id="variantUpgradeGrid" class="variant-upgrade-grid"></div>
+          </section>
+          <section class="rarity-lab-panel">
+            <h3>Économie</h3>
+            <div id="economyUpgradeGrid" class="variant-upgrade-grid economy-upgrade-grid"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="guide-view view-panel" data-panel="guide">
+        <header class="view-header">
+          <span>Tutorial</span>
+          <strong>PSA + Sleeves</strong>
+        </header>
+        <div class="guide-layout">
+          <section class="guide-panel">
+            <h3>Prix final</h3>
+            <p>Chaque carte ouverte reçoit une note PSA de 1 à 10. Son prix final est calculé comme ça :</p>
+            <strong>Prix final = prix de base × multiplicateur PSA</strong>
+            <p>Les cartes normales en double et peu rares sont revendues automatiquement pendant l'ouverture pour garder le jeu fluide.</p>
+          </section>
+          <section class="guide-panel">
+            <h3>PSA</h3>
+            <div class="guide-list">
+              <span>PSA 1 • 50% • drop 3%</span>
+              <span>PSA 2 • 60% • drop 4%</span>
+              <span>PSA 3 • 70% • drop 6%</span>
+              <span>PSA 4 • 80% • drop 9%</span>
+              <span>PSA 5 • 90% • drop 14%</span>
+              <span>PSA 6 • 100% • drop 24%</span>
+              <span>PSA 7 • 110% • drop 18%</span>
+              <span>PSA 8 • 120% • drop 12%</span>
+              <span>PSA 9 • 130% • drop 7%</span>
+              <span>PSA 10 • 140% • drop 3%</span>
+            </div>
+          </section>
+          <section class="guide-panel">
+            <h3>Couleurs booster</h3>
+            <div class="guide-list">
+              <span>PSA 1 terne</span>
+              <span>PSA 2 blanc</span>
+              <span>PSA 3 bleu</span>
+              <span>PSA 4 cyan</span>
+              <span>PSA 5 vert</span>
+              <span>PSA 6 jaune</span>
+              <span>PSA 7 violet</span>
+              <span>PSA 8 rose</span>
+              <span>PSA 9 arc-en-ciel</span>
+              <span>PSA 10 or premium</span>
+            </div>
+            <p>À l'ouverture, chaque clic fait monter la couleur jusqu'au meilleur PSA caché dans le booster.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="sleeve-view view-panel" data-panel="sleeve">
+        <header class="view-header">
+          <span>Sleeve</span>
+          <strong id="sleeveStatus">Prestige 0/100</strong>
+        </header>
+        <div class="sleeve-summary">
+          <article>
+            <span>Génération</span>
+            <strong id="sleeveIncome">0,00 €/h</strong>
+          </article>
+          <article>
+            <span>Prestige</span>
+            <strong id="sleevePrestige">x1 passif</strong>
+          </article>
+          <button id="sleeveGate" class="primary-button" type="button">Débloquer palier</button>
+        </div>
+        <p id="sleeveOffline" class="sleeve-note">Les gains sont calculés au retour dans l'app, pas chaque seconde.</p>
+        <div id="sleeveGrid" class="sleeve-grid"></div>
+      </section>
+
+      <section class="achievements-view view-panel" data-panel="achievements">
+        <header class="view-header">
+          <span>Succès</span>
+          <strong id="achievementsStatus">0/0</strong>
+        </header>
+        <div id="achievementsGrid" class="achievements-grid"></div>
       </section>
 
       <section class="trade-view view-panel" data-panel="trade">
@@ -228,6 +362,14 @@
       </div>
     </div>
 
+    <div id="sleevePicker" class="card-modal hidden">
+      <div class="modal-card sleeve-picker-card">
+        <button id="closeSleevePicker" type="button">×</button>
+        <h3 id="sleevePickerTitle">Choisir une carte</h3>
+        <div id="sleevePickerGrid" class="owned-grid sleeve-picker-grid"></div>
+      </div>
+    </div>
+
     <div id="revealOverlay" class="reveal-overlay hidden">
       <button id="closeReveal" class="close-reveal" type="button" aria-label="Fermer l'ouverture">×</button>
       <div class="reveal-burst"></div>
@@ -236,7 +378,11 @@
       <div class="tap-hint">Appuie pour révéler la suite</div>
     </div>
 
+    <div id="upgradeOverlay" class="upgrade-overlay hidden" aria-live="polite">
+      <div id="upgradeOverlayStage" class="upgrade-overlay-stage"></div>
+    </div>
+
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js"></script>
+    <script src="game.js?v=psa-sleeves-20260604"></script>
   </body>
 </html>
