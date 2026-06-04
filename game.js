@@ -12,7 +12,7 @@ const STARTING_CREDITS = 250;
 const BOOSTER_PRICE_EV_RATIO = 0.58;
 const TEN_BOOSTER_DISCOUNT = 0.88;
 const FULL_COLLECTION_BOOSTER_DISCOUNT = 0.8;
-const SELL_DUPLICATE_BONUS = 1.12;
+const SELL_DUPLICATE_BONUS = 1;
 const BATTLE_PACKS_PER_PLAYER = 10;
 const PSA_GRADES = [
   { id: "psa1", grade: 1, label: "PSA 1", multiplier: 0.5, dropRate: 3, color: "slate", animation: "Carte terne, petites rayures visibles" },
@@ -35,6 +35,7 @@ const MAX_SLEEVE_LEVEL = 10;
 const MAX_LEVEL_BEFORE_PRESTIGE = 50;
 const MAX_PRESTIGE = 100;
 const SLEEVE_GAIN_DIVISOR = 24;
+const PRESTIGE_REQUIRED_LEVEL = 50;
 const ACHIEVEMENT_DEFINITIONS = [
   { id: "first_booster", tier: "Débutant", medal: "🥉", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "500€" },
   { id: "novice_collector", tier: "Débutant", medal: "🥉", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
@@ -64,7 +65,6 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "lucky_2000", tier: "Chance", medal: "🍀", title: "Très Chanceux", description: "Ouvrir une carte à plus de 2 000€" },
   { id: "jackpot_10000", tier: "Chance", medal: "🍀", title: "Jackpot", description: "Ouvrir une carte à plus de 10 000€" },
   { id: "miracle", tier: "Chance", medal: "💎", title: "Miracle", description: "Drop inférieur à 0,001%" },
-  { id: "curious", tier: "Secrets", medal: "👀", title: "Curieux", description: "Ouvrir le tutoriel" },
   { id: "addict_1000", tier: "Secrets", medal: "🎰", title: "Addict", description: "Ouvrir 1000 boosters" },
   { id: "no_life_30", tier: "Secrets", medal: "💤", title: "No Life", description: "Se connecter 30 jours de suite" },
   { id: "sleeve_1m", tier: "Secrets", medal: "📈", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux Sleeves" },
@@ -84,7 +84,7 @@ const POSSIBLE_CARDS_LIMIT = 36;
 const INVENTORY_RENDER_LIMIT = 160;
 const TRADE_RENDER_LIMIT = 96;
 const COLLECTION_CARD_RENDER_LIMIT = 240;
-const INITIAL_CARD_PRELOAD_LIMIT = 420;
+const INITIAL_CARD_PRELOAD_LIMIT = 120;
 const PACK_CRACK_MS = 90;
 const CHASE_POOL_TARGETS = {
   illustration: 25,
@@ -198,6 +198,14 @@ const ui = {
   sleeveOffline: document.getElementById("sleeveOffline"),
   sleevePrestige: document.getElementById("sleevePrestige"),
   sleeveGate: document.getElementById("sleeveGate"),
+  prestigeStatus: document.getElementById("prestigeStatus"),
+  prestigeLock: document.getElementById("prestigeLock"),
+  prestigeTitle: document.getElementById("prestigeTitle"),
+  prestigeDescription: document.getElementById("prestigeDescription"),
+  prestigeCurrent: document.getElementById("prestigeCurrent"),
+  prestigeBonus: document.getElementById("prestigeBonus"),
+  prestigeNextBonus: document.getElementById("prestigeNextBonus"),
+  prestigeButton: document.getElementById("prestigeButton"),
   sleeveGrid: document.getElementById("sleeveGrid"),
   sleevePicker: document.getElementById("sleevePicker"),
   sleevePickerTitle: document.getElementById("sleevePickerTitle"),
@@ -205,6 +213,7 @@ const ui = {
   closeSleevePicker: document.getElementById("closeSleevePicker"),
   achievementsStatus: document.getElementById("achievementsStatus"),
   achievementsGrid: document.getElementById("achievementsGrid"),
+  claimAllAchievements: document.getElementById("claimAllAchievements"),
   createTrade: document.getElementById("createTrade"),
   tradeCode: document.getElementById("tradeCode"),
   tradePreview: document.getElementById("tradePreview"),
@@ -269,7 +278,7 @@ const state = {
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
   lastConnection: Date.now(),
-  levelCap: 10,
+  levelCap: MAX_LEVEL_BEFORE_PRESTIGE,
   prestige: 0,
   loginStreak: 1,
   lastLoginDate: "",
@@ -467,6 +476,12 @@ function itemFinalValue(itemOrCard) {
   const card = itemOrCard?.card || itemOrCard;
   const psa = psaById(itemOrCard?.psa);
   return Math.round(cardValue(card) * psa.multiplier * 100) / 100;
+}
+
+function psaVisualClass(itemOrPsaId) {
+  const psa = psaById(typeof itemOrPsaId === "string" || Number.isFinite(Number(itemOrPsaId)) ? itemOrPsaId : itemOrPsaId?.psa);
+  const shine = psa.grade >= 7 ? ` shine-${psa.grade === 10 ? "rainbow" : psa.color}` : "";
+  return `card-psa-${psa.grade}${shine}`;
 }
 
 function bestInventoryItem(entry) {
@@ -667,7 +682,8 @@ function renderAll() {
   renderRarityLab();
   renderTrade();
   renderSleeves();
-  renderAchievements();
+  renderPrestige();
+  renderAchievements({ force: activeView() === "achievements" });
   renderHistory();
   renderCasino();
 }
@@ -684,7 +700,8 @@ function renderInitialView() {
     renderRarityLab();
     renderTrade();
     renderSleeves();
-    renderAchievements();
+    renderPrestige();
+    renderAchievements({ force: activeView() === "achievements" });
     renderHistory();
     renderCasino();
   }, 120);
@@ -705,7 +722,7 @@ function refreshHeavyViews(options = {}) {
     renderTrade();
     renderRarityLab();
     renderSleeves();
-    renderAchievements();
+    renderAchievements({ force: activeView() === "achievements" });
     if (!options.skipSelectedCollection) renderSelectedCollection({ skipPossibleCards: true });
     saveGame();
   });
@@ -718,6 +735,17 @@ function renderPlayer() {
   ui.playerXp.textContent = Math.max(0, current);
   ui.nextXp.textContent = next;
   ui.coins.textContent = creditMoney(state.coins);
+  renderPrestigeTab();
+}
+
+function renderPrestigeTab() {
+  const tab = [...ui.tabs].find((item) => item.dataset.view === "prestige");
+  if (!tab) return;
+  const unlocked = state.level >= PRESTIGE_REQUIRED_LEVEL;
+  tab.disabled = !unlocked;
+  tab.classList.toggle("locked", !unlocked);
+  tab.textContent = "Prestige";
+  tab.title = unlocked ? "Prestige disponible" : "Niveau 50 requis";
 }
 
 function renderCollections() {
@@ -866,9 +894,9 @@ function neighborSetsForPreload(set, radius = 3) {
 async function preloadInitialAssets() {
   const set = state.selectedSet;
   const logoUrls = state.data.collections.flatMap((item) => [item.logo, item.symbol]).filter(Boolean);
-  const selectedCards = bestCardsForPreload(set);
+  const selectedCards = bestCardsForPreload(set).slice(0, INITIAL_CARD_PRELOAD_LIMIT);
   const neighborCards = neighborSetsForPreload(set)
-    .flatMap((item) => bestCardsForPreload(item).slice(0, 72));
+    .flatMap((item) => bestCardsForPreload(item).slice(0, 24));
   const globalCards = globalCardsForPreload().filter((card) => card.setId !== set?.id).slice(0, INITIAL_CARD_PRELOAD_LIMIT);
   const cardUrls = [...selectedCards, ...neighborCards, ...globalCards].map((card) => cardImage(card, THUMB_IMAGE_SIZE)).filter(Boolean);
   const urls = [...logoUrls, ...cardUrls];
@@ -878,7 +906,7 @@ async function preloadInitialAssets() {
   }, 16);
   await Promise.race([
     preload,
-    new Promise((resolve) => window.setTimeout(resolve, 15000))
+    new Promise((resolve) => window.setTimeout(resolve, 4000))
   ]);
 }
 
@@ -902,7 +930,7 @@ function preloadRevealPack(pack) {
 
 function preloadRemainingAssets() {
   runWhenIdle(() => {
-    preloadImages(globalCardsForPreload().slice(0, 3000).map((card) => cardImage(card, THUMB_IMAGE_SIZE)).filter(Boolean), null, 1, 80);
+    preloadImages(globalCardsForPreload().slice(0, 300).map((card) => cardImage(card, THUMB_IMAGE_SIZE)).filter(Boolean), null, 1, 160);
   }, 30000);
 }
 
@@ -1119,7 +1147,7 @@ function renderBinder() {
     .filter((entry) => matchesCardRarityFilter(entry.card))
     .filter((entry) => matchesDuplicateFilter(entry))
     .sort(compareBinderEntries);
-  const sellable = filtered.reduce((sum, entry) => sum + Math.max(0, entry.count - 1), 0);
+  const sellable = filtered.reduce((sum, entry) => sum + sellableInventoryItems(entry).length, 0);
   const sellableValue = filtered.reduce((sum, entry) => sum + duplicateSellValueForEntry(entry), 0);
   if (ui.binderProgress) ui.binderProgress.textContent = `${ownedPlayableCardsCount()}/${playableCardsCount()} cartes`;
   if (ui.sellFilteredDupes) {
@@ -1130,7 +1158,6 @@ function renderBinder() {
   const visible = filtered.slice(0, INVENTORY_RENDER_LIMIT);
   const more = filtered.length > visible.length ? `<p class="empty grid-note">${filtered.length - visible.length} cartes masquées par optimisation. Affine les filtres.</p>` : "";
   ui.binderGrid.innerHTML = visible.length ? visible.map((entry) => renderOwnedCard(entry.card, entry.count)).join("") + more : `<p class="empty">Ouvre des boosters pour remplir ta collection.</p>`;
-  renderAchievements();
 }
 
 function compareBinderEntries(a, b) {
@@ -1183,12 +1210,10 @@ function cardTypeLabel(card) {
 
 function renderOwnedCard(card, count) {
   const entry = state.binder.get(card.id);
-  const bestItem = bestInventoryItem(entry);
   return `
-    <button class="owned-card card-psa-${psaById(bestItem?.psa).grade} shine-${psaColor(bestItem)}" type="button" data-card="${card.id}">
+    <button class="owned-card" type="button" data-card="${card.id}">
       ${thumbImageTag(card)}
       <b>x${count}</b>
-      <span>${bestItem ? psaLabel(bestItem) : ""}</span>
     </button>
   `;
 }
@@ -1305,9 +1330,10 @@ function showCardInfo(card, options = {}) {
   }
   state.modalItemIndex = Math.max(0, Math.min(items.length - 1, state.modalItemIndex || 0));
   const selectedItem = items[state.modalItemIndex] || bestInventoryItem(entry) || { card, psa: "psa6" };
+  const sellableItems = sellableInventoryItems(entry);
   const sellValue = entry ? duplicateSellValueForEntry(entry, 1) || duplicateSellValue(card) : duplicateSellValue(card);
   const selectedPsa = psaById(selectedItem.psa);
-  const foil = selectedPsa.grade >= 4 || isHolo(card) || effectiveRarityScore(card) >= 4;
+  const foil = selectedPsa.grade >= 7;
   const allowSell = options.allowSell !== false;
   const tradeAction = Boolean(options.tradeAction);
   const canTrade = count > 0 && !state.tradeSelected.includes(card.id) && state.tradeSelected.length < 3;
@@ -1320,15 +1346,7 @@ function showCardInfo(card, options = {}) {
   const psaOwned = totalOwnedPsa();
   const psaTotal = totalPsaSlots();
   ui.modalContent.innerHTML = `
-    <aside class="psa-card-sheet">
-      <strong>${card.name}</strong>
-      <table>
-        <thead><tr><th>PSA</th><th>Possédé</th></tr></thead>
-        <tbody>${psaRows}</tbody>
-      </table>
-      <small>Collection ${psaOwned}/${psaTotal} PSA • ${psaTotal ? (psaOwned / psaTotal * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "0"}%</small>
-    </aside>
-    <div class="modal-art detail-card-frame card-psa-${selectedPsa.grade} shine-${selectedPsa.color} ${foil ? "foil-card" : ""}">
+    <div class="modal-art detail-card-frame ${psaVisualClass(selectedItem)} ${foil ? "foil-card" : ""}">
       ${items.length > 1 ? `<button class="card-copy-nav prev" type="button" data-card-copy-dir="-1" aria-label="Exemplaire précédent">‹</button>` : ""}
       ${imageTag(card)}
       ${items.length > 1 ? `<button class="card-copy-nav next" type="button" data-card-copy-dir="1" aria-label="Exemplaire suivant">›</button>` : ""}
@@ -1339,8 +1357,6 @@ function showCardInfo(card, options = {}) {
       <strong>${money(itemFinalValue(selectedItem), card.currency)}</strong>
       <div class="card-modal-badges">
         <span>${selectedPsa.label}</span>
-        <span>Prix ${Math.round(selectedPsa.multiplier * 100)}%</span>
-        <span>Drop ${selectedPsa.dropRate}%</span>
         <span>${selectedPsa.animation}</span>
         <span>Potentiel Max ${money(maxPotentialValue(card), card.currency)}</span>
         ${items.length > 1 ? `<span>${state.modalItemIndex + 1}/${items.length} • tri prix ↓</span>` : ""}
@@ -1358,7 +1374,7 @@ function showCardInfo(card, options = {}) {
       ` : count && allowSell ? `
         <div class="sell-panel modal-sell-panel">
           <span>Possédées: x${count}</span>
-          ${count > 1 ? `
+          ${sellableItems.length ? `
             <div class="sell-actions">
               <button type="button" data-sell-card="${card.id}" data-sell-count="1">
                 <b>Vendre 1 double</b>
@@ -1369,7 +1385,7 @@ function showCardInfo(card, options = {}) {
                 <em>${money(entry ? duplicateSellValueForEntry(entry) : sellValue * (count - 1))}</em>
               </button>
             </div>
-          ` : `<small class="locked-sale">Exemplaire unique invendable</small>`}
+          ` : `<small class="locked-sale">Aucun doublon du même PSA vendable</small>`}
         </div>
       ` : count ? `
         <div class="sell-panel modal-sell-panel">
@@ -1378,6 +1394,14 @@ function showCardInfo(card, options = {}) {
         </div>
       ` : ""}
     </div>
+    <aside class="psa-card-sheet">
+      <strong>${card.name}</strong>
+      <table>
+        <thead><tr><th>PSA</th><th>Possédé</th></tr></thead>
+        <tbody>${psaRows}</tbody>
+      </table>
+      <small>Collection ${psaOwned}/${psaTotal} PSA</small>
+    </aside>
   `;
   ui.cardModal.classList.remove("hidden");
 }
@@ -1403,8 +1427,18 @@ function sellableInventoryItems(entry) {
   const items = Array.isArray(entry.items) && entry.items.length
     ? [...entry.items]
     : Array.from({ length: entry.count }, () => ({ card: entry.card, psa: "psa6" }));
-  items.sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
-  return items.slice(1);
+  const byPsa = new Map();
+  items.forEach((item) => {
+    const psaId = psaById(item.psa).id;
+    if (!byPsa.has(psaId)) byPsa.set(psaId, []);
+    byPsa.get(psaId).push(item);
+  });
+  const sellable = [];
+  byPsa.forEach((group) => {
+    group.sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
+    sellable.push(...group.slice(1));
+  });
+  return sellable.sort((a, b) => itemFinalValue(a) - itemFinalValue(b));
 }
 
 function duplicateSellValueForEntry(entry, amount = Infinity) {
@@ -1416,8 +1450,7 @@ function duplicateSellValueForEntry(entry, amount = Infinity) {
 function sellCard(cardId, amount = 1) {
   const entry = state.binder.get(cardId);
   if (!entry) return;
-  if (entry.count <= 1) return;
-  const maxSellable = entry.count - 1;
+  const maxSellable = sellableInventoryItems(entry).length;
   const count = amount === "all" ? maxSellable : Math.min(maxSellable, Number(amount) || 1);
   if (count <= 0) return;
   const saleItems = sellableInventoryItems(entry).slice(0, count);
@@ -1447,12 +1480,16 @@ function sellFilteredDuplicates() {
   let sold = 0;
   let total = 0;
   entries.forEach((entry) => {
-    const count = Math.max(0, entry.count - 1);
+    const saleItems = sellableInventoryItems(entry);
+    const count = saleItems.length;
     if (!count) return;
     sold += count;
     total += duplicateSellValueForEntry(entry, count);
-    entry.count = 1;
-    if (Array.isArray(entry.items)) entry.items = entry.items.slice(-1);
+    entry.count = Math.max(0, entry.count - count);
+    if (Array.isArray(entry.items)) {
+      const saleSet = new Set(saleItems);
+      entry.items = entry.items.filter((item) => !saleSet.has(item));
+    }
     state.binder.set(entry.card.id, entry);
   });
   if (!sold) return;
@@ -3157,13 +3194,13 @@ function renderPullCard(itemOrCard, options = {}) {
   const psa = psaById(item.psa);
 
   return `
-    <article class="pull-card rarity-${slug(card.rarity)} card-psa-${psa.grade} shine-${psa.color}">
+    <article class="pull-card rarity-${slug(card.rarity)} ${psaVisualClass(item)}">
       <div class="pull-art">
         ${thumbImageTag(card)}
       </div>
       <div class="pull-info">
         <strong>${card.name}</strong>
-        <span>${psa.label} • ${Math.round(psa.multiplier * 100)}% ${count}</span>
+        <span>${psa.label}${count ? ` • ${count}` : ""}</span>
         <small>${card.setName} #${card.localId || ""}</small>
         <em>${money(itemFinalValue(item), card.currency)}</em>
       </div>
@@ -3250,6 +3287,7 @@ async function openBooster(times = 1) {
   }
 
   state.pendingPacks = packs.slice(1);
+  await Promise.race([preloadRevealPack(packs[0]), wait(1800)]);
   startPackReveal(packs[0]);
   runWhenIdle(() => renderPack(), 0);
 }
@@ -3262,7 +3300,7 @@ function startPackReveal(pack) {
   state.packRarityRevealed = false;
   state.packRarityStep = -1;
   state.packOpeningBusy = false;
-  state.revealReadyPromise = preloadRevealPack(pack);
+  state.revealReadyPromise = null;
   state.suspenseItem = null;
   state.suspenseClicksRemaining = 0;
   state.suspenseClicksTotal = 0;
@@ -3275,21 +3313,22 @@ function startPackReveal(pack) {
 
 function revealNextFullScreen() {
   if (state.packOpeningBusy) return;
+
+  if (!state.revealPack.length && !state.summaryMode) {
+    closeRevealOverlay();
+    openBooster(1);
+    return;
+  }
+
   if (state.awaitingPackOpen) {
-    const targetStep = packColorStepForPack(state.revealPack);
-    if (state.packRarityStep < targetStep) {
-      state.packRarityStep += 1;
-      state.packRarityRevealed = true;
-      ui.revealStage.innerHTML = renderPackOpening(state.revealPack, false);
-      return;
-    }
+    state.awaitingPackOpen = false;
     state.packOpeningBusy = true;
+    ui.revealCounter.textContent = "Ouverture";
     ui.revealStage.innerHTML = renderPackOpening(state.revealPack, true);
-    wait(PACK_CRACK_MS).then(() => {
-      state.awaitingPackOpen = false;
+    window.setTimeout(() => {
       state.packOpeningBusy = false;
       revealNextFullScreen();
-    });
+    }, PACK_CRACK_MS);
     return;
   }
 
@@ -3303,17 +3342,8 @@ function revealNextFullScreen() {
       startPackReveal(state.pendingPacks.shift());
       return;
     }
-    ui.revealOverlay.classList.add("hidden");
-    state.summaryMode = false;
-    state.revealPack = [];
-    state.revealIndex = -1;
-    state.awaitingPackOpen = false;
-    state.packRarityRevealed = false;
-    state.packRarityStep = -1;
-    state.packOpeningBusy = false;
-    state.revealReadyPromise = null;
-    state.suspenseItem = null;
     closeRevealOverlay();
+    window.setTimeout(() => openBooster(1), 0);
     return;
   }
 
@@ -3375,16 +3405,6 @@ function revealSuspenseItem() {
 
 function applyAutoSellIfNeeded(item) {
   if (!item || item.isNew) return;
-  const entry = state.binder.get(item.card.id);
-  const worst = worstInventoryItem(entry);
-  if (worst && itemFinalValue(item) > itemFinalValue(worst)) {
-    removeInventoryItem(entry, worst);
-    addToBinder(item);
-    item.replacedWorst = true;
-    item.autoSoldValue = Math.round(itemFinalValue(worst) * SELL_DUPLICATE_BONUS * 100) / 100;
-    state.coins += item.autoSoldValue;
-    return;
-  }
   if (shouldAutoSellPull(item)) {
     item.autoSold = true;
     item.autoSoldValue = Math.round(itemFinalValue(item) * SELL_DUPLICATE_BONUS * 100) / 100;
@@ -3393,7 +3413,15 @@ function applyAutoSellIfNeeded(item) {
 }
 
 function shouldAutoSellPull(item) {
-  return psaById(item.psa).grade <= 6 && effectiveRarityScore(item.card) <= 4 && ownedCount(item.card.id) > 0;
+  const entry = state.binder.get(item.card.id);
+  if (!entry) return false;
+  const samePsaOwned = sortedInventoryItems(entry).some((ownedItem) => psaById(ownedItem.psa).id === psaById(item.psa).id);
+  if (!samePsaOwned) return false;
+  const grade = psaById(item.psa).grade;
+  const rarity = effectiveRarityScore(item.card);
+  if (rarity <= 2) return grade < 10;
+  if (rarity >= 3) return grade < 6;
+  return false;
 }
 
 function needsSuspense(card) {
@@ -3475,23 +3503,21 @@ function renderRevealCard(itemOrCard, finalCard) {
   const card = item.card;
   const finish = item.finish === "reverse" ? "reverse" : "normal";
   const psa = psaById(item.psa);
-  const foil = finish === "reverse" || psa.grade >= 4 || isHolo(card) || effectiveRarityScore(card) >= 4;
+  const foil = psa.grade >= 7;
   const stars = Math.max(1, Math.min(5, Math.ceil(effectiveRarityScore(card) / 3)));
   const score = cardHypeScore(card);
   const tier = score >= 12 ? "legendary" : score >= 9 ? "epic" : score >= 6 ? "rare" : "normal";
   return `
-    <div class="big-reveal tier-${tier} variant-${finish} card-psa-${psa.grade} shine-${psa.color} ${foil ? "foil-card" : ""} ${finalCard ? "final" : ""}">
+    <div class="big-reveal tier-${tier} variant-${finish} ${psaVisualClass(item)} ${foil ? "foil-card" : ""} ${finalCard ? "final" : ""}">
       <div class="reveal-pills">
         <span class="new-pill ${item.isNew ? "is-new" : ""}">${item.isNew ? "NOUVEAU" : item.autoSold ? "VENDU" : `x${ownedCount(card.id)}`}</span>
-        <span>${psa.label}</span>
-        <span>${Math.round(psa.multiplier * 100)}%</span>
       </div>
       <div class="price-badge">${money(itemFinalValue(item), card.currency)}</div>
       <div class="big-card-frame">
         ${cardImage(card) ? imageTag(card) : `<div class="big-missing">${card.name}</div>`}
       </div>
       <div class="stars">${"★".repeat(stars)}</div>
-      <div class="variant-badge">${item.replacedWorst ? `Meilleur exemplaire gardé • ancien vendu +${money(item.autoSoldValue)}` : item.autoSold ? `Doublon vendu auto +${money(item.autoSoldValue)}` : `${card.rarity} • ${psa.label} ×${psa.multiplier.toLocaleString("fr-FR")}`}</div>
+      <div class="variant-badge">${item.replacedWorst ? `Meilleur exemplaire gardé • ancien vendu +${money(item.autoSoldValue)}` : item.autoSold ? `Doublon vendu auto +${money(item.autoSoldValue)}` : `${card.rarity} • ${psa.label}`}</div>
     </div>
   `;
 }
@@ -3881,8 +3907,9 @@ function addXp(amount) {
 
 function syncLevelFromXp() {
   state.level = 1;
-  const cap = Math.min(MAX_LEVEL_BEFORE_PRESTIGE, Math.max(10, Number(state.levelCap) || 10));
+  const cap = MAX_LEVEL_BEFORE_PRESTIGE;
   while (state.level < cap && state.xp >= xpForLevel(state.level + 1)) state.level += 1;
+  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
 }
 
 function nextLevelCapForLevel(level) {
@@ -3955,8 +3982,7 @@ function sleeveUpgradeCost(slot) {
 }
 
 function levelGateCost() {
-  if (state.level >= MAX_LEVEL_BEFORE_PRESTIGE) return prestigeCost();
-  return Math.round(1200 * ((state.levelCap / 10) ** 2.25) * (1 + state.prestige * 0.18));
+  return prestigeCost();
 }
 
 function prestigeCost() {
@@ -3964,23 +3990,18 @@ function prestigeCost() {
 }
 
 function payLevelGate() {
-  if (state.level >= MAX_LEVEL_BEFORE_PRESTIGE && state.prestige >= MAX_PRESTIGE) return;
+  if (state.level < PRESTIGE_REQUIRED_LEVEL || state.prestige >= MAX_PRESTIGE) return;
   const cost = levelGateCost();
   if (state.coins < cost) return pulseNoMoney();
   state.coins -= cost;
-  if (state.level >= MAX_LEVEL_BEFORE_PRESTIGE) {
-    state.prestige += 1;
-    state.opened = 0;
-    state.level = 1;
-    state.xp = 0;
-    state.levelCap = 10;
-    state.binder = new Map();
-    state.sleeves = normalizeSleeves([]);
-    state.historyBest = new Map();
-  } else {
-    state.levelCap = Math.min(MAX_LEVEL_BEFORE_PRESTIGE, state.levelCap + 10);
-    syncLevelFromXp();
-  }
+  state.prestige += 1;
+  state.opened = 0;
+  state.level = 1;
+  state.xp = 0;
+  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+  state.binder = new Map();
+  state.sleeves = normalizeSleeves([]);
+  state.historyBest = new Map();
   renderAll();
   saveGame();
 }
@@ -3992,7 +4013,6 @@ function equipSleeve(slotIndex, cardId) {
   state.sleevePickerSlot = -1;
   ui.sleevePicker?.classList.add("hidden");
   renderSleeves();
-  renderAchievements();
   saveGame();
 }
 
@@ -4018,34 +4038,49 @@ function renderSleeves() {
   if (ui.sleevePrestige) {
     ui.sleevePrestige.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })} passif • ${sleeveSlotCount()} sleeves`;
   }
-  if (ui.sleeveGate) {
-    const atPrestige = state.level >= MAX_LEVEL_BEFORE_PRESTIGE;
-    ui.sleeveGate.disabled = state.coins < levelGateCost() || (atPrestige && state.prestige >= MAX_PRESTIGE);
-    ui.sleeveGate.textContent = atPrestige
-      ? state.prestige >= MAX_PRESTIGE ? "Prestige max" : `Prestige ${state.prestige + 1} • ${money(levelGateCost())}`
-      : `Débloquer niveau ${state.levelCap + 1}-${Math.min(MAX_LEVEL_BEFORE_PRESTIGE, state.levelCap + 10)} • ${money(levelGateCost())}`;
-  }
   ui.sleeveGrid.innerHTML = state.sleeves.map((slot, index) => {
     const item = sleeveItem(slot);
     const card = item?.card;
-    const psa = psaById(item?.psa);
-    const upgradeCost = sleeveUpgradeCost(slot);
     return `
-      <article class="sleeve-slot ${card ? `filled card-psa-${psa.grade} shine-${psa.color}` : ""}">
-        <button type="button" class="sleeve-card" data-sleeve-pick="${index}">
+      <article class="sleeve-slot ${card ? "filled" : ""}">
+        <button type="button" class="sleeve-card" data-sleeve-${card ? "view" : "pick"}="${index}">
           ${card ? thumbImageTag(card) : `<span>Sleeve ${index + 1}</span>`}
         </button>
         <div>
           <strong>${card ? card.name : "Vide"}</strong>
-          <span>${card ? `${psa.label} • ${money(sleeveHourlyGain(slot))}/h` : "Sélectionne une carte"}</span>
-          <small>Niveau Sleeve ${slot.level}/${MAX_SLEEVE_LEVEL}</small>
+          <span>${card ? `${money(sleeveHourlyGain(slot))}/h` : "Sélectionne une carte"}</span>
+          <small>${card ? "Génération passive" : "Clique pour choisir"}</small>
         </div>
-        <button type="button" class="ghost-button" data-sleeve-upgrade="${index}" ${!card || slot.level >= MAX_SLEEVE_LEVEL || state.coins < upgradeCost ? "disabled" : ""}>
-          ${slot.level >= MAX_SLEEVE_LEVEL ? "Max" : `+ ${money(upgradeCost)}`}
-        </button>
+        ${card ? `<button type="button" class="ghost-button sleeve-change-button" data-sleeve-pick="${index}">Changer</button>` : ""}
       </article>
     `;
   }).join("");
+}
+
+function renderPrestige() {
+  const ready = state.level >= PRESTIGE_REQUIRED_LEVEL;
+  const maxed = state.prestige >= MAX_PRESTIGE;
+  const cost = prestigeCost();
+  const nextMultiplier = maxed ? prestigePassiveMultiplier() : 1 + (state.prestige + 1) * 0.25;
+  if (ui.prestigeStatus) ui.prestigeStatus.textContent = ready ? `Prestige ${state.prestige}/${MAX_PRESTIGE}` : `Niveau ${PRESTIGE_REQUIRED_LEVEL} requis`;
+  if (ui.prestigeLock) ui.prestigeLock.textContent = ready ? "✓" : "🔒";
+  if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
+  if (ui.prestigeDescription) {
+    ui.prestigeDescription.textContent = ready
+      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et tes sleeves à zéro. En échange, tes Sleeves gagnent un bonus passif permanent."
+      : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur passif sur les Sleeves.`;
+  }
+  if (ui.prestigeCurrent) ui.prestigeCurrent.textContent = state.prestige;
+  if (ui.prestigeBonus) ui.prestigeBonus.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })}`;
+  if (ui.prestigeNextBonus) ui.prestigeNextBonus.textContent = `x${nextMultiplier.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}`;
+  if (ui.prestigeButton) {
+    ui.prestigeButton.disabled = !ready || maxed || state.coins < cost;
+    ui.prestigeButton.textContent = !ready
+      ? `Niveau ${PRESTIGE_REQUIRED_LEVEL} requis`
+      : maxed
+        ? "Prestige max"
+        : `Prestige ${state.prestige + 1} • ${money(cost)}`;
+  }
 }
 
 function renderSleevePicker() {
@@ -4055,12 +4090,11 @@ function renderSleevePicker() {
   const entries = [...state.binder.values()].sort(compareBinderEntries).slice(0, 160);
   ui.sleevePickerGrid.innerHTML = entries.length ? entries.map((entry) => {
     const item = bestInventoryItem(entry);
-    const psa = psaById(item?.psa);
     return `
-      <button class="owned-card card-psa-${psa.grade} shine-${psa.color}" type="button" data-sleeve-card="${entry.card.id}">
+      <button class="owned-card" type="button" data-sleeve-card="${entry.card.id}">
         ${thumbImageTag(entry.card)}
         <b>x${entry.count}</b>
-        <span>${psa.label} • ${money(itemFinalValue(item))}</span>
+        <span>${money(itemFinalValue(item))}</span>
       </button>
     `;
   }).join("") : `<p class="empty">Aucune carte disponible.</p>`;
@@ -4111,7 +4145,6 @@ function achievementUnlocked(id, stats = achievementStats()) {
     case "lucky_2000": return stats.maxPull >= 2000;
     case "jackpot_10000": return stats.maxPull >= 10000;
     case "miracle": return stats.minDrop < 0.001;
-    case "curious": return state.claimedAchievements.has("curious_seen");
     case "addict_1000": return state.opened >= 1000;
     case "no_life_30": return state.loginStreak >= 30;
     case "sleeve_1m": return state.sleeveLifetimeEarned >= 1000000;
@@ -4121,11 +4154,17 @@ function achievementUnlocked(id, stats = achievementStats()) {
   }
 }
 
-function renderAchievements() {
+function renderAchievements(options = {}) {
   if (!ui.achievementsGrid) return;
+  if (!options.force && activeView() !== "achievements") return;
   const stats = achievementStats();
   const unlocked = ACHIEVEMENT_DEFINITIONS.filter((item) => achievementUnlocked(item.id, stats)).length;
+  const claimable = ACHIEVEMENT_DEFINITIONS.filter((item) => item.reward && !state.claimedAchievements.has(item.id) && achievementUnlocked(item.id, stats)).length;
   if (ui.achievementsStatus) ui.achievementsStatus.textContent = `${unlocked}/${ACHIEVEMENT_DEFINITIONS.length}`;
+  if (ui.claimAllAchievements) {
+    ui.claimAllAchievements.disabled = claimable <= 0;
+    ui.claimAllAchievements.textContent = claimable > 0 ? `Récupérer ${claimable} récompense${claimable > 1 ? "s" : ""}` : "Aucune récompense dispo";
+  }
   const groups = [...new Set(ACHIEVEMENT_DEFINITIONS.map((item) => item.tier))];
   ui.achievementsGrid.innerHTML = groups.map((group) => `
     <section class="achievement-group">
@@ -4151,16 +4190,36 @@ function renderAchievements() {
 
 function claimAchievement(id) {
   if (state.claimedAchievements.has(id) || !achievementUnlocked(id)) return;
+  applyAchievementReward(id);
+  state.claimedAchievements.add(id);
+  renderPlayer();
+  renderAchievements({ force: true });
+  renderSelectedCollection({ skipPossibleCards: true });
+  saveGame();
+}
+
+function claimAllAchievements() {
+  const stats = achievementStats();
+  let claimed = 0;
+  ACHIEVEMENT_DEFINITIONS.forEach((item) => {
+    if (!item.reward || state.claimedAchievements.has(item.id) || !achievementUnlocked(item.id, stats)) return;
+    applyAchievementReward(item.id);
+    state.claimedAchievements.add(item.id);
+    claimed += 1;
+  });
+  if (!claimed) return;
+  renderPlayer();
+  renderAchievements({ force: true });
+  renderSelectedCollection({ skipPossibleCards: true });
+  saveGame();
+}
+
+function applyAchievementReward(id) {
   if (id === "first_booster") state.coins += 500;
   if (id === "novice_collector") grantFreeBoosters(10);
   if (id === "first_trade") state.coins += 1000;
   if (id === "first_duplicate") state.coins += 250;
   if (id === "series_complete") grantFreeBoosters(10);
-  state.claimedAchievements.add(id);
-  renderPlayer();
-  renderAchievements();
-  renderSelectedCollection({ skipPossibleCards: true });
-  saveGame();
 }
 
 function grantFreeBoosters(count) {
@@ -4175,6 +4234,10 @@ function updateLoginStreak() {
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   state.loginStreak = state.lastLoginDate === yesterday ? state.loginStreak + 1 : 1;
   state.lastLoginDate = today;
+}
+
+function activeView() {
+  return [...ui.tabs].find((tab) => tab.classList.contains("active"))?.dataset.view || "opener";
 }
 
 function saveGame() {
@@ -4245,7 +4308,7 @@ function loadSave() {
     state.economyUpgradeLevels = new Map(save.economyUpgradeLevels || []);
     state.sleeves = normalizeSleeves(save.sleeves || []);
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
-    state.levelCap = Math.min(MAX_LEVEL_BEFORE_PRESTIGE, Math.max(10, Number(save.levelCap) || nextLevelCapForLevel(state.level)));
+    state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
     state.prestige = Math.max(0, Math.min(MAX_PRESTIGE, Number(save.prestige) || 0));
     state.loginStreak = Math.max(1, Number(save.loginStreak) || 1);
     state.lastLoginDate = save.lastLoginDate || "";
@@ -4315,7 +4378,7 @@ function clearSession() {
   state.sleeves = normalizeSleeves([]);
   state.sleeveLifetimeEarned = 0;
   state.lastConnection = Date.now();
-  state.levelCap = 10;
+  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
   state.prestige = 0;
   state.tradesCompleted = 0;
   state.battleWins = 0;
@@ -4327,10 +4390,6 @@ function clearSession() {
 function switchView(view) {
   ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === view));
   ui.panels.forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
-  if (view === "guide") {
-    state.claimedAchievements.add("curious_seen");
-    saveGame();
-  }
   window.requestAnimationFrame(() => {
     if (view === "history") renderHistory();
     if (view === "inventory") renderBinder();
@@ -4339,7 +4398,8 @@ function switchView(view) {
     if (view === "rarityLab") renderRarityLab();
     if (view === "trade") renderTrade();
     if (view === "sleeve") renderSleeves();
-    if (view === "achievements") renderAchievements();
+    if (view === "prestige") renderPrestige();
+    if (view === "achievements") renderAchievements({ force: true });
     if (view === "casino") renderCasino();
   });
 }
@@ -4455,11 +4515,19 @@ ui.economyUpgradeGrid?.addEventListener("click", (event) => {
 });
 
 ui.sleeveGate?.addEventListener("click", payLevelGate);
+ui.prestigeButton?.addEventListener("click", payLevelGate);
 
 ui.sleeveGrid?.addEventListener("click", (event) => {
   const upgrade = event.target.closest("[data-sleeve-upgrade]");
   if (upgrade) {
     upgradeSleeve(Number(upgrade.dataset.sleeveUpgrade));
+    return;
+  }
+  const view = event.target.closest("[data-sleeve-view]");
+  if (view) {
+    const slot = state.sleeves[Number(view.dataset.sleeveView)];
+    const card = state.cardsById.get(slot?.cardId);
+    if (card) showCardInfo(card, { allowSell: false });
     return;
   }
   const pick = event.target.closest("[data-sleeve-pick]");
@@ -4484,6 +4552,8 @@ ui.achievementsGrid?.addEventListener("click", (event) => {
   if (!button) return;
   claimAchievement(button.dataset.claimAchievement);
 });
+
+ui.claimAllAchievements?.addEventListener("click", claimAllAchievements);
 
 ui.fullCollectionSearch?.addEventListener("input", (event) => {
   state.fullCollectionFilter = event.target.value;

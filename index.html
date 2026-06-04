@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TCG Evolutions</title>
-    <link rel="stylesheet" href="styles.css?v=psa-sleeves-20260604" />
+    <link rel="stylesheet" href="styles.css?v=psa-dupes-sleeves-20260604" />
   </head>
   <body>
     <main class="app-shell">
@@ -25,14 +25,14 @@
         </div>
 
         <nav class="app-tabs" aria-label="Navigation">
-          <button class="tab-button" type="button" data-view="guide">Tutorial</button>
           <button class="tab-button active" type="button" data-view="opener">Booster</button>
           <button class="tab-button" type="button" data-view="sets">Séries</button>
           <button class="tab-button" type="button" data-view="inventory">Inventaire</button>
           <button class="tab-button" type="button" data-view="collection">Cartes</button>
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
           <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
-          <button class="tab-button" type="button" data-view="sleeve">Sleeve</button>
+          <button class="tab-button" type="button" data-view="sleeve">Sleeves</button>
+          <button class="tab-button prestige-tab locked" type="button" data-view="prestige" disabled>Prestige</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
           <button class="tab-button" type="button" data-view="trade">Trade</button>
           <button class="tab-button" type="button" data-view="history">Historique</button>
@@ -234,57 +234,16 @@
         </div>
       </section>
 
-      <section class="guide-view view-panel" data-panel="guide">
-        <header class="view-header">
-          <span>Tutorial</span>
-          <strong>PSA + Sleeves</strong>
-        </header>
-        <div class="guide-layout">
-          <section class="guide-panel">
-            <h3>Prix final</h3>
-            <p>Chaque carte ouverte reçoit une note PSA de 1 à 10. Son prix final est calculé comme ça :</p>
-            <strong>Prix final = prix de base × multiplicateur PSA</strong>
-            <p>Les cartes normales en double et peu rares sont revendues automatiquement pendant l'ouverture pour garder le jeu fluide.</p>
-          </section>
-          <section class="guide-panel">
-            <h3>PSA</h3>
-            <div class="guide-list">
-              <span>PSA 1 • 50% • drop 3%</span>
-              <span>PSA 2 • 60% • drop 4%</span>
-              <span>PSA 3 • 70% • drop 6%</span>
-              <span>PSA 4 • 80% • drop 9%</span>
-              <span>PSA 5 • 90% • drop 14%</span>
-              <span>PSA 6 • 100% • drop 24%</span>
-              <span>PSA 7 • 110% • drop 18%</span>
-              <span>PSA 8 • 120% • drop 12%</span>
-              <span>PSA 9 • 130% • drop 7%</span>
-              <span>PSA 10 • 140% • drop 3%</span>
-            </div>
-          </section>
-          <section class="guide-panel">
-            <h3>Couleurs booster</h3>
-            <div class="guide-list">
-              <span>PSA 1 terne</span>
-              <span>PSA 2 blanc</span>
-              <span>PSA 3 bleu</span>
-              <span>PSA 4 cyan</span>
-              <span>PSA 5 vert</span>
-              <span>PSA 6 jaune</span>
-              <span>PSA 7 violet</span>
-              <span>PSA 8 rose</span>
-              <span>PSA 9 arc-en-ciel</span>
-              <span>PSA 10 or premium</span>
-            </div>
-            <p>À l'ouverture, chaque clic fait monter la couleur jusqu'au meilleur PSA caché dans le booster.</p>
-          </section>
-        </div>
-      </section>
-
       <section class="sleeve-view view-panel" data-panel="sleeve">
         <header class="view-header">
-          <span>Sleeve</span>
+          <span>Sleeves</span>
           <strong id="sleeveStatus">Prestige 0/100</strong>
         </header>
+        <div class="sleeve-explainer">
+          <strong>À quoi ça sert ?</strong>
+          <p>Place tes meilleures cartes dans les Sleeves pour générer de l'argent hors ligne. Plus la carte vaut cher, plus elle rapporte.</p>
+          <p>Plus besoin de payer des paliers: tu montes jusqu'au niveau 50, puis tu peux Prestige.</p>
+        </div>
         <div class="sleeve-summary">
           <article>
             <span>Génération</span>
@@ -294,10 +253,38 @@
             <span>Prestige</span>
             <strong id="sleevePrestige">x1 passif</strong>
           </article>
-          <button id="sleeveGate" class="primary-button" type="button">Débloquer palier</button>
         </div>
         <p id="sleeveOffline" class="sleeve-note">Les gains sont calculés au retour dans l'app, pas chaque seconde.</p>
         <div id="sleeveGrid" class="sleeve-grid"></div>
+      </section>
+
+      <section class="prestige-view view-panel" data-panel="prestige">
+        <header class="view-header">
+          <span>Prestige</span>
+          <strong id="prestigeStatus">Niveau 50 requis</strong>
+        </header>
+        <div class="prestige-layout">
+          <section class="prestige-card">
+            <span class="prestige-lock" id="prestigeLock">🔒</span>
+            <h3 id="prestigeTitle">Prestige disponible au niveau 50</h3>
+            <p id="prestigeDescription">Le Prestige remet ton niveau, ton XP, ta collection et tes sleeves à zéro, puis augmente définitivement les gains passifs des Sleeves.</p>
+            <div class="prestige-stats">
+              <article>
+                <span>Prestige actuel</span>
+                <strong id="prestigeCurrent">0</strong>
+              </article>
+              <article>
+                <span>Bonus passif</span>
+                <strong id="prestigeBonus">x1</strong>
+              </article>
+              <article>
+                <span>Prochain bonus</span>
+                <strong id="prestigeNextBonus">x1.25</strong>
+              </article>
+            </div>
+            <button id="prestigeButton" class="primary-button" type="button" disabled>Niveau 50 requis</button>
+          </section>
+        </div>
       </section>
 
       <section class="achievements-view view-panel" data-panel="achievements">
@@ -305,6 +292,7 @@
           <span>Succès</span>
           <strong id="achievementsStatus">0/0</strong>
         </header>
+        <button id="claimAllAchievements" class="primary-button claim-all-button" type="button">Récupérer les récompenses dispo</button>
         <div id="achievementsGrid" class="achievements-grid"></div>
       </section>
 
@@ -383,6 +371,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=psa-sleeves-20260604"></script>
+    <script src="game.js?v=psa-dupes-sleeves-20260604"></script>
   </body>
 </html>

@@ -96,6 +96,7 @@
 
 .sleeve-summary article,
 .sleeve-note,
+.sleeve-explainer,
 .achievement-group {
   border-radius: 18px;
   padding: 12px;
@@ -108,6 +109,23 @@
   color: #6f7f96;
   font-size: .78rem;
   font-weight: 900;
+}
+
+.sleeve-explainer {
+  display: grid;
+  gap: 5px;
+}
+
+.sleeve-explainer strong {
+  color: #173259;
+}
+
+.sleeve-explainer p {
+  margin: 0;
+  color: #64758d;
+  font-size: .8rem;
+  font-weight: 850;
+  line-height: 1.35;
 }
 
 .sleeve-summary article strong {
@@ -175,6 +193,7 @@
 .sleeve-slot span { color: #129869; font-size: .78rem; font-weight: 1000; }
 .sleeve-slot small { color: #6f7f96; font-size: .72rem; font-weight: 850; }
 .sleeve-slot .ghost-button { grid-column: 1 / -1; }
+.sleeve-slot .sleeve-change-button { grid-column: 1 / 2; }
 
 .sleeve-picker-card {
   width: min(420px, 94vw);
@@ -239,6 +258,10 @@
 .achievement-card button:disabled {
   color: #78869a;
   background: rgba(120,134,154,.14);
+}
+
+.claim-all-button {
+  width: 100%;
 }
 
 #modalContent {
@@ -7662,5 +7685,371 @@ body.is-opening .upgrade-overlay,
   .owned-card.shine-yellow::before,
   .owned-card.shine-rainbow::before {
     animation: none !important;
+  }
+}
+
+/* Prestige + compact card detail cleanup */
+.tab-button.locked,
+.tab-button:disabled {
+  cursor: not-allowed !important;
+  opacity: .54 !important;
+  color: rgba(220, 235, 255, .62) !important;
+  background: rgba(255,255,255,.035) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.tab-button.locked::after {
+  content: "Niv. 50";
+  margin-left: auto;
+  color: rgba(220, 235, 255, .72);
+  font-size: .68rem;
+  font-weight: 1000;
+}
+
+.prestige-view {
+  align-content: start;
+  gap: 14px;
+  overflow: auto;
+  padding: 10px;
+}
+
+.prestige-layout {
+  display: grid;
+  place-items: start center;
+}
+
+.prestige-card {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 760px);
+  border: 1px solid rgba(36, 141, 255, .18);
+  border-radius: 8px;
+  padding: 18px;
+  color: #173259;
+  background: rgba(255,255,255,.86);
+  box-shadow: var(--tcg-soft-shadow);
+}
+
+.prestige-lock {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  color: #071223;
+  background: linear-gradient(135deg, #ffe45c, #35d7ff);
+  font-size: 1.45rem;
+  font-weight: 1000;
+}
+
+.prestige-card h3,
+.prestige-card p {
+  margin: 0;
+}
+
+.prestige-card h3 {
+  font-size: clamp(1.4rem, 2.4vw, 2.2rem);
+  line-height: 1.05;
+}
+
+.prestige-card p {
+  color: #61718b;
+  font-weight: 850;
+  line-height: 1.4;
+}
+
+.prestige-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.prestige-stats article {
+  border: 1px solid rgba(36, 141, 255, .14);
+  border-radius: 8px;
+  padding: 12px;
+  background: rgba(245,250,255,.88);
+}
+
+.prestige-stats span,
+.prestige-stats strong {
+  display: block;
+}
+
+.prestige-stats span {
+  color: #66758d;
+  font-size: .76rem;
+  font-weight: 900;
+}
+
+.prestige-stats strong {
+  color: #173259;
+  font-size: 1.15rem;
+}
+
+#modalContent {
+  grid-template-columns: minmax(140px, 220px) minmax(260px, 440px) minmax(220px, 320px) !important;
+  gap: 14px !important;
+}
+
+#modalContent .psa-card-sheet {
+  align-self: center;
+  border-radius: 8px;
+  padding: 9px;
+}
+
+#modalContent .psa-card-sheet strong {
+  font-size: .92rem;
+  line-height: 1.1;
+}
+
+#modalContent .psa-card-sheet table {
+  font-size: .66rem;
+}
+
+#modalContent .psa-card-sheet th,
+#modalContent .psa-card-sheet td {
+  padding: 2px;
+}
+
+#modalContent .modal-art {
+  width: min(42vw, calc(74dvh * 63 / 88), 440px) !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#modalContent .detail-card-frame::before,
+#modalContent .detail-card-frame::after {
+  content: none !important;
+  display: none !important;
+}
+
+#modalContent .detail-card-frame {
+  animation: none !important;
+}
+
+.big-reveal {
+  border: 1px solid rgba(36, 141, 255, .16) !important;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.9), rgba(246,250,255,.84)),
+    url("pokemon fond filli.png") center / min(560px, 90vw) repeat !important;
+}
+
+.big-reveal::before,
+.big-reveal::after {
+  content: none !important;
+  display: none !important;
+}
+
+.big-reveal .big-card-frame {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.big-reveal .big-card-frame::before,
+.big-reveal .big-card-frame::after {
+  content: none !important;
+  display: none !important;
+}
+
+#modalContent .modal-info {
+  border-radius: 8px !important;
+  padding: 14px !important;
+}
+
+#modalContent .modal-info h3 {
+  font-size: clamp(1.15rem, 2vw, 1.7rem) !important;
+}
+
+.sleeve-slot {
+  grid-template-columns: 68px minmax(0, 1fr) auto !important;
+}
+
+.sleeve-card {
+  width: 68px !important;
+}
+
+.sleeve-slot .ghost-button {
+  grid-column: auto !important;
+}
+
+.sleeve-slot .sleeve-change-button {
+  grid-column: auto !important;
+}
+
+.sleeve-picker-card {
+  width: min(94vw, 1120px) !important;
+  max-height: min(86dvh, 820px) !important;
+  overflow: hidden !important;
+}
+
+.sleeve-picker-grid {
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)) !important;
+  align-content: start;
+  max-height: min(68dvh, 620px);
+  overflow: auto !important;
+  padding: 6px 4px 14px !important;
+}
+
+.sleeve-picker-grid .owned-card {
+  min-height: 126px;
+}
+
+@media (max-width: 860px) {
+  #modalContent {
+    grid-template-columns: 1fr !important;
+  }
+
+  #modalContent .modal-art {
+    width: min(78vw, calc(54dvh * 63 / 88), 360px) !important;
+  }
+
+  .prestige-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .sleeve-slot {
+    grid-template-columns: 64px minmax(0, 1fr) !important;
+  }
+
+  .sleeve-slot .ghost-button {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+/* Final polish: PSA display, booster reveal, and sleeve picker layout. */
+.card-psa-1,
+.card-psa-2,
+.card-psa-3,
+.card-psa-4,
+.card-psa-5,
+.card-psa-6 {
+  --variant-led: transparent !important;
+  --variant-led-solid: transparent !important;
+  --variant-led-glow: transparent !important;
+  animation: none !important;
+}
+
+.card-psa-10 {
+  --variant-led: var(--psa-rainbow) !important;
+  --variant-led-solid: #82d7ff !important;
+  --variant-led-glow: rgba(90,170,255,.72) !important;
+}
+
+.big-reveal.card-psa-1::after,
+.big-reveal.card-psa-2::after,
+.big-reveal.card-psa-3::after,
+.big-reveal.card-psa-4::after,
+.big-reveal.card-psa-5::after,
+.big-reveal.card-psa-6::after,
+.big-reveal.card-psa-7::after,
+.big-reveal.card-psa-8::after,
+.big-reveal.card-psa-9::after,
+.pull-card.card-psa-1::after,
+.pull-card.card-psa-2::after,
+.pull-card.card-psa-3::after,
+.pull-card.card-psa-4::after,
+.pull-card.card-psa-5::after,
+.pull-card.card-psa-6::after,
+.owned-card.card-psa-1::after,
+.owned-card.card-psa-2::after,
+.owned-card.card-psa-3::after,
+.owned-card.card-psa-4::after,
+.owned-card.card-psa-5::after,
+.owned-card.card-psa-6::after {
+  content: none !important;
+  display: none !important;
+}
+
+.big-reveal {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.big-reveal .big-card-frame {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.big-reveal.card-psa-10 .big-card-frame {
+  border-color: transparent !important;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)) padding-box,
+    var(--psa-rainbow) border-box !important;
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.55),
+    0 0 18px rgba(90,170,255,.55),
+    0 0 42px rgba(255,77,143,.28) !important;
+}
+
+#modalContent {
+  grid-template-columns: minmax(260px, 440px) minmax(240px, 360px) !important;
+  align-items: center !important;
+}
+
+#modalContent .psa-card-sheet {
+  grid-column: 1 / -1 !important;
+  order: 3 !important;
+  align-self: stretch !important;
+}
+
+.sleeve-picker-card {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  width: min(94vw, 1120px) !important;
+  max-height: min(88dvh, 820px) !important;
+  overflow: hidden !important;
+}
+
+.sleeve-picker-card #closeSleevePicker {
+  position: absolute !important;
+  right: 10px !important;
+  top: 8px !important;
+  width: 34px !important;
+  height: 34px !important;
+}
+
+.sleeve-picker-card button:not(#closeSleevePicker) {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: auto !important;
+}
+
+.sleeve-picker-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: auto !important;
+  padding: 6px 4px 16px !important;
+}
+
+.sleeve-picker-grid .owned-card {
+  min-height: 150px !important;
+  aspect-ratio: 63 / 88;
+  background: rgba(255,255,255,.92) !important;
+  box-shadow: 0 12px 28px rgba(30, 81, 150, .16) !important;
+}
+
+.sleeve-picker-grid .owned-card img {
+  opacity: 1 !important;
+  filter: saturate(1.12) contrast(1.08) !important;
+}
+
+@media (max-width: 860px) {
+  #modalContent {
+    grid-template-columns: 1fr !important;
+  }
+
+  .sleeve-picker-grid {
+    grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)) !important;
   }
 }
