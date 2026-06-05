@@ -1980,6 +1980,7 @@ function renderUpgrade() {
         ${thumbImageTag(card)}
         <strong>${card.name}</strong>
         <span>${money(cardValue(card), card.currency)} • ${formatPercent(cardChance)}</span>
+        <em class="upgrade-psa-kept">Garde ${psaLabel(sourceItem)}</em>
       </button>
     `;
   }).join("") : `<p class="empty">Aucune cible proche trouvée.</p>`;
@@ -1988,9 +1989,10 @@ function renderUpgrade() {
       <div class="upgrade-duel ${state.upgradeAnimating ? "is-spinning" : ""}">
         <article>${thumbImageTag(sourceItem.card)}<span>${sourceItem.card.name} • ${psaLabel(sourceItem)}</span></article>
         <b>x${state.upgradeMultiplier}</b>
-        <article>${selectedTarget ? thumbImageTag(selectedTarget) : ""}<span>${selectedTarget?.name || "Cible"}</span></article>
+        <article>${selectedTarget ? thumbImageTag(selectedTarget) : ""}<span>${selectedTarget?.name || "Cible"} • ${psaLabel(sourceItem)}</span></article>
       </div>
       <strong>${selectedTarget ? `${formatPercent(chance)} de réussite` : "Sélectionne une cible"}</strong>
+      <small class="upgrade-psa-note">La cible récupère exactement le PSA de la carte sacrifiée.</small>
     ` : `<p class="empty">Sélectionne une carte de ta collection.</p>`;
   }
   if (ui.upgradeButton) {
@@ -2061,8 +2063,10 @@ function tradeWireCardId(item) {
   return typeof item === "string" ? item : item?.id || "";
 }
 
-function showUpgradeOverlay(source, target, success, chance) {
+function showUpgradeOverlay(sourceItem, target, success, chance) {
   if (!ui.upgradeOverlay || !ui.upgradeOverlayStage) return;
+  const source = sourceItem?.card || sourceItem;
+  const keptPsa = psaLabel(sourceItem);
   ui.upgradeOverlay.classList.remove("hidden", "is-success", "is-fail");
   ui.upgradeOverlay.classList.add(success ? "is-success" : "is-fail");
   ui.upgradeOverlayStage.innerHTML = `
@@ -2077,10 +2081,11 @@ function showUpgradeOverlay(source, target, success, chance) {
         ${thumbImageTag(success ? target : source)}
         <span class="upgrade-cinema-label">${success ? "Nouvelle carte" : "Carte perdue"}</span>
         <strong>${success ? target.name : source.name}</strong>
+        <em>${success ? keptPsa : "PSA perdu"}</em>
       </article>
       <div class="upgrade-cinema-status">
         <b>${success ? "UPGRADE REUSSI" : "UPGRADE RATE"}</b>
-        <span>${formatPercent(chance)} • ${success ? `obtenu: ${target.name}` : "la carte est perdue"}</span>
+        <span>${formatPercent(chance)} • ${success ? `${target.name} conserve ${keptPsa}` : "la carte est perdue"}</span>
       </div>
     </div>
   `;
@@ -2104,7 +2109,7 @@ function runUpgrade() {
   const success = Math.random() < chance;
   state.upgradeAnimating = true;
   state.upgradeMessage = `Upgrade en cours • ${formatPercent(chance)}`;
-  showUpgradeOverlay(source, target, success, chance);
+  showUpgradeOverlay(sourceItem, target, success, chance);
   renderUpgrade();
   window.setTimeout(() => {
     removeInventoryItem(entry, sourceItem);

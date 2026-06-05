@@ -8252,3 +8252,226 @@ body.is-opening .upgrade-overlay,
     width: 100%;
   }
 }
+
+/* 2026-06-05 QA pass: stable card detail PSA table, centered upgrade, bonus logo. */
+#modalContent {
+  display: grid !important;
+  grid-template-columns: minmax(300px, 560px) minmax(280px, 430px) !important;
+  grid-template-areas:
+    "art info"
+    "art psa" !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: clamp(16px, 2vw, 28px) !important;
+  width: min(100%, 1160px) !important;
+  margin: 0 auto !important;
+}
+
+#modalContent .modal-art {
+  grid-area: art !important;
+  justify-self: center !important;
+  width: min(36vw, calc(76dvh * 63 / 88), 500px) !important;
+  max-height: 76dvh !important;
+}
+
+#modalContent .modal-art img {
+  width: 100% !important;
+  max-height: 76dvh !important;
+  object-fit: contain !important;
+}
+
+#modalContent .modal-info {
+  grid-area: info !important;
+  align-self: end !important;
+  width: 100% !important;
+}
+
+#modalContent .psa-card-sheet {
+  grid-area: psa !important;
+  grid-column: auto !important;
+  order: initial !important;
+  align-self: start !important;
+  width: 100% !important;
+  max-height: min(42dvh, 360px) !important;
+  overflow: auto !important;
+  margin: 0 !important;
+}
+
+#modalContent .psa-card-sheet table {
+  font-size: .74rem !important;
+}
+
+#modalContent .psa-card-sheet th,
+#modalContent .psa-card-sheet td {
+  padding: 4px 3px !important;
+}
+
+.psa-sheet-head {
+  min-width: 0;
+}
+
+.psa-wordmark {
+  flex: 0 0 auto;
+  transform: none !important;
+}
+
+.psa-logo-preview {
+  display: grid !important;
+  place-items: center !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+.psa-logo-preview .psa-wordmark {
+  margin: 0 auto !important;
+  min-width: min(92px, 100%) !important;
+  min-height: 54px !important;
+}
+
+.lab-upgrade-card.psa-rate-card {
+  align-items: center !important;
+}
+
+.upgrade-card {
+  align-content: start;
+}
+
+.upgrade-card .upgrade-psa-kept,
+.upgrade-psa-note,
+.upgrade-cinema-card em {
+  color: #18885f;
+  font-size: .68rem;
+  font-style: normal;
+  font-weight: 1000;
+}
+
+.upgrade-card .upgrade-psa-kept {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  padding: 4px 6px;
+  background: rgba(46, 201, 127, .12);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upgrade-psa-note {
+  text-align: center;
+}
+
+.upgrade-overlay-stage {
+  width: min(94vw, 1040px) !important;
+  min-height: min(82dvh, 760px) !important;
+}
+
+.upgrade-cinema {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-template-areas:
+    "source result"
+    "status status" !important;
+  align-items: center !important;
+  justify-items: center !important;
+  gap: clamp(16px, 3vw, 42px) !important;
+  min-height: min(82dvh, 760px) !important;
+  padding: clamp(24px, 4vw, 54px) !important;
+  overflow: hidden !important;
+}
+
+.upgrade-cinema-card {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(32vw, 280px) !important;
+  max-width: 100% !important;
+  justify-self: center !important;
+}
+
+.upgrade-cinema .source-card {
+  grid-area: source !important;
+}
+
+.upgrade-cinema .result-card {
+  grid-area: result !important;
+}
+
+.upgrade-cinema-card strong,
+.upgrade-cinema-card em {
+  display: block !important;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upgrade-cinema-status {
+  position: relative !important;
+  left: auto !important;
+  bottom: auto !important;
+  grid-area: status !important;
+  transform: none !important;
+  width: min(100%, 560px) !important;
+}
+
+@keyframes upgradeStatusIn {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (max-width: 900px) {
+  #modalContent {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas:
+      "art"
+      "info"
+      "psa" !important;
+  }
+
+  #modalContent .modal-art {
+    width: min(76vw, calc(52dvh * 63 / 88), 360px) !important;
+    max-height: 52dvh !important;
+  }
+
+  #modalContent .modal-art img {
+    max-height: 52dvh !important;
+  }
+
+  #modalContent .psa-card-sheet {
+    max-height: 32dvh !important;
+  }
+
+  .upgrade-cinema {
+    grid-template-columns: 1fr !important;
+    grid-template-areas:
+      "source"
+      "result"
+      "status" !important;
+  }
+
+  .upgrade-cinema-card {
+    width: min(70vw, 250px) !important;
+  }
+}
+
+@keyframes upgradeSourceFly {
+  0% { transform: rotateY(0deg) scale(.94); opacity: 1; }
+  36% { transform: rotateY(360deg) scale(1.02); opacity: 1; }
+  72% { transform: rotateY(720deg) scale(1.04); opacity: .94; }
+  100% { transform: rotateY(900deg) scale(.68); opacity: .16; }
+}
+
+@keyframes upgradeResultIn {
+  0%, 34% { transform: rotateY(-240deg) scale(.78); opacity: .22; filter: saturate(.75) blur(.2px); }
+  70% { transform: rotateY(-80deg) scale(1.06); opacity: .72; filter: saturate(1.05); }
+  100% { transform: rotateY(0deg) scale(1); opacity: 1; filter: none; }
+}
+
+@keyframes upgradeFailHold {
+  0%, 34% { transform: rotateY(-240deg) scale(.78); opacity: .18; filter: grayscale(.4); }
+  70% { transform: rotateY(-90deg) scale(1); opacity: .58; filter: grayscale(.72); }
+  100% { transform: rotateY(0deg) scale(.92); opacity: .42; filter: grayscale(1); }
+}
