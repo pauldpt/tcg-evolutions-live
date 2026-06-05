@@ -115,6 +115,7 @@ const ui = {
   collectionSearch: document.getElementById("collectionSearch"),
   sortCollections: document.getElementById("sortCollections"),
   collectionList: document.getElementById("collectionList"),
+  profileAvatar: document.getElementById("profileAvatar"),
   playerLevel: document.getElementById("playerLevel"),
   playerXp: document.getElementById("playerXp"),
   nextXp: document.getElementById("nextXp"),
@@ -266,7 +267,7 @@ const state = {
   tradeFilter: "",
   upgradeFilter: "",
   upgradeMultiplier: 1.5,
-  upgradeSourceId: "",
+  upgradeSourceUid: "",
   upgradeTargetId: "",
   upgradeAnimating: false,
   upgradeMessage: "",
@@ -351,6 +352,7 @@ const state = {
   suspenseClicksTotal: 0,
   pendingPacks: [],
   summaryMode: false,
+  profileAvatar: "letter",
   crashRunning: false,
   crashTimer: null,
   crashPoint: 1,
@@ -478,6 +480,21 @@ function itemFinalValue(itemOrCard) {
   return Math.round(cardValue(card) * psa.multiplier * 100) / 100;
 }
 
+function generateItemUid() {
+  return `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function ensureInventoryItem(item, fallbackCard = null) {
+  const card = item?.card || fallbackCard;
+  return {
+    ...item,
+    card,
+    psa: legacyItemToPsa(item),
+    finish: item?.finish === "reverse" ? "reverse" : "normal",
+    uid: item?.uid || generateItemUid()
+  };
+}
+
 function psaVisualClass(itemOrPsaId) {
   const psa = psaById(typeof itemOrPsaId === "string" || Number.isFinite(Number(itemOrPsaId)) ? itemOrPsaId : itemOrPsaId?.psa);
   const shine = psa.grade >= 7 ? ` shine-${psa.grade === 10 ? "rainbow" : psa.color}` : "";
@@ -494,8 +511,8 @@ function bestInventoryItem(entry) {
 function sortedInventoryItems(entry) {
   if (!entry) return [];
   const items = Array.isArray(entry.items) && entry.items.length
-    ? [...entry.items]
-    : Array.from({ length: entry.count || 0 }, () => ({ card: entry.card, psa: "psa6", finish: "normal" }));
+    ? entry.items.map((item) => ensureInventoryItem(item, entry.card))
+    : Array.from({ length: entry.count || 0 }, () => ensureInventoryItem({ card: entry.card, psa: "psa6", finish: "normal" }, entry.card));
   return items.sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
 }
 
@@ -507,7 +524,7 @@ function worstInventoryItem(entry) {
 function removeInventoryItem(entry, itemToRemove) {
   if (!entry || !itemToRemove) return false;
   if (Array.isArray(entry.items)) {
-    const index = entry.items.indexOf(itemToRemove);
+    const index = entry.items.findIndex((item) => item?.uid === itemToRemove?.uid);
     if (index >= 0) entry.items.splice(index, 1);
     else entry.items.pop();
   }
@@ -735,6 +752,18 @@ function renderPlayer() {
   ui.playerXp.textContent = Math.max(0, current);
   ui.nextXp.textContent = next;
   ui.coins.textContent = creditMoney(state.coins);
+  if (ui.profileAvatar) {
+    const setLogo = state.selectedSet?.logo || state.selectedSet?.symbol || "";
+    const usingImage = state.profileAvatar === "brand" || (state.profileAvatar === "set" && Boolean(setLogo));
+    ui.profileAvatar.classList.toggle("avatar-image", usingImage);
+    if (state.profileAvatar === "brand") {
+      ui.profileAvatar.innerHTML = `<img src="brand-logo.png" alt="Avatar logo TCG" />`;
+    } else if (state.profileAvatar === "set" && setLogo) {
+      ui.profileAvatar.innerHTML = `<img src="${escapeAttr(setLogo)}" alt="Avatar série" />`;
+    } else {
+      ui.profileAvatar.textContent = "P";
+    }
+  }
   renderPrestigeTab();
 }
 
@@ -1097,10 +1126,11 @@ function renderSelectedCollectionButtons() {
   const cost = effectiveBoosterCost(set);
   const tenCost = effectiveBoosterCost(set, 10);
   const locked = unlockLevel(set) > state.level;
+  const freeCount = freeBoosterCount(set.id);
   ui.openPack.disabled = pullable.length < 4 || locked;
   ui.openTen.disabled = pullable.length < 4 || state.revealQueue.length > 0 || locked;
-  ui.openPack.textContent = locked ? `Niveau ${unlockLevel(set)} requis` : freeBoosterCount(set.id) > 0 ? "Ouvrir gratuit" : "Ouvrir";
-  ui.openTen.textContent = locked ? "x10 verrouillé" : tenCost === 0 ? "Ouvrir x10 gratuit" : "Ouvrir x10";
+  ui.openPack.textContent = locked ? `Niveau ${unlockLevel(set)} requis` : freeCount > 0 ? "Ouvrir gratuit" : "Ouvrir";
+  ui.openTen.textContent = locked ? "x10 verrouillé" : tenCost === 0 ? "Ouvrir x10 gratuit" : freeCount > 0 ? `Ouvrir x10 (${freeCount} gratuit${freeCount > 1 ? "s" : ""})` : "Ouvrir x10";
 }
 
 function estimateRarityRate(cards, rarity) {
@@ -1357,7 +1387,6 @@ function showCardInfo(card, options = {}) {
       <strong>${money(itemFinalValue(selectedItem), card.currency)}</strong>
       <div class="card-modal-badges">
         <span>${selectedPsa.label}</span>
-        <span>${selectedPsa.animation}</span>
         <span>Potentiel Max ${money(maxPotentialValue(card), card.currency)}</span>
         ${items.length > 1 ? `<span>${state.modalItemIndex + 1}/${items.length} • tri prix ↓</span>` : ""}
       </div>
@@ -1395,7 +1424,10 @@ function showCardInfo(card, options = {}) {
       ` : ""}
     </div>
     <aside class="psa-card-sheet">
-      <strong>${card.name}</strong>
+      <div class="psa-sheet-head">
+        <strong>Table PSA</strong>
+        <span class="psa-wordmark" aria-hidden="true">PSA</span>
+      </div>
       <table>
         <thead><tr><th>PSA</th><th>Possédé</th></tr></thead>
         <tbody>${psaRows}</tbody>
@@ -1551,9 +1583,9 @@ function renderRarityLab() {
   if (ui.rarityLabStatus) ui.rarityLabStatus.textContent = `${creditMoney(state.coins)} • ${totalLevels} niveaux`;
   ui.variantUpgradeGrid.innerHTML = `
     <article class="lab-upgrade-card psa-rate-card">
-      <div class="lab-rarity-preview card-psa-10 shine-gold"><span>PSA</span></div>
+      <div class="lab-rarity-preview psa-logo-preview" aria-hidden="true"><span class="psa-wordmark">PSA</span></div>
       <div>
-        <strong>Le labo PSA est fixe</strong>
+        <strong>Table PSA</strong>
         <small>Les bonus ne modifient plus les drops PSA.</small>
         <em>PSA 1 à 10 gardent leurs taux de base pour que trade, upgrade et valeur restent lisibles.</em>
       </div>
@@ -1606,7 +1638,7 @@ function buyEconomyUpgrade(upgradeId) {
   renderRarityLab();
   renderSelectedCollection({ skipPossibleCards: true });
   renderSelectedCollectionButtons();
-  saveGame();
+  runWhenIdle(saveGame, 0);
 }
 
 function renderBattleRooms() {
@@ -1914,34 +1946,35 @@ function renderTrade() {
 
 function renderUpgrade() {
   if (!ui.upgradeSourceGrid || !ui.upgradeTargetGrid) return;
-  const sourceEntries = upgradeSourceEntries();
-  const sourceCard = state.cardsById.get(state.upgradeSourceId) || sourceEntries[0]?.card || null;
-  if (sourceCard && sourceCard.id !== state.upgradeSourceId) state.upgradeSourceId = sourceCard.id;
-  const targets = sourceCard ? upgradeTargetCandidates(sourceCard) : [];
+  const sourceItems = upgradeSourceEntries();
+  const sourceItem = sourceItems.find((item) => item.uid === state.upgradeSourceUid) || sourceItems[0] || null;
+  const sourceCard = sourceItem?.card || null;
+  if (sourceItem && sourceItem.uid !== state.upgradeSourceUid) state.upgradeSourceUid = sourceItem.uid;
+  const targets = sourceItem ? upgradeTargetCandidates(sourceItem) : [];
   const targetCard = state.cardsById.get(state.upgradeTargetId);
   if (!targetCard || !targets.some((card) => card.id === targetCard.id)) {
     state.upgradeTargetId = targets[0]?.id || "";
   }
   const selectedTarget = state.cardsById.get(state.upgradeTargetId) || null;
-  const chance = sourceCard && selectedTarget ? upgradeChance(sourceCard, selectedTarget, state.upgradeMultiplier) : 0;
+  const chance = sourceItem && selectedTarget ? upgradeChance(sourceItem, selectedTarget, state.upgradeMultiplier) : 0;
 
   ui.upgradeMultiplierButtons.forEach((button) => {
     button.classList.toggle("active", Number(button.dataset.upgradeMultiplier) === Number(state.upgradeMultiplier));
   });
   if (ui.upgradeStatus) {
-    ui.upgradeStatus.textContent = state.upgradeMessage || (sourceCard
-      ? `Cible ${money(cardValue(sourceCard) * state.upgradeMultiplier)} • chance ${formatPercent(chance)}`
+    ui.upgradeStatus.textContent = state.upgradeMessage || (sourceItem
+      ? `${psaLabel(sourceItem)} • cible ${money(itemFinalValue(sourceItem) * state.upgradeMultiplier)} • chance ${formatPercent(chance)}`
       : "Choisis une carte à upgrader");
   }
-  ui.upgradeSourceGrid.innerHTML = sourceEntries.length ? sourceEntries.map((entry) => `
-    <button class="upgrade-card ${entry.card.id === state.upgradeSourceId ? "selected" : ""}" type="button" data-upgrade-source="${entry.card.id}">
-      ${thumbImageTag(entry.card)}
-      <strong>${entry.card.name}</strong>
-      <span>x${entry.count} • ${money(cardValue(entry.card), entry.card.currency)}</span>
+  ui.upgradeSourceGrid.innerHTML = sourceItems.length ? sourceItems.map((item) => `
+    <button class="upgrade-card ${item.uid === state.upgradeSourceUid ? "selected" : ""}" type="button" data-upgrade-source="${item.uid}">
+      ${thumbImageTag(item.card)}
+      <strong>${item.card.name}</strong>
+      <span>${psaLabel(item)} • ${money(itemFinalValue(item), item.card.currency)}</span>
     </button>
   `).join("") : `<p class="empty">Aucune carte disponible.</p>`;
   ui.upgradeTargetGrid.innerHTML = targets.length ? targets.map((card) => {
-    const cardChance = sourceCard ? upgradeChance(sourceCard, card, state.upgradeMultiplier) : 0;
+    const cardChance = sourceItem ? upgradeChance(sourceItem, card, state.upgradeMultiplier) : 0;
     return `
       <button class="upgrade-card ${card.id === state.upgradeTargetId ? "selected" : ""}" type="button" data-upgrade-target="${card.id}">
         ${thumbImageTag(card)}
@@ -1951,9 +1984,9 @@ function renderUpgrade() {
     `;
   }).join("") : `<p class="empty">Aucune cible proche trouvée.</p>`;
   if (ui.upgradePreview) {
-    ui.upgradePreview.innerHTML = sourceCard ? `
+    ui.upgradePreview.innerHTML = sourceItem ? `
       <div class="upgrade-duel ${state.upgradeAnimating ? "is-spinning" : ""}">
-        <article>${thumbImageTag(sourceCard)}<span>${sourceCard.name}</span></article>
+        <article>${thumbImageTag(sourceItem.card)}<span>${sourceItem.card.name} • ${psaLabel(sourceItem)}</span></article>
         <b>x${state.upgradeMultiplier}</b>
         <article>${selectedTarget ? thumbImageTag(selectedTarget) : ""}<span>${selectedTarget?.name || "Cible"}</span></article>
       </div>
@@ -1969,20 +2002,20 @@ function renderUpgrade() {
 function upgradeSourceEntries() {
   const query = normalize(state.upgradeFilter);
   return [...state.binder.values()]
-    .filter((entry) => entry.count > 0)
-    .filter((entry) => cardValue(entry.card) > 0)
-    .filter((entry) => !query || normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
-    .sort((a, b) => cardValue(b.card) - cardValue(a.card) || a.card.name.localeCompare(b.card.name, "fr"))
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => itemFinalValue(item) > 0)
+    .filter((item) => !query || normalize(item.card.name).includes(query) || normalize(item.card.setName).includes(query))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a) || a.card.name.localeCompare(b.card.name, "fr"))
     .slice(0, UPGRADE_RENDER_LIMIT);
 }
 
-function upgradeTargetCandidates(sourceCard) {
-  const sourceValue = Math.max(0.01, cardValue(sourceCard));
+function upgradeTargetCandidates(sourceItem) {
+  const sourceValue = Math.max(0.01, itemFinalValue(sourceItem));
   const targetValue = sourceValue * state.upgradeMultiplier;
   const min = targetValue * 0.55;
   const max = targetValue * 1.75;
   return playableCards()
-    .filter((card) => card.id !== sourceCard.id && cardValue(card) >= min && cardValue(card) <= max)
+    .filter((card) => card.id !== sourceItem.card.id && cardValue(card) >= min && cardValue(card) <= max)
     .sort((a, b) => upgradeCandidateScore(a, targetValue) - upgradeCandidateScore(b, targetValue))
     .slice(0, UPGRADE_RENDER_LIMIT);
 }
@@ -1992,9 +2025,9 @@ function upgradeCandidateScore(card, targetValue) {
     - effectiveRarityScore(card) * 0.4;
 }
 
-function upgradeChance(sourceCard, targetCard, multiplier) {
+function upgradeChance(sourceItem, targetCard, multiplier) {
   const base = UPGRADE_BASE_CHANCE[multiplier] || 0.25;
-  const exactTarget = Math.max(0.01, cardValue(sourceCard) * multiplier);
+  const exactTarget = Math.max(0.01, itemFinalValue(sourceItem) * multiplier);
   const targetValue = Math.max(0.01, cardValue(targetCard));
   const distance = Math.abs(Math.log(targetValue / exactTarget));
   const closeness = Math.max(0.55, 1 - distance * 0.34);
@@ -2010,6 +2043,24 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+function serializeTradeItem(itemOrCardId) {
+  if (typeof itemOrCardId === "string") {
+    const entry = state.binder.get(itemOrCardId);
+    const item = bestInventoryItem(entry);
+    if (!item) return itemOrCardId;
+    return { id: item.card.id, psa: item.psa, finish: item.finish || "normal" };
+  }
+  return {
+    id: itemOrCardId?.card?.id || itemOrCardId?.id,
+    psa: legacyItemToPsa(itemOrCardId),
+    finish: itemOrCardId?.finish || "normal"
+  };
+}
+
+function tradeWireCardId(item) {
+  return typeof item === "string" ? item : item?.id || "";
+}
+
 function showUpgradeOverlay(source, target, success, chance) {
   if (!ui.upgradeOverlay || !ui.upgradeOverlayStage) return;
   ui.upgradeOverlay.classList.remove("hidden", "is-success", "is-fail");
@@ -2019,14 +2070,16 @@ function showUpgradeOverlay(source, target, success, chance) {
       <div class="upgrade-cinema-burst"></div>
       <article class="upgrade-cinema-card source-card">
         ${thumbImageTag(source)}
+        <span class="upgrade-cinema-label">Carte sacrifiée</span>
         <strong>${source.name}</strong>
       </article>
       <article class="upgrade-cinema-card result-card">
         ${thumbImageTag(success ? target : source)}
+        <span class="upgrade-cinema-label">${success ? "Nouvelle carte" : "Carte perdue"}</span>
         <strong>${success ? target.name : source.name}</strong>
       </article>
       <div class="upgrade-cinema-status">
-        <b>${success ? "Upgrade réussi" : "Upgrade raté"}</b>
+        <b>${success ? "UPGRADE REUSSI" : "UPGRADE RATE"}</b>
         <span>${formatPercent(chance)} • ${success ? `obtenu: ${target.name}` : "la carte est perdue"}</span>
       </div>
     </div>
@@ -2042,37 +2095,35 @@ function hideUpgradeOverlay() {
 
 function runUpgrade() {
   if (state.upgradeAnimating) return;
-  const source = state.cardsById.get(state.upgradeSourceId);
+  const sourceItem = upgradeSourceEntries().find((item) => item.uid === state.upgradeSourceUid);
+  const source = sourceItem?.card || null;
   const target = state.cardsById.get(state.upgradeTargetId);
   const entry = source ? state.binder.get(source.id) : null;
-  if (!source || !target || !entry || entry.count <= 0) return;
-  const chance = upgradeChance(source, target, state.upgradeMultiplier);
+  if (!sourceItem || !source || !target || !entry || entry.count <= 0) return;
+  const chance = upgradeChance(sourceItem, target, state.upgradeMultiplier);
   const success = Math.random() < chance;
   state.upgradeAnimating = true;
   state.upgradeMessage = `Upgrade en cours • ${formatPercent(chance)}`;
   showUpgradeOverlay(source, target, success, chance);
   renderUpgrade();
   window.setTimeout(() => {
-    entry.count -= 1;
-    if (Array.isArray(entry.items)) entry.items.shift();
-    if (entry.count <= 0) state.binder.delete(source.id);
-    else state.binder.set(source.id, entry);
+    removeInventoryItem(entry, sourceItem);
     if (success) {
-      addToBinder(target);
-      state.upgradeSourceId = target.id;
+      addToBinder({ card: target, psa: sourceItem.psa, finish: sourceItem.finish });
+      state.upgradeSourceUid = "";
       state.upgradeTargetId = "";
-      state.upgradeMessage = `Réussi: ${source.name} devient ${target.name}.`;
+      state.upgradeMessage = `Réussi: ${source.name} ${psaLabel(sourceItem)} devient ${target.name}.`;
     } else {
-      state.upgradeSourceId = "";
+      state.upgradeSourceUid = "";
       state.upgradeTargetId = "";
-      state.upgradeMessage = `Raté: ${source.name} est perdue.`;
+      state.upgradeMessage = `Raté: ${source.name} ${psaLabel(sourceItem)} est perdue.`;
     }
     state.upgradeAnimating = false;
     renderPlayer();
     refreshHeavyViews({ skipSelectedCollection: true });
     renderUpgrade();
     saveGame();
-    window.setTimeout(hideUpgradeOverlay, UPGRADE_RESULT_HOLD_MS);
+    window.setTimeout(hideUpgradeOverlay, Math.max(480, UPGRADE_RESULT_HOLD_MS - 1500));
   }, UPGRADE_ANIMATION_MS);
 }
 
@@ -2083,19 +2134,19 @@ async function createTradeOffer() {
   if (coins > state.coins) return setTradeMessage("Tu n'as pas assez de crédits.");
   if (state.cloud.connected && ui.tradeFriendCode?.value.trim()) return createCloudTradeOffer(coins);
 
-  const cardIds = [];
+  const tradeItems = [];
   for (const id of state.tradeSelected) {
     const entry = state.binder.get(id);
     if (!entry || entry.count <= 0) return setTradeMessage("Carte indisponible.");
-    entry.count -= 1;
-    if (entry.count <= 0) state.binder.delete(id);
-    else state.binder.set(id, entry);
-    cardIds.push(id);
+    const item = bestInventoryItem(entry);
+    if (!item) return setTradeMessage("Carte indisponible.");
+    removeInventoryItem(entry, item);
+    tradeItems.push(serializeTradeItem(item));
   }
   state.coins -= coins;
   const offer = {
     id: `trade-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    cards: cardIds,
+    cards: tradeItems,
     coins,
     createdAt: Date.now()
   };
@@ -2138,26 +2189,29 @@ async function createCloudTradeOffer(coins) {
 }
 
 function withdrawTradeItems(coins) {
-  const cardIds = [];
+  const tradeItems = [];
   for (const id of state.tradeSelected) {
     const entry = state.binder.get(id);
     if (!entry || entry.count <= 0) {
       setTradeMessage("Carte indisponible.");
       return null;
     }
-    entry.count -= 1;
-    if (entry.count <= 0) state.binder.delete(id);
-    else state.binder.set(id, entry);
-    cardIds.push(id);
+    const item = bestInventoryItem(entry);
+    if (!item) {
+      setTradeMessage("Carte indisponible.");
+      return null;
+    }
+    removeInventoryItem(entry, item);
+    tradeItems.push(serializeTradeItem(item));
   }
   state.coins -= coins;
-  return cardIds;
+  return tradeItems;
 }
 
 function refundTradeItems(cardIds, coins) {
-  cardIds.forEach((id) => {
-    const card = state.cardsById.get(id);
-    if (card) addToBinder(card);
+  cardIds.forEach((item) => {
+    const card = state.cardsById.get(tradeWireCardId(item));
+    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish });
   });
   state.coins += coins;
 }
@@ -2181,11 +2235,14 @@ function renderTradePreview() {
     ui.tradePreview.innerHTML = `<p>Colle un code pour voir l'offre.</p>`;
     return;
   }
-  const cards = offer.cards.map((id) => state.cardsById.get(id)).filter(Boolean);
+  const cards = offer.cards.map((item) => {
+    const card = state.cardsById.get(tradeWireCardId(item));
+    return card ? { card, item } : null;
+  }).filter(Boolean);
   ui.tradePreview.innerHTML = `
     <strong>${money(Number(offer.coins) || 0)} proposés</strong>
     <div class="trade-preview-cards">
-      ${cards.map((card) => `<button class="owned-card" type="button" data-card="${card.id}">${thumbImageTag(card)}</button>`).join("")}
+      ${cards.map(({ card, item }) => `<button class="owned-card" type="button" data-card="${card.id}">${thumbImageTag(card)}<b>${typeof item === "string" ? "PSA 6" : psaById(item.psa).label}</b></button>`).join("")}
     </div>
   `;
 }
@@ -2194,9 +2251,9 @@ function acceptTradeOffer() {
   const offer = parseTradeCode();
   if (!offer) return setTradeMessage("Code invalide.");
   if (state.redeemedTrades.has(offer.id)) return setTradeMessage("Offre déjà récupérée sur cette sauvegarde.");
-  offer.cards.forEach((id) => {
-    const card = state.cardsById.get(id);
-    if (card) addToBinder(card);
+  offer.cards.forEach((item) => {
+    const card = state.cardsById.get(tradeWireCardId(item));
+    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish });
   });
   state.coins += Math.max(0, Number(offer.coins) || 0);
   state.redeemedTrades.add(offer.id);
@@ -2209,9 +2266,9 @@ function acceptTradeOffer() {
 async function acceptCloudTradeOffer(offerId) {
   const offer = state.cloud.incoming.find((item) => item.id === offerId);
   if (!offer || offer.status !== "pending") return;
-  offer.cards.forEach((id) => {
-    const card = state.cardsById.get(id);
-    if (card) addToBinder(card);
+  offer.cards.forEach((item) => {
+    const card = state.cardsById.get(tradeWireCardId(item));
+    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish });
   });
   state.coins += Math.max(0, Number(offer.coins) || 0);
   state.tradesCompleted += 1;
@@ -2237,9 +2294,7 @@ async function acceptCloudTradeOffer(offerId) {
 function sellCloudRollbackCard(cardId) {
   const entry = state.binder.get(cardId);
   if (!entry) return;
-  entry.count -= 1;
-  if (entry.count <= 0) state.binder.delete(cardId);
-  else state.binder.set(cardId, entry);
+  removeInventoryItem(entry, bestInventoryItem(entry));
 }
 
 function setTradeMessage(text) {
@@ -2977,9 +3032,7 @@ async function applyCompletedLiveTrade(session) {
 function removeOneTradeDuplicate(cardId) {
   const entry = state.binder.get(cardId);
   if (!entry || entry.count <= 0) return;
-  entry.count -= 1;
-  if (entry.count <= 0) state.binder.delete(cardId);
-  else state.binder.set(cardId, entry);
+  removeInventoryItem(entry, bestInventoryItem(entry));
 }
 
 async function cancelLiveTrade() {
@@ -3273,8 +3326,9 @@ async function openBooster(times = 1) {
     return;
   }
   if (ui.moneyError) ui.moneyError.textContent = "";
-  if (freeBoosterCount(state.selectedSet.id) > 0) {
-    state.freeBoosters.set(state.selectedSet.id, Math.max(0, freeBoosterCount(state.selectedSet.id) - times));
+  const freeUsed = Math.min(times, freeBoosterCount(state.selectedSet.id));
+  if (freeUsed > 0) {
+    state.freeBoosters.set(state.selectedSet.id, Math.max(0, freeBoosterCount(state.selectedSet.id) - freeUsed));
   }
   state.coins -= cost;
   renderPlayer();
@@ -3316,7 +3370,6 @@ function revealNextFullScreen() {
 
   if (!state.revealPack.length && !state.summaryMode) {
     closeRevealOverlay();
-    openBooster(1);
     return;
   }
 
@@ -3343,7 +3396,6 @@ function revealNextFullScreen() {
       return;
     }
     closeRevealOverlay();
-    window.setTimeout(() => openBooster(1), 0);
     return;
   }
 
@@ -3564,9 +3616,7 @@ function sellSummaryPack() {
   state.lastPack.forEach((item) => {
     const entry = state.binder.get(item.card.id);
     if (!entry || entry.count <= 1) return;
-    entry.count -= 1;
-    if (entry.count <= 0) state.binder.delete(item.card.id);
-    else state.binder.set(item.card.id, entry);
+    removeInventoryItem(entry, bestInventoryItem(entry));
     total += itemFinalValue(item);
   });
   if (total <= 0) return;
@@ -3598,6 +3648,7 @@ function closeRevealOverlay() {
   window.setTimeout(() => {
     renderPlayer();
     renderSelectedCollection({ skipPossibleCards: true });
+    renderSelectedCollectionButtons();
     renderPack();
     saveGame();
     window.requestIdleCallback?.(() => {
@@ -3828,16 +3879,12 @@ function adjustedDropWeight(card) {
 }
 
 function addToBinder(cardOrItem) {
-  const item = cardOrItem?.card ? cardOrItem : { card: cardOrItem, psa: "psa6" };
+  const item = ensureInventoryItem(cardOrItem?.card ? cardOrItem : { card: cardOrItem, psa: "psa6" });
   const card = item.card;
   const entry = state.binder.get(card.id) || { card, count: 0, items: [] };
   entry.count += 1;
   if (!Array.isArray(entry.items)) entry.items = [];
-  entry.items.push({
-    card,
-    psa: legacyItemToPsa(item),
-    finish: item.finish || "normal"
-  });
+  entry.items.push(item);
   state.binder.set(card.id, entry);
 }
 
@@ -3922,6 +3969,7 @@ function normalizeSleeves(raw = []) {
     const existing = raw[index] || {};
     return {
       cardId: existing.cardId || "",
+      itemUid: existing.itemUid || "",
       level: Math.max(1, Math.min(MAX_SLEEVE_LEVEL, Number(existing.level) || 1))
     };
   });
@@ -3943,8 +3991,17 @@ function prestigePassiveMultiplier() {
 function sleeveItem(slot) {
   const card = state.cardsById.get(slot?.cardId);
   const entry = card ? state.binder.get(card.id) : null;
-  const item = bestInventoryItem(entry);
-  return item ? { ...item, card } : null;
+  if (!entry) return null;
+  const items = sortedInventoryItems(entry);
+  const item = slot?.itemUid
+    ? items.find((ownedItem) => ownedItem.uid === slot.itemUid)
+    : bestInventoryItem(entry);
+  if (!item) return null;
+  if (slot.itemUid !== item.uid) {
+    slot.itemUid = item.uid;
+    slot.cardId = item.card.id;
+  }
+  return item;
 }
 
 function sleeveHourlyGain(slot) {
@@ -3961,6 +4018,13 @@ function totalSleeveHourlyGain() {
 function ensureSleeves() {
   const count = sleeveSlotCount();
   if (state.sleeves.length !== count) state.sleeves = normalizeSleeves(state.sleeves);
+  state.sleeves.forEach((slot) => {
+    if (!slot?.cardId) return;
+    if (!sleeveItem(slot)) {
+      slot.cardId = "";
+      slot.itemUid = "";
+    }
+  });
 }
 
 function collectOfflineSleeveGains(lastConnection) {
@@ -4006,10 +4070,22 @@ function payLevelGate() {
   saveGame();
 }
 
-function equipSleeve(slotIndex, cardId) {
+function equipSleeve(slotIndex, itemUid) {
   ensureSleeves();
-  if (!state.sleeves[slotIndex] || !state.binder.has(cardId)) return;
-  state.sleeves[slotIndex].cardId = cardId;
+  const slot = state.sleeves[slotIndex];
+  if (!slot || !itemUid) return;
+  const selectedItem = [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .find((item) => item.uid === itemUid);
+  if (!selectedItem) return;
+  const duplicatePsa = state.sleeves.some((otherSlot, index) => {
+    if (index === slotIndex) return false;
+    const otherItem = sleeveItem(otherSlot);
+    return otherItem && otherItem.card.id === selectedItem.card.id && psaById(otherItem.psa).id === psaById(selectedItem.psa).id;
+  });
+  if (duplicatePsa) return;
+  slot.cardId = selectedItem.card.id;
+  slot.itemUid = selectedItem.uid;
   state.sleevePickerSlot = -1;
   ui.sleevePicker?.classList.add("hidden");
   renderSleeves();
@@ -4049,9 +4125,14 @@ function renderSleeves() {
         <div>
           <strong>${card ? card.name : "Vide"}</strong>
           <span>${card ? `${money(sleeveHourlyGain(slot))}/h` : "Sélectionne une carte"}</span>
-          <small>${card ? "Génération passive" : "Clique pour choisir"}</small>
+          <small>${card ? `${psaLabel(item)} • Niveau ${slot.level}/${MAX_SLEEVE_LEVEL}` : `Niveau ${slot.level}/${MAX_SLEEVE_LEVEL}`}</small>
         </div>
-        ${card ? `<button type="button" class="ghost-button sleeve-change-button" data-sleeve-pick="${index}">Changer</button>` : ""}
+        <div class="sleeve-slot-actions">
+          <button type="button" class="ghost-button sleeve-change-button" data-sleeve-pick="${index}">${card ? "Changer" : "Choisir"}</button>
+          <button type="button" class="primary-button sleeve-upgrade-button" data-sleeve-upgrade="${index}" ${slot.level >= MAX_SLEEVE_LEVEL || !card || state.coins < sleeveUpgradeCost(slot) ? "disabled" : ""}>
+            ${slot.level >= MAX_SLEEVE_LEVEL ? "Max" : `Upgrade ${money(sleeveUpgradeCost(slot))}`}
+          </button>
+        </div>
       </article>
     `;
   }).join("");
@@ -4087,14 +4168,23 @@ function renderSleevePicker() {
   if (!ui.sleevePickerGrid) return;
   const index = state.sleevePickerSlot;
   if (ui.sleevePickerTitle) ui.sleevePickerTitle.textContent = `Choisir une carte pour Sleeve ${index + 1}`;
-  const entries = [...state.binder.values()].sort(compareBinderEntries).slice(0, 160);
-  ui.sleevePickerGrid.innerHTML = entries.length ? entries.map((entry) => {
-    const item = bestInventoryItem(entry);
+  const slottedByCardAndPsa = new Set(
+    state.sleeves
+      .map((slot, slotIndex) => slotIndex === index ? null : sleeveItem(slot))
+      .filter(Boolean)
+      .map((item) => `${item.card.id}:${psaById(item.psa).id}`)
+  );
+  const items = [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !slottedByCardAndPsa.has(`${item.card.id}:${psaById(item.psa).id}`))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a) || a.card.name.localeCompare(b.card.name, "fr"))
+    .slice(0, 180);
+  ui.sleevePickerGrid.innerHTML = items.length ? items.map((item) => {
     return `
-      <button class="owned-card" type="button" data-sleeve-card="${entry.card.id}">
-        ${thumbImageTag(entry.card)}
-        <b>x${entry.count}</b>
-        <span>${money(itemFinalValue(item))}</span>
+      <button class="owned-card sleeve-picker-item ${psaVisualClass(item)}" type="button" data-sleeve-card="${item.uid}">
+        ${thumbImageTag(item.card)}
+        <b>x1</b>
+        <small>${item.card.name}</small>
       </button>
     `;
   }).join("") : `<p class="empty">Aucune carte disponible.</p>`;
@@ -4195,7 +4285,7 @@ function claimAchievement(id) {
   renderPlayer();
   renderAchievements({ force: true });
   renderSelectedCollection({ skipPossibleCards: true });
-  saveGame();
+  runWhenIdle(saveGame, 0);
 }
 
 function claimAllAchievements() {
@@ -4211,7 +4301,7 @@ function claimAllAchievements() {
   renderPlayer();
   renderAchievements({ force: true });
   renderSelectedCollection({ skipPossibleCards: true });
-  saveGame();
+  runWhenIdle(saveGame, 0);
 }
 
 function applyAchievementReward(id) {
@@ -4219,11 +4309,18 @@ function applyAchievementReward(id) {
   if (id === "novice_collector") grantFreeBoosters(10);
   if (id === "first_trade") state.coins += 1000;
   if (id === "first_duplicate") state.coins += 250;
-  if (id === "series_complete") grantFreeBoosters(10);
+  if (id === "series_complete") {
+    const completedSet = state.selectedSet && ownedInSet(state.selectedSet.id) >= (state.cardsBySet.get(state.selectedSet.id) || []).length
+      ? state.selectedSet
+      : pricedCollections().find((set) => {
+        const total = (state.cardsBySet.get(set.id) || []).length;
+        return total > 0 && ownedInSet(set.id) >= total;
+      });
+    grantFreeBoosters(10, completedSet?.id);
+  }
 }
 
-function grantFreeBoosters(count) {
-  const setId = state.selectedSet?.id || cheapestCollection()?.id;
+function grantFreeBoosters(count, setId = state.selectedSet?.id || cheapestCollection()?.id) {
   if (!setId) return;
   state.freeBoosters.set(setId, freeBoosterCount(setId) + count);
 }
@@ -4253,6 +4350,7 @@ function saveGame() {
       id: entry.card.id,
       count: entry.count,
       items: (entry.items || []).map((item) => ({
+        uid: item.uid,
         psa: legacyItemToPsa(item),
         finish: item.finish || "normal"
       }))
@@ -4270,6 +4368,7 @@ function saveGame() {
     redeemedTrades: [...state.redeemedTrades],
     claimedAchievements: [...state.claimedAchievements],
     freeBoosters: [...state.freeBoosters.entries()],
+    profileAvatar: state.profileAvatar,
     liveTradeApplied: [...state.liveTrade.applied],
     historyBest: [...state.historyBest.values()].map((record) => ({
       setId: record.setId,
@@ -4304,6 +4403,7 @@ function loadSave() {
     state.redeemedTrades = new Set(save.redeemedTrades || []);
     state.claimedAchievements = new Set(save.claimedAchievements || []);
     state.freeBoosters = new Map(save.freeBoosters || []);
+    state.profileAvatar = ["letter", "brand", "set"].includes(save.profileAvatar) ? save.profileAvatar : "letter";
     state.liveTrade.applied = new Set(save.liveTradeApplied || []);
     state.economyUpgradeLevels = new Map(save.economyUpgradeLevels || []);
     state.sleeves = normalizeSleeves(save.sleeves || []);
@@ -4322,9 +4422,9 @@ function loadSave() {
       if (!card) return;
       const count = entry.count || 0;
       const items = Array.isArray(entry.items)
-        ? entry.items.slice(0, count).map((item) => ({ card, psa: legacyItemToPsa(item), finish: item.finish || "normal" }))
+        ? entry.items.slice(0, count).map((item) => ensureInventoryItem({ card, uid: item.uid, psa: legacyItemToPsa(item), finish: item.finish || "normal" }, card))
         : [];
-      while (items.length < count) items.push({ card, psa: "psa6", finish: "normal" });
+      while (items.length < count) items.push(ensureInventoryItem({ card, psa: "psa6", finish: "normal" }, card));
       state.binder.set(card.id, { card, count, items });
     });
     collectOfflineSleeveGains(Number(save.lastConnection) || Date.now());
@@ -4370,13 +4470,14 @@ function clearSession() {
   state.summaryMode = false;
   state.upgradeFilter = "";
   state.upgradeMultiplier = 1.5;
-  state.upgradeSourceId = "";
+  state.upgradeSourceUid = "";
   state.upgradeTargetId = "";
   state.upgradeAnimating = false;
   state.upgradeMessage = "";
   state.economyUpgradeLevels = new Map();
   state.sleeves = normalizeSleeves([]);
   state.sleeveLifetimeEarned = 0;
+  state.profileAvatar = "letter";
   state.lastConnection = Date.now();
   state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
   state.prestige = 0;
@@ -4475,7 +4576,7 @@ ui.sellFilteredDupes?.addEventListener("click", sellFilteredDuplicates);
 
 ui.upgradeSearch?.addEventListener("input", (event) => {
   state.upgradeFilter = event.target.value;
-  state.upgradeSourceId = "";
+  state.upgradeSourceUid = "";
   state.upgradeTargetId = "";
   renderUpgrade();
 });
@@ -4492,7 +4593,7 @@ ui.upgradeMultiplierButtons.forEach((button) => {
 ui.upgradeSourceGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-upgrade-source]");
   if (!button) return;
-  state.upgradeSourceId = button.dataset.upgradeSource;
+  state.upgradeSourceUid = button.dataset.upgradeSource;
   state.upgradeTargetId = "";
   state.upgradeMessage = "";
   renderUpgrade();
@@ -4802,6 +4903,14 @@ ui.openPack.addEventListener("click", () => openBooster(1).catch((error) => {
 ui.openTen.addEventListener("click", () => openBooster(10).catch((error) => {
   console.error(error);
 }));
+
+ui.profileAvatar?.addEventListener("click", () => {
+  const choices = ["letter", "brand", "set"];
+  const index = choices.indexOf(state.profileAvatar);
+  state.profileAvatar = choices[(index + 1) % choices.length];
+  renderPlayer();
+  saveGame();
+});
 
 ui.clearSession?.addEventListener("click", () => {
   clearSession();
