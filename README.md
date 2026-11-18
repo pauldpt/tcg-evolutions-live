@@ -42,14 +42,17 @@ Le lobby utilise Trystero/WebRTC en arriere-plan: les navigateurs se trouvent vi
 
 Si tu veux juste tester sur ta machine, lance la commande Python au-dessus et ouvre `http://localhost:4173/`.
 
-## Marche des joueurs
+## Hotel des ventes (facon WoW)
 
-Onglet `Marche`: chaque joueur met ses cartes en vente au prix qu'il veut, les autres joueurs connectes les achetent en direct (P2P via Trystero, meme reseau que le trade).
+Onglet `Hotel des ventes`, commun a tous les joueurs et ouvert 24 h/24 (serveur Vercel `api/ah.js` + base Upstash Redis `tcg-hdv`).
 
-- Une carte en vente quitte l'inventaire et revient si l'annonce est retiree.
-- Taxe de 5 % sur chaque vente (sortie d'argent pour l'economie).
-- Les annonces sont visibles tant que le jeu du vendeur est ouvert.
-- Si le vendeur se deconnecte pendant un achat, l'argent reste bloque et l'achat est rejoue des qu'il revient.
+- Mise a prix + achat immediat optionnel, duree 12 / 24 / 48 h, depot (rendu si la carte se vend), taxe 5 %.
+- Encheres: +5 % minimum, le surencheri est rembourse par courrier, une enchere dans les 2 dernieres minutes prolonge la vente.
+- Les ventes continuent hors ligne: argent, cartes gagnees, remboursements et invendus arrivent par courrier a la reconnexion.
+- Prix du marche (mediane des ventes) et dernieres ventes de tous les joueurs.
+- Test local: `node tools/dev_server.mjs` (base en memoire) et `node tools/test_ah.mjs`.
+
+Le trade direct entre joueurs reste en P2P (Trystero).
 
 ## Economie
 

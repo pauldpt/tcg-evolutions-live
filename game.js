@@ -103,7 +103,7 @@ const INVENTORY_RENDER_LIMIT = 160;
 const TRADE_RENDER_LIMIT = 96;
 const COLLECTION_CARD_RENDER_LIMIT = 240;
 const INITIAL_CARD_PRELOAD_LIMIT = 120;
-const PACK_CRACK_MS = 90;
+const PACK_CRACK_MS = 700;
 const CHASE_POOL_TARGETS = {
   illustration: 25,
   special_illustration: 25,
@@ -311,17 +311,29 @@ const state = {
   saveTimer: null,
   binderVersion: 0,
   memo: new Map(),
-  player: { id: "", name: "" },
-  market: {
-    tab: "buy",
+  player: { id: "", name: "", key: "" },
+  ah: {
+    tab: "browse",
     filter: "",
-    sort: "recent",
-    myListings: [],
-    remote: new Map(),
-    pending: new Map(),
-    sales: [],
+    sort: "ending",
+    psaFilter: "",
+    listings: [],
+    recent: [],
+    serverOffset: 0,
+    selling: [],
+    bidding: [],
+    mail: [],
+    appliedMail: [],
+    paid: {},
+    pendingPosts: [],
     sellUid: "",
-    message: ""
+    sellHours: 24,
+    history: new Map(),
+    message: "",
+    loading: false,
+    lastBrowse: 0,
+    lastMine: 0,
+    online: true
   },
   levelCap: MAX_LEVEL_BEFORE_PRESTIGE,
   prestige: 0,
@@ -445,6 +457,18 @@ const rarityRank = {
   "Secret Rare": 12,
   "Couronne": 13
 };
+
+// requestAnimationFrame peut etre gele (onglet en arriere-plan): filet de securite par timer.
+function nextFrame(callback) {
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    callback();
+  };
+  window.requestAnimationFrame(run);
+  window.setTimeout(run, 120);
+}
 
 const staticMemo = new Map();
 const binderMemo = new Map();
@@ -756,6 +780,7 @@ async function init() {
   preloadRemainingAssets();
   registerServiceWorker();
   runWhenIdle(() => ensureP2PTrade().catch((error) => console.warn("Lobby indisponible", error)), 2500);
+  runWhenIdle(() => refreshAh({ mine: true, browse: activeView() === "market" }), 1500);
 }
 
 function pickDefaultCollection() {
@@ -834,7 +859,10 @@ function renderActiveView(view = activeView()) {
   if (view === "upgrade") renderUpgrade();
   if (view === "rarityLab") renderRarityLab();
   if (view === "trade") renderTrade();
-  if (view === "market") renderMarket();
+  if (view === "market") {
+    renderAh();
+    refreshAh({ browse: true, mine: true });
+  }
   if (view === "sleeve") renderSleeves();
   if (view === "prestige") renderPrestige();
   if (view === "achievements") renderAchievements({ force: true });
@@ -1684,6 +1712,21 @@ function addCoins(amount) {
   const value = Math.round((Number(amount) || 0) * 100) / 100;
   if (!Number.isFinite(value) || value === 0) return;
   state.coins = Math.max(0, Math.round((state.coins + value) * 100) / 100);
+  queueCoinBurst(value);
+}
+
+function queueCoinBurst(value) {
+  if (!state.data) return;
+  state.coinBurstPending = (state.coinBurstPending || 0) + value;
+  if (state.coinBurstQueued) return;
+  state.coinBurstQueued = true;
+  nextFrame(() => {
+    state.coinBurstQueued = false;
+    const total = state.coinBurstPending;
+    state.coinBurstPending = 0;
+    coinBurst(total);
+    renderCoins();
+  });
 }
 
 function renderBattle() {
@@ -2819,10 +2862,7 @@ async function connectP2P() {
     match: room.makeAction("tcg-match-v1"),
     offer: room.makeAction("tcg-offer-v1"),
     cancel: room.makeAction("tcg-cancel-v1"),
-    complete: room.makeAction("tcg-complete-v1"),
-    mktSync: room.makeAction("tcg-mkt-sync-v1"),
-    mktBuy: room.makeAction("tcg-mkt-buy-v1"),
-    mktResult: room.makeAction("tcg-mkt-result-v1")
+    complete: room.makeAction("tcg-complete-v1")
   };
   state.p2p.room = room;
   state.p2p.actions = actions;
@@ -2832,9 +2872,7 @@ async function connectP2P() {
     if (!peerId) return;
     state.p2p.peers.add(peerId);
     actions.hello.send(p2pPresencePayload(), { target: peerId }).catch(() => {});
-    broadcastMarket(peerId);
     maybeProposeP2PMatch(peerId);
-    if (activeView() === "market") scheduleMarketRender();
   });
 
   listen(room, "onPeerLeave", (context) => {
@@ -2843,8 +2881,6 @@ async function connectP2P() {
     state.p2p.peerNames.delete(peerId);
     state.p2p.searchingPeers.delete(peerId);
     if (state.p2p.proposedTo === peerId) state.p2p.proposedTo = "";
-    state.market.remote.delete(peerId);
-    if (activeView() === "market") scheduleMarketRender();
     if (state.p2p.peerId === peerId && state.liveTrade.session?.status === "active") {
       state.liveTrade.session.status = "cancelled";
       state.p2p.peerId = "";
@@ -2889,12 +2925,6 @@ async function connectP2P() {
     applyCompletedLiveTrade(state.liveTrade.session).catch((error) => setTradeMessage(`Trade direct: ${error.message}`));
   });
 
-  listen(actions.mktSync, "onMessage", (payload, context) => receiveMarketSync(payload, contextPeerId(context)));
-  listen(actions.mktBuy, "onMessage", (payload, context) => receiveMarketBuy(payload, contextPeerId(context)));
-  listen(actions.mktResult, "onMessage", (payload) => receiveMarketResult(payload));
-
-  window.setTimeout(() => broadcastMarket(), 1500);
-  if (activeView() === "market") scheduleMarketRender();
   return true;
 }
 
@@ -3581,6 +3611,7 @@ async function openBooster(times = 1) {
   }
   if (times - freeUsed > 0 && isEmergencyFreeBooster(state.selectedSet)) state.lastFreeBoosterAt = Date.now();
   state.coins = Math.max(0, Math.round((state.coins - cost) * 100) / 100);
+  if (cost > 0) queueCoinBurst(-cost);
   const packs = [];
   for (let i = 0; i < times; i += 1) {
     const pack = generatePack(state.selectedSet.id);
@@ -3635,6 +3666,7 @@ function revealNextFullScreen() {
     state.packOpeningBusy = true;
     ui.revealCounter.textContent = "Ouverture";
     ui.revealStage.innerHTML = renderPackOpening(state.revealPack, true);
+    window.setTimeout(() => packBurst(ui.revealStage.querySelector(".open-pack")), PACK_CRACK_MS - 160);
     window.setTimeout(() => {
       state.packOpeningBusy = false;
       revealNextFullScreen();
@@ -4464,7 +4496,7 @@ function startIncomeLoop() {
 }
 
 function renderCoins() {
-  if (ui.coins) ui.coins.textContent = creditMoney(state.coins);
+  animateCoins(state.coins);
   if (ui.marketBalance) ui.marketBalance.textContent = creditMoney(state.coins);
   if (ui.sleeveEarned) ui.sleeveEarned.textContent = money(state.sleeveLifetimeEarned) === "--" ? "0,00 €" : money(state.sleeveLifetimeEarned);
 }
@@ -4861,7 +4893,7 @@ function flushSave() {
     lastIncomeAt: state.lastIncomeAt,
     lastFreeBoosterAt: state.lastFreeBoosterAt,
     pendingReveal: unrevealedPacks().map((pack) => pack.map(serializeItem)),
-    market: marketSavePayload(),
+    ah: ahSavePayload(),
     levelCap: state.levelCap,
     rewardedLevel: state.rewardedLevel || state.level,
     prestige: state.prestige,
@@ -4938,7 +4970,7 @@ function loadSave() {
       state.binder.set(card.id, { card, count, items });
     });
     touchBinder();
-    loadMarketSave(save.market);
+    loadAhSave(save.ah, save.market);
     collectOfflineSleeveGains(Number(save.lastIncomeAt) || Number(save.lastConnection) || Date.now());
     const recovered = (save.pendingReveal || []).map((pack) => (pack || []).map((raw) => {
       const card = state.cardsById.get(raw?.id);
@@ -5009,10 +5041,9 @@ function clearSession() {
   state.lastFreeBoosterAt = 0;
   state.rewardedLevel = 1;
   state.tradeSelected = [];
-  state.market.myListings = [];
-  broadcastMarket();
-  state.market.sales = [];
-  state.market.pending = new Map();
+  state.ah.appliedMail = [];
+  state.ah.paid = {};
+  state.ah.pendingPosts = [];
   touchBinder();
   state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
   state.prestige = 0;
@@ -5040,6 +5071,7 @@ function loadPlayerIdentity() {
   }
   state.player.id = typeof stored?.id === "string" && stored.id ? stored.id : randomId("p-");
   state.player.name = sanitizeName(stored?.name || "");
+  state.player.key = typeof stored?.key === "string" && stored.key.length >= 32 ? stored.key : randomId("k-") + randomId("") + randomId("");
   savePlayerIdentity();
 }
 
@@ -5133,8 +5165,7 @@ function resetTilt(el) {
 }
 
 function setupTilt() {
-  if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return;
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (window.matchMedia?.("(hover: none)").matches) return;
   document.addEventListener("pointermove", (event) => {
     const el = event.target.closest?.(TILT_SELECTOR);
     if (el !== tiltState.el) {
@@ -5153,356 +5184,477 @@ function setupTilt() {
   });
 }
 
-/* ===================== Marche partage entre joueurs (P2P) ===================== */
+/* ===================== Hotel des ventes (facon WoW, serveur Vercel + Redis) ===================== */
 
-function loadMarketSave(raw = {}) {
-  const market = state.market;
-  market.myListings = (Array.isArray(raw?.listings) ? raw.listings : [])
-    .filter((listing) => listing && state.cardsById.has(listing.cardId) && Number(listing.price) > 0)
-    .slice(0, MARKET_MAX_LISTINGS);
-  market.sales = Array.isArray(raw?.sales) ? raw.sales.slice(0, 40) : [];
-  market.processed = new Map(Array.isArray(raw?.processed) ? raw.processed : []);
-  market.pending = new Map((Array.isArray(raw?.pending) ? raw.pending : [])
-    .filter((entry) => entry?.reqId && entry?.listing)
-    .map((entry) => [entry.reqId, entry]));
+const AH_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
+  ? "https://tcg-evolutions.vercel.app/api/ah"
+  : "/api/ah";
+const AH_FALLBACK_API = "https://tcg-evolutions.vercel.app/api/ah";
+const AH_CUT = 0.05;
+const AH_DURATIONS = [
+  { hours: 12, label: "12 h", depositFactor: 1 },
+  { hours: 24, label: "24 h", depositFactor: 2 },
+  { hours: 48, label: "48 h", depositFactor: 4 }
+];
+const AH_DEPOSIT_RATE = 0.015;
+const AH_BID_STEP = 0.05;
+let ahApiBase = AH_API;
+
+function loadAhSave(raw = {}, legacyMarket = null) {
+  const ah = state.ah;
+  ah.appliedMail = Array.isArray(raw?.appliedMail) ? raw.appliedMail.slice(-500) : [];
+  ah.paid = raw?.paid && typeof raw.paid === "object" ? raw.paid : {};
+  ah.pendingPosts = Array.isArray(raw?.pendingPosts) ? raw.pendingPosts.slice(0, 40) : [];
+  ah.sellHours = [12, 24, 48].includes(raw?.sellHours) ? raw.sellHours : 24;
+  // Ancien marche P2P: on rend les cartes qui etaient en vente et l'argent bloque.
+  (legacyMarket?.listings || []).forEach((listing) => {
+    const card = state.cardsById.get(listing?.cardId);
+    if (card) addToBinder({ card, psa: psaById(listing.psa).id, finish: listing.finish });
+  });
+  (legacyMarket?.pending || []).forEach((entry) => addCoins(Number(entry?.listing?.price) || 0));
 }
 
-function marketSavePayload() {
+function ahSavePayload() {
   return {
-    listings: state.market.myListings,
-    sales: state.market.sales.slice(0, 40),
-    pending: [...state.market.pending.values()],
-    processed: [...(state.market.processed || new Map()).entries()].slice(-200)
+    appliedMail: state.ah.appliedMail.slice(-500),
+    paid: state.ah.paid,
+    pendingPosts: state.ah.pendingPosts,
+    sellHours: state.ah.sellHours
   };
 }
 
-function listingItem(listing) {
-  const card = state.cardsById.get(listing?.cardId);
-  return card ? { card, psa: psaById(listing.psa).id, finish: listing.finish === "reverse" ? "reverse" : "normal" } : null;
-}
-
-function sanitizeListing(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const card = state.cardsById.get(raw.cardId);
-  const price = Math.round(Number(raw.price) * 100) / 100;
-  if (!card || !Number.isFinite(price) || price <= 0 || price > 1e12) return null;
-  return {
-    id: String(raw.id || "").slice(0, 64),
-    cardId: card.id,
-    psa: psaById(raw.psa).id,
-    finish: raw.finish === "reverse" ? "reverse" : "normal",
-    price,
-    createdAt: Number(raw.createdAt) || Date.now()
-  };
-}
-
-function marketSyncPayload() {
-  return {
-    seller: { id: state.player.id, name: playerName() },
-    listings: state.market.myListings.map(({ id, cardId, psa, finish, price, createdAt }) => ({ id, cardId, psa, finish, price, createdAt }))
-  };
-}
-
-function broadcastMarket(target) {
-  const action = state.p2p.actions?.mktSync;
-  if (!action) return;
-  action.send(marketSyncPayload(), target ? { target } : undefined).catch(() => {});
-}
-
-function broadcastUnlist() {
-  broadcastMarket();
-}
-
-function receiveMarketSync(payload, peerId) {
-  const seller = payload?.seller || {};
-  const listings = (Array.isArray(payload?.listings) ? payload.listings : []).slice(0, MARKET_MAX_LISTINGS).map(sanitizeListing).filter(Boolean);
-  state.market.remote.set(peerId, {
-    peerId,
-    sellerId: String(seller.id || peerId).slice(0, 64),
-    sellerName: sanitizeName(seller.name) || "Joueur",
-    listings
-  });
-  retryPendingFor(peerId);
-  if (activeView() === "market") scheduleMarketRender();
-}
-
-function remoteListings() {
-  const all = [];
-  state.market.remote.forEach((remote) => {
-    remote.listings.forEach((listing) => all.push({ ...listing, peerId: remote.peerId, sellerId: remote.sellerId, sellerName: remote.sellerName }));
-  });
-  return all;
-}
-
-function createListing(uid, price) {
-  const item = findInventoryItem(uid);
-  const value = Math.round(Number(price) * 100) / 100;
-  if (!item) return setMarketMessage("Carte introuvable.");
-  if (isItemLocked(uid)) return setMarketMessage("Cette carte est dans une Sleeve: retire-la d'abord.");
-  if (state.tradeSelected.includes(uid)) return setMarketMessage("Cette carte est dans une offre de trade.");
-  if (state.market.myListings.length >= MARKET_MAX_LISTINGS) return setMarketMessage(`Maximum ${MARKET_MAX_LISTINGS} annonces.`);
-  const ref = itemFinalValue(item);
-  const max = Math.max(100, ref * 20);
-  if (!Number.isFinite(value) || value < 0.01) return setMarketMessage("Prix invalide.");
-  if (value > max) return setMarketMessage(`Prix trop élevé (max ${money(max)}).`);
-  removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
-  state.market.myListings.unshift({
-    id: randomId("l-"),
-    cardId: item.card.id,
-    psa: psaById(item.psa).id,
-    finish: item.finish === "reverse" ? "reverse" : "normal",
-    price: value,
-    createdAt: Date.now()
-  });
-  state.market.sellUid = "";
-  setMarketMessage(`${item.card.name} mis en vente à ${money(value)}.`);
-  flushSave();
-  broadcastMarket();
-  renderMarket();
-}
-
-function cancelListing(listingId) {
-  const index = state.market.myListings.findIndex((listing) => listing.id === listingId);
-  if (index < 0) return;
-  const [listing] = state.market.myListings.splice(index, 1);
-  const item = listingItem(listing);
-  if (item) addToBinder(item);
-  setMarketMessage("Annonce retirée, carte rendue.");
-  flushSave();
-  broadcastMarket();
-  renderMarket();
-}
-
-function buyListing(peerId, listingId) {
-  const remote = state.market.remote.get(peerId);
-  const listing = remote?.listings.find((entry) => entry.id === listingId);
-  if (!listing || !state.p2p.actions?.mktBuy) return setMarketMessage("Annonce plus disponible.");
-  if ([...state.market.pending.values()].some((entry) => entry.listing.id === listingId)) return;
-  if (state.coins < listing.price) {
-    pulseNoMoney();
-    return setMarketMessage(`Il te manque ${creditMoney(listing.price - state.coins)}.`);
+async function ahRequest(action, { method = "GET", body, query = "" } = {}) {
+  const headers = { "X-Player-Id": state.player.id, "X-Player-Key": state.player.key };
+  if (body) headers["Content-Type"] = "application/json";
+  const url = `${ahApiBase}?action=${action}${query}`;
+  let response;
+  try {
+    response = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  } catch (error) {
+    if (ahApiBase !== AH_FALLBACK_API && !/vercel\.app$/i.test(window.location.hostname)) {
+      ahApiBase = AH_FALLBACK_API;
+      return ahRequest(action, { method, body, query });
+    }
+    const failure = new Error("Hôtel des ventes injoignable.");
+    failure.network = true;
+    throw failure;
   }
-  const reqId = randomId("r-");
-  state.coins = Math.round((state.coins - listing.price) * 100) / 100;
-  state.market.pending.set(reqId, {
-    reqId,
-    peerId,
-    sellerId: remote.sellerId,
-    sellerName: remote.sellerName,
-    listing,
-    at: Date.now()
+  if (response.status === 404 && ahApiBase !== AH_FALLBACK_API && !/vercel\.app$/i.test(window.location.hostname)) {
+    ahApiBase = AH_FALLBACK_API;
+    return ahRequest(action, { method, body, query });
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const failure = new Error(data.error || `Erreur ${response.status}`);
+    failure.status = response.status;
+    throw failure;
+  }
+  return data;
+}
+
+function ahNow() {
+  return Date.now() + (state.ah.serverOffset || 0);
+}
+
+function ahTimeLeft(expiresAt) {
+  const ms = Math.max(0, expiresAt - ahNow());
+  const minutes = Math.floor(ms / 60000);
+  const label = ms < 30 * 60000 ? "Court" : ms < 2 * 3600000 ? "Moyen" : ms < 12 * 3600000 ? "Long" : "Très long";
+  const exact = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${Math.max(0, minutes)} min`;
+  const tone = ms < 30 * 60000 ? "short" : ms < 2 * 3600000 ? "medium" : ms < 12 * 3600000 ? "long" : "verylong";
+  return { label, exact, tone };
+}
+
+function ahMinBid(listing) {
+  if (!listing.b) return Math.round(listing.sb * 100) / 100;
+  return Math.round(Math.max(listing.b + 0.01, listing.b * (1 + AH_BID_STEP)) * 100) / 100;
+}
+
+function ahDeposit(item, hours) {
+  const factor = AH_DURATIONS.find((entry) => entry.hours === hours)?.depositFactor || 1;
+  return Math.max(0.01, Math.round(quickSellValue(item) * AH_DEPOSIT_RATE * factor * 100) / 100);
+}
+
+function ahMarketPrice(cardId, psa) {
+  const sales = state.ah.history.get(`${cardId}:${psa}`);
+  const prices = (sales || []).map((sale) => sale.price).sort((a, b) => a - b);
+  if (!prices.length) return 0;
+  return prices[Math.floor(prices.length / 2)];
+}
+
+async function loadAhHistory(cardId, psa) {
+  const key = `${cardId}:${psa}`;
+  if (state.ah.history.has(key)) return state.ah.history.get(key);
+  state.ah.history.set(key, []);
+  try {
+    const data = await ahRequest("history", { query: `&cardId=${encodeURIComponent(cardId)}&psa=${encodeURIComponent(psa)}` });
+    state.ah.history.set(key, data.sales || []);
+  } catch {
+    state.ah.history.delete(key);
+  }
+  return state.ah.history.get(key) || [];
+}
+
+async function refreshAh(options = {}) {
+  if (state.dormant) return;
+  const ah = state.ah;
+  const jobs = [];
+  if (options.browse && Date.now() - ah.lastBrowse > 2500) {
+    ah.lastBrowse = Date.now();
+    jobs.push(ahRequest("browse").then((data) => {
+      ah.serverOffset = (Number(data.now) || Date.now()) - Date.now();
+      ah.listings = Array.isArray(data.listings) ? data.listings : [];
+      ah.recent = Array.isArray(data.recent) ? data.recent : [];
+      ah.recent.forEach((sale) => {
+        const key = `${sale.c}:${sale.p}`;
+        if (!ah.history.has(key)) ah.history.set(key, []);
+      });
+    }));
+  }
+  if (options.mine && Date.now() - ah.lastMine > 2500) {
+    ah.lastMine = Date.now();
+    jobs.push(ahRequest("mine").then(applyAhMine));
+  }
+  if (!jobs.length) return;
+  try {
+    await Promise.all(jobs);
+    ah.online = true;
+  } catch (error) {
+    ah.online = false;
+    if (activeView() === "market") setAhMessage(error.message);
+  }
+  if (activeView() === "market") scheduleAhRender();
+  renderAhBadge();
+}
+
+// Courrier: on applique chaque lettre une seule fois (ids memorises), on sauvegarde, puis on accuse reception.
+async function applyAhMine(data) {
+  const ah = state.ah;
+  ah.serverOffset = (Number(data.now) || Date.now()) - Date.now();
+  ah.selling = data.selling || [];
+  ah.bidding = data.bidding || [];
+  ah.mail = data.mail || [];
+  reconcilePendingPosts();
+  const applied = new Set(ah.appliedMail);
+  const fresh = ah.mail.filter((mail) => mail?.id && !applied.has(mail.id));
+  if (!fresh.length) return;
+  const notes = [];
+  fresh.forEach((mail) => {
+    const card = state.cardsById.get(mail.cardId);
+    const name = card?.name || "Carte";
+    const grade = psaById(mail.psa).label;
+    if (mail.kind === "sold") {
+      addCoins(mail.gold);
+      notes.push(`<b>Vendu</b> ${escapeAttr(name)} ${grade} à ${escapeAttr(mail.to || "un joueur")} • +${creditMoney(mail.gold)}`);
+    } else if (mail.kind === "won") {
+      if (card) addToBinder({ card, psa: psaById(mail.psa).id, finish: mail.finish });
+      // Securite: si le paiement local n'a pas ete enregistre (coupure reseau), on le prend maintenant.
+      if (mail.listing && ah.paid[mail.listing] !== undefined) delete ah.paid[mail.listing];
+      else addCoins(-mail.price);
+      notes.push(`<b>${mail.how === "auction" ? "Enchère gagnée" : "Achat"}</b> ${escapeAttr(name)} ${grade} • dans ton inventaire`);
+    } else if (mail.kind === "outbid") {
+      // Rembourse seulement ce qu'on a vraiment paye (evite de creer de l'argent).
+      if (mail.listing && ah.paid[mail.listing] !== undefined) {
+        addCoins(mail.gold);
+        delete ah.paid[mail.listing];
+      }
+      notes.push(`<b>Surenchéri</b> sur ${escapeAttr(name)} ${grade} • ${creditMoney(mail.gold)} remboursés`);
+    } else if (mail.kind === "expired" || mail.kind === "cancelled") {
+      if (card) addToBinder({ card, psa: psaById(mail.psa).id, finish: mail.finish });
+      notes.push(`<b>${mail.kind === "expired" ? "Invendu" : "Annulé"}</b> ${escapeAttr(name)} ${grade} • rendu dans ton inventaire`);
+    }
+    applied.add(mail.id);
   });
-  flushSave();
-  renderCoins();
-  setMarketMessage("Achat en cours...");
-  state.p2p.actions.mktBuy.send({ reqId, listingId, price: listing.price, buyer: { id: state.player.id, name: playerName() } }, { target: peerId }).catch(() => {});
-  renderMarket();
-}
-
-// Cote vendeur: on valide et on repond. Les reponses sont memorisees (processed)
-// pour pouvoir re-repondre si l'acheteur a perdu la connexion.
-function receiveMarketBuy(payload, peerId) {
-  const reqId = String(payload?.reqId || "").slice(0, 64);
-  if (!reqId) return;
-  if (!state.market.processed) state.market.processed = new Map();
-  const done = state.market.processed.get(reqId);
-  if (done) {
-    state.p2p.actions?.mktResult.send(done, { target: peerId }).catch(() => {});
-    return;
-  }
-  const index = state.market.myListings.findIndex((listing) => listing.id === payload.listingId);
-  const listing = state.market.myListings[index];
-  let result;
-  if (!listing) {
-    result = { reqId, ok: false, reason: "Annonce plus disponible." };
-  } else if (Math.abs(Number(payload.price) - listing.price) > 0.001) {
-    result = { reqId, ok: false, reason: "Le prix a changé." };
-  } else {
-    state.market.myListings.splice(index, 1);
-    const net = Math.round(listing.price * (1 - MARKET_TAX) * 100) / 100;
-    addCoins(net);
-    const card = state.cardsById.get(listing.cardId);
-    state.market.sales.unshift({ type: "sold", cardId: listing.cardId, psa: listing.psa, price: listing.price, net, who: sanitizeName(payload?.buyer?.name) || "Joueur", at: Date.now() });
-    result = { reqId, ok: true, listing: { id: listing.id, cardId: listing.cardId, psa: listing.psa, finish: listing.finish, price: listing.price } };
-    showToast(`<strong>Vendu !</strong><span>${escapeAttr(card?.name || "Carte")} ${psaById(listing.psa).label} • +${creditMoney(net)} (taxe ${Math.round(MARKET_TAX * 100)}%)</span>`, { kind: "income" });
-    renderCoins();
-  }
-  state.market.processed.set(reqId, result);
-  if (state.market.processed.size > 300) state.market.processed.delete(state.market.processed.keys().next().value);
-  flushSave();
-  state.p2p.actions?.mktResult.send(result, { target: peerId }).catch(() => {});
-  if (result.ok) broadcastMarket();
-  if (activeView() === "market") scheduleMarketRender();
-}
-
-function receiveMarketResult(payload) {
-  const pending = state.market.pending.get(payload?.reqId);
-  if (!pending) return;
-  state.market.pending.delete(pending.reqId);
-  const card = state.cardsById.get(pending.listing.cardId);
-  if (payload.ok) {
-    const item = listingItem(sanitizeListing(payload.listing) || pending.listing);
-    if (item) addToBinder(item);
-    state.market.sales.unshift({ type: "bought", cardId: pending.listing.cardId, psa: pending.listing.psa, price: pending.listing.price, who: pending.sellerName, at: Date.now() });
-    setMarketMessage(`Acheté: ${card?.name || "carte"} ${psaById(pending.listing.psa).label}.`);
-    showToast(`<strong>Achat réussi</strong><span>${escapeAttr(card?.name || "Carte")} ajoutée à ton inventaire.</span>`);
-  } else {
-    addCoins(pending.listing.price);
-    setMarketMessage(`${payload.reason || "Achat refusé."} Remboursé.`);
-  }
+  ah.appliedMail = [...applied].slice(-500);
   touchBinder();
   flushSave();
   renderCoins();
-  if (activeView() === "market") renderMarket();
+  notes.slice(0, 4).forEach((note, index) => window.setTimeout(() => showToast(`<strong>Courrier</strong><span>${note}</span>`, { kind: "income" }), index * 350));
+  ahRequest("ack", { method: "POST", body: { ids: fresh.map((mail) => mail.id) } }).catch(() => {});
 }
 
-// Achat en attente (vendeur deconnecte pendant l'achat): on redemande le resultat
-// des que ce vendeur revient. L'argent reste bloque tant qu'il n'a pas repondu.
-function retryPendingFor(peerId) {
-  const remote = state.market.remote.get(peerId);
-  if (!remote) return;
-  state.market.pending.forEach((pending) => {
-    if (pending.sellerId !== remote.sellerId) return;
-    pending.peerId = peerId;
-    state.p2p.actions?.mktBuy.send({ reqId: pending.reqId, listingId: pending.listing.id, price: pending.listing.price, buyer: { id: state.player.id, name: playerName() } }, { target: peerId }).catch(() => {});
+function reconcilePendingPosts() {
+  const ah = state.ah;
+  if (!ah.pendingPosts.length) return;
+  const nonces = new Set(ah.selling.map((listing) => listing.k).filter(Boolean));
+  ah.pendingPosts = ah.pendingPosts.filter((pending) => {
+    if (nonces.has(pending.nonce)) return false;
+    if (Date.now() - pending.at < 30000) return true;
+    const card = state.cardsById.get(pending.cardId);
+    if (card) addToBinder({ card, psa: pending.psa, finish: pending.finish });
+    addCoins(pending.deposit);
+    return false;
   });
 }
 
-function setMarketMessage(text) {
-  state.market.message = text;
+async function ahPost(uid) {
+  const item = findInventoryItem(uid);
+  if (!item) return setAhMessage("Carte introuvable.");
+  if (isItemLocked(uid)) return setAhMessage("Cette carte est dans une Sleeve.");
+  if (state.tradeSelected.includes(uid)) return setAhMessage("Cette carte est dans une offre de trade.");
+  const form = ui.marketBody;
+  const startBid = Math.round(Number(form.querySelector("[data-ah-start]")?.value) * 100) / 100;
+  const buyout = Math.round(Number(form.querySelector("[data-ah-buyout]")?.value || 0) * 100) / 100;
+  const hours = state.ah.sellHours;
+  const deposit = ahDeposit(item, hours);
+  if (!(startBid >= 0.01)) return setAhMessage("Mise à prix invalide.");
+  if (buyout && buyout < startBid) return setAhMessage("L'achat immédiat doit être au moins égal à la mise à prix.");
+  if (state.coins < deposit) return setAhMessage(`Il faut ${creditMoney(deposit)} de dépôt.`);
+  const nonce = randomId("n-");
+  const pending = { nonce, cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish, deposit, at: Date.now() };
+  removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
+  addCoins(-deposit);
+  state.ah.pendingPosts.push(pending);
+  state.ah.sellUid = "";
+  flushSave();
+  renderCoins();
+  setAhMessage("Mise en vente...");
+  renderAh();
+  try {
+    await ahRequest("post", { method: "POST", body: { cardId: item.card.id, psa: pending.psa, finish: item.finish, startBid, buyout, hours, deposit, nonce, name: playerName() } });
+    state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
+    setAhMessage(`${item.card.name} mis aux enchères pour ${hours} h.`);
+    showToast(`<strong>Mis en vente</strong><span>${escapeAttr(item.card.name)} ${psaLabel(item)} • dépôt ${creditMoney(deposit)}</span>`);
+  } catch (error) {
+    if (!error.network) {
+      state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
+      addToBinder({ card: item.card, psa: pending.psa, finish: item.finish });
+      addCoins(deposit);
+    }
+    setAhMessage(error.network ? "Connexion perdue: la vente sera vérifiée automatiquement." : error.message);
+  }
+  flushSave();
+  renderCoins();
+  state.ah.lastBrowse = 0;
+  state.ah.lastMine = 0;
+  refreshAh({ browse: true, mine: true });
+}
+
+async function ahBid(listingId) {
+  const listing = state.ah.listings.find((entry) => entry.id === listingId);
+  if (!listing) return;
+  const input = ui.marketBody.querySelector(`[data-ah-bid-input="${CSS.escape(listingId)}"]`);
+  const amount = Math.round(Number(input?.value || ahMinBid(listing)) * 100) / 100;
+  if (amount < ahMinBid(listing)) return setAhMessage(`Enchère minimum: ${money(ahMinBid(listing))}.`);
+  if (state.coins < amount) {
+    pulseNoMoney();
+    return setAhMessage(`Il te manque ${creditMoney(amount - state.coins)}.`);
+  }
+  setAhMessage("Enchère en cours...");
+  try {
+    await ahRequest("bid", { method: "POST", body: { id: listingId, amount, name: playerName() } });
+    addCoins(-amount);
+    state.ah.paid[listingId] = amount;
+    flushSave();
+    renderCoins();
+    setAhMessage(`Tu es le meilleur enchérisseur (${money(amount)}). Si quelqu'un surenchérit, tu es remboursé par courrier.`);
+  } catch (error) {
+    setAhMessage(error.message);
+  }
+  state.ah.lastBrowse = 0;
+  state.ah.lastMine = 0;
+  refreshAh({ browse: true, mine: true });
+}
+
+async function ahBuyout(listingId) {
+  const listing = state.ah.listings.find((entry) => entry.id === listingId);
+  if (!listing?.bo) return;
+  if (state.coins < listing.bo) {
+    pulseNoMoney();
+    return setAhMessage(`Il te manque ${creditMoney(listing.bo - state.coins)}.`);
+  }
+  setAhMessage("Achat en cours...");
+  try {
+    await ahRequest("buyout", { method: "POST", body: { id: listingId, price: listing.bo, name: playerName() } });
+    addCoins(-listing.bo);
+    state.ah.paid[listingId] = listing.bo;
+    flushSave();
+    renderCoins();
+    setAhMessage("Acheté ! La carte arrive par courrier.");
+  } catch (error) {
+    setAhMessage(error.message);
+  }
+  state.ah.lastBrowse = 0;
+  state.ah.lastMine = 0;
+  await refreshAh({ browse: true, mine: true });
+}
+
+async function ahCancel(listingId) {
+  try {
+    await ahRequest("cancel", { method: "POST", body: { id: listingId } });
+    setAhMessage("Vente annulée: la carte revient par courrier (le dépôt est perdu, comme dans WoW).");
+  } catch (error) {
+    setAhMessage(error.message);
+  }
+  state.ah.lastMine = 0;
+  state.ah.lastBrowse = 0;
+  refreshAh({ browse: true, mine: true });
+}
+
+function setAhMessage(text) {
+  state.ah.message = text;
   if (ui.marketMessage) ui.marketMessage.textContent = text || "";
 }
 
-function scheduleMarketRender() {
-  if (state.market.renderQueued) return;
-  state.market.renderQueued = true;
-  window.requestAnimationFrame(() => {
-    state.market.renderQueued = false;
-    renderMarket();
+function scheduleAhRender() {
+  if (state.ah.renderQueued) return;
+  state.ah.renderQueued = true;
+  nextFrame(() => {
+    state.ah.renderQueued = false;
+    renderAh();
   });
 }
 
-function marketSellerCount() {
-  let sellers = 0;
-  state.market.remote.forEach((remote) => {
-    if (remote.listings.length) sellers += 1;
-  });
-  return sellers;
+function renderAhBadge() {
+  const tab = [...ui.tabs].find((item) => item.dataset.view === "market");
+  if (!tab) return;
+  const active = state.ah.selling.length + state.ah.bidding.length;
+  tab.dataset.badge = active ? String(active) : "";
 }
 
-function renderMarket() {
+function ahListingItem(listing) {
+  const card = state.cardsById.get(listing.c);
+  return card ? { card, psa: psaById(listing.p).id, finish: listing.f } : null;
+}
+
+function renderAh() {
   if (!ui.marketBody) return;
-  const online = Boolean(state.p2p.room);
-  const players = state.p2p.peers.size;
-  if (ui.marketStatus) ui.marketStatus.textContent = online ? `${players} joueur${players > 1 ? "s" : ""} en ligne` : "Connexion...";
+  const ah = state.ah;
+  if (ui.marketStatus) ui.marketStatus.textContent = ah.online ? `${ah.listings.length} enchère${ah.listings.length > 1 ? "s" : ""} en cours` : "Hors ligne";
   if (ui.marketBalance) ui.marketBalance.textContent = creditMoney(state.coins);
   if (ui.playerNameInput && document.activeElement !== ui.playerNameInput) ui.playerNameInput.value = state.player.name;
   if (ui.playerNameInput) ui.playerNameInput.placeholder = playerName();
-  ui.marketTabs?.forEach((tab) => tab.classList.toggle("active", tab.dataset.marketTab === state.market.tab));
-  const mine = state.market.myListings.length;
   ui.marketTabs?.forEach((tab) => {
-    if (tab.dataset.marketTab === "mine") tab.textContent = `Mes annonces${mine ? ` (${mine})` : ""}`;
+    tab.classList.toggle("active", tab.dataset.marketTab === ah.tab);
+    if (tab.dataset.marketTab === "mine") {
+      const count = ah.selling.length + ah.bidding.length;
+      tab.textContent = `Mes enchères${count ? ` (${count})` : ""}`;
+    }
   });
-  if (ui.marketMessage) ui.marketMessage.textContent = state.market.message || "";
-  const tab = state.market.tab;
-  if (tab === "sell") ui.marketBody.innerHTML = renderMarketSell();
-  else if (tab === "mine") ui.marketBody.innerHTML = renderMarketMine();
-  else if (tab === "history") ui.marketBody.innerHTML = renderMarketHistory();
-  else ui.marketBody.innerHTML = renderMarketBuy();
+  if (ui.marketMessage) ui.marketMessage.textContent = ah.message || "";
+  const html = ah.tab === "sell" ? renderAhSell() : ah.tab === "mine" ? renderAhMine() : ah.tab === "history" ? renderAhRecent() : renderAhBrowse();
+  ui.marketBody.innerHTML = html;
 }
 
-function marketCardHtml(item, body) {
+function ahCardHtml(item, body, extraClass = "") {
   return `
-    <article class="market-card ${psaVisualClass(item)}">
-      <button class="market-art" type="button" data-card="${item.card.id}">${thumbImageTag(item.card)}</button>
+    <article class="market-card ${extraClass} ${psaVisualClass(item)}">
+      <button class="market-art" type="button" data-card="${item.card.id}">${thumbImageTag(item.card)}<i class="psa-chip">${psaLabel(item)}</i></button>
       <div class="market-info">
         <strong>${escapeAttr(item.card.name)}</strong>
-        <small>${escapeAttr(item.card.setName)} • ${psaLabel(item)}</small>
+        <small>${escapeAttr(item.card.setName)}</small>
         ${body}
       </div>
     </article>
   `;
 }
 
-function renderMarketBuy() {
-  const query = normalize(state.market.filter);
-  const listings = remoteListings()
-    .map((listing) => ({ listing, item: listingItem(listing) }))
-    .filter(({ item }) => item && (!query || normalize(item.card.name).includes(query) || normalize(item.card.setName).includes(query)));
-  const sort = state.market.sort;
-  listings.sort((a, b) => {
-    if (sort === "priceAsc") return a.listing.price - b.listing.price;
-    if (sort === "priceDesc") return b.listing.price - a.listing.price;
-    if (sort === "deal") return a.listing.price / Math.max(0.01, itemFinalValue(a.item)) - b.listing.price / Math.max(0.01, itemFinalValue(b.item));
-    return b.listing.createdAt - a.listing.createdAt;
+function renderAhBrowse() {
+  const ah = state.ah;
+  const query = normalize(ah.filter);
+  const rows = ah.listings
+    .map((listing) => ({ listing, item: ahListingItem(listing) }))
+    .filter(({ item, listing }) => item
+      && (!query || normalize(item.card.name).includes(query) || normalize(item.card.setName).includes(query))
+      && (!ah.psaFilter || psaById(listing.p).grade >= Number(ah.psaFilter)));
+  const unit = ({ listing }) => listing.bo || ahMinBid(listing);
+  rows.sort((a, b) => {
+    if (ah.sort === "priceAsc") return unit(a) - unit(b);
+    if (ah.sort === "priceDesc") return unit(b) - unit(a);
+    if (ah.sort === "deal") return unit(a) / Math.max(0.01, itemFinalValue(a.item)) - unit(b) / Math.max(0.01, itemFinalValue(b.item));
+    if (ah.sort === "recent") return b.listing.t - a.listing.t;
+    return a.listing.e - b.listing.e;
   });
-  const pendingIds = new Set([...state.market.pending.values()].map((entry) => entry.listing.id));
   const toolbar = `
     <div class="market-toolbar">
-      <input type="search" data-market-filter placeholder="Chercher une carte en vente" value="${escapeAttr(state.market.filter)}" autocomplete="off" />
-      <select data-market-sort aria-label="Tri du marché">
-        <option value="recent" ${sort === "recent" ? "selected" : ""}>Plus récentes</option>
-        <option value="priceAsc" ${sort === "priceAsc" ? "selected" : ""}>Prix ↑</option>
-        <option value="priceDesc" ${sort === "priceDesc" ? "selected" : ""}>Prix ↓</option>
-        <option value="deal" ${sort === "deal" ? "selected" : ""}>Bonnes affaires</option>
+      <input type="search" data-market-filter placeholder="Chercher une carte aux enchères" value="${escapeAttr(ah.filter)}" autocomplete="off" />
+      <select data-ah-psa aria-label="PSA minimum">
+        <option value="">Tous PSA</option>
+        ${[6, 7, 8, 9, 10].map((grade) => `<option value="${grade}" ${String(grade) === ah.psaFilter ? "selected" : ""}>PSA ${grade}+</option>`).join("")}
+      </select>
+      <select data-market-sort aria-label="Tri">
+        <option value="ending" ${ah.sort === "ending" ? "selected" : ""}>Fin bientôt</option>
+        <option value="recent" ${ah.sort === "recent" ? "selected" : ""}>Nouveautés</option>
+        <option value="priceAsc" ${ah.sort === "priceAsc" ? "selected" : ""}>Prix ↑</option>
+        <option value="priceDesc" ${ah.sort === "priceDesc" ? "selected" : ""}>Prix ↓</option>
+        <option value="deal" ${ah.sort === "deal" ? "selected" : ""}>Bonnes affaires</option>
       </select>
     </div>
   `;
-  if (!listings.length) {
-    return `${toolbar}<div class="market-empty"><strong>Aucune carte en vente pour l'instant</strong><span>${state.p2p.room ? `${marketSellerCount()} vendeur(s) connecté(s). Les annonces apparaissent ici en direct quand d'autres joueurs sont en ligne.` : "Connexion au réseau des joueurs..."}</span></div>`;
+  if (!rows.length) {
+    return `${toolbar}<div class="market-empty"><strong>${ah.listings.length ? "Aucun résultat" : "Aucune enchère pour l'instant"}</strong><span>Sois le premier à mettre une carte en vente dans l'onglet « Vendre ». Les ventes restent en ligne même quand tu es déconnecté.</span></div>`;
   }
-  return toolbar + `<div class="market-grid">${listings.slice(0, 120).map(({ listing, item }) => {
+  return toolbar + `<div class="market-grid">${rows.slice(0, 150).map(({ listing, item }, index) => {
+    const mine = listing.sid === state.player.id;
+    const leading = listing.bid === state.player.id;
+    const time = ahTimeLeft(listing.e);
     const ref = itemFinalValue(item);
-    const ratio = ref > 0 ? listing.price / ref : 1;
-    const deal = ratio <= 0.85 ? "deal-good" : ratio >= 1.4 ? "deal-bad" : "";
-    const pending = pendingIds.has(listing.id);
-    return marketCardHtml(item, `
-      <span class="market-seller">par ${escapeAttr(listing.sellerName)}</span>
-      <b class="market-price ${deal}">${money(listing.price)}</b>
-      <em class="market-ref">Cote ${money(ref)}${ref > 0 ? ` • ${ratio <= 1 ? "-" : "+"}${Math.abs(Math.round((ratio - 1) * 100))}%` : ""}</em>
-      <button class="primary-button" type="button" data-market-buy="${escapeAttr(listing.id)}" data-peer="${escapeAttr(listing.peerId)}" ${pending || state.coins < listing.price ? "disabled" : ""}>${pending ? "En cours..." : state.coins < listing.price ? "Trop cher" : "Acheter"}</button>
-    `);
+    const min = ahMinBid(listing);
+    const market = ahMarketPrice(listing.c, listing.p);
+    return ahCardHtml(item, `
+      <span class="market-seller">par ${escapeAttr(listing.s)} • <em class="ah-time ${time.tone}" title="${time.exact}">${time.label} · ${time.exact}</em></span>
+      <div class="ah-prices">
+        <span>${listing.b ? `Enchère <b>${money(listing.b)}</b>${listing.n > 1 ? ` (${listing.n})` : ""}` : `Mise à prix <b>${money(listing.sb)}</b>`}</span>
+        ${listing.bo ? `<span>Achat immédiat <b class="ah-buyout">${money(listing.bo)}</b></span>` : ""}
+        <span class="market-ref">Cote ${money(ref)}${market ? ` • HDV ${money(market)}` : ""}</span>
+      </div>
+      ${mine ? `<span class="ah-flag">Ta vente</span>` : leading ? `<span class="ah-flag win">Tu mènes l'enchère</span>` : `
+        <div class="ah-actions">
+          <input type="number" min="${min}" step="0.01" inputmode="decimal" value="${min.toFixed(2)}" data-ah-bid-input="${escapeAttr(listing.id)}" aria-label="Montant de l'enchère" />
+          <button class="ghost-button" type="button" data-ah-bid="${escapeAttr(listing.id)}" ${state.coins < min ? "disabled" : ""}>Enchérir</button>
+          ${listing.bo ? `<button class="primary-button" type="button" data-ah-buyout="${escapeAttr(listing.id)}" ${state.coins < listing.bo ? "disabled" : ""}>Acheter</button>` : ""}
+        </div>
+      `}
+    `, `ah-enter" style="--i:${Math.min(index, 20)}`);
   }).join("")}</div>`;
 }
 
-function renderMarketSell() {
+function renderAhSell() {
+  const ah = state.ah;
   const locked = lockedItemUids();
-  const query = normalize(state.market.filter);
+  const query = normalize(ah.filter);
   const items = [...state.binder.values()]
     .filter((entry) => !query || normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
     .flatMap((entry) => sortedInventoryItems(entry))
     .filter((item) => !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 120);
-  const selected = findInventoryItem(state.market.sellUid);
-  const form = selected ? (() => {
+  const selected = findInventoryItem(ah.sellUid);
+  let form = `<p class="market-hint">Choisis une carte à mettre aux enchères. Comme dans WoW: tu fixes une mise à prix et (optionnel) un achat immédiat, tu paies un petit dépôt (rendu si ça se vend), et l'HDV prend 5 % de la vente. La vente continue même quand tu es hors ligne : l'argent ou la carte invendue arrivent dans ton courrier.</p>`;
+  if (selected) {
     const ref = itemFinalValue(selected);
-    const suggested = Math.max(0.01, Math.round(ref * 100) / 100);
-    return `
+    const market = ahMarketPrice(selected.card.id, psaById(selected.psa).id);
+    const base = market || ref;
+    const deposit = ahDeposit(selected, ah.sellHours);
+    const competitors = ah.listings.filter((listing) => listing.c === selected.card.id && listing.p === psaById(selected.psa).id && listing.bo).map((listing) => listing.bo).sort((a, b) => a - b);
+    form = `
       <div class="market-sell-form">
         <div class="market-sell-preview ${psaVisualClass(selected)}">${thumbImageTag(selected.card)}</div>
         <div class="market-sell-fields">
           <strong>${escapeAttr(selected.card.name)} • ${psaLabel(selected)}</strong>
-          <small>Cote ${money(ref)} • vente instantanée au shop: ${money(quickSellValue(selected))}</small>
-          <label class="stake-control"><span>Prix</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-market-price value="${suggested.toFixed(2)}" /><b>€</b></label>
-          <div class="market-quick-prices">
-            ${[0.9, 1, 1.1, 1.25, 1.5].map((factor) => `<button type="button" class="ghost-button" data-market-factor="${factor}">${factor === 1 ? "Cote" : `${factor > 1 ? "+" : ""}${Math.round((factor - 1) * 100)}%`}</button>`).join("")}
+          <small>Cote ${money(ref)}${market ? ` • prix HDV ${money(market)}` : " • pas encore vendue à l'HDV"}${competitors.length ? ` • moins cher en vente: ${money(competitors[0])}` : ""} • vendeur PNJ: ${money(quickSellValue(selected))}</small>
+          <div class="ah-sell-grid">
+            <label class="stake-control"><span>Mise à prix</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-ah-start value="${Math.max(0.01, base * 0.8).toFixed(2)}" /><b>€</b></label>
+            <label class="stake-control"><span>Achat immédiat</span><input type="number" min="0" step="0.01" inputmode="decimal" data-ah-buyout value="${Math.max(0.01, competitors.length ? competitors[0] - 0.01 : base).toFixed(2)}" /><b>€</b></label>
           </div>
-          <small data-market-net>Tu toucheras ${money(suggested * (1 - MARKET_TAX))} (taxe ${Math.round(MARKET_TAX * 100)}%)</small>
+          <div class="market-quick-prices" role="group" aria-label="Durée">
+            ${AH_DURATIONS.map((duration) => `<button type="button" class="ghost-button ${duration.hours === ah.sellHours ? "active" : ""}" data-ah-hours="${duration.hours}">${duration.label}</button>`).join("")}
+          </div>
+          <small data-ah-summary>Dépôt ${money(deposit)} (rendu si vendu) • taxe HDV 5 %</small>
           <div class="market-sell-actions">
-            <button type="button" class="primary-button" data-market-list="${escapeAttr(selected.uid)}">Mettre en vente</button>
+            <button type="button" class="primary-button" data-ah-post="${escapeAttr(selected.uid)}" ${state.coins < deposit ? "disabled" : ""}>Créer l'enchère</button>
             <button type="button" class="ghost-button" data-market-unselect>Annuler</button>
           </div>
         </div>
       </div>
     `;
-  })() : `<p class="market-hint">Choisis une carte à vendre. Elle quitte ton inventaire pendant la vente et revient si tu retires l'annonce. Les cartes en Sleeve ne sont pas vendables.</p>`;
+  }
   return `
     ${form}
-    <div class="market-toolbar"><input type="search" data-market-filter placeholder="Chercher dans ton inventaire" value="${escapeAttr(state.market.filter)}" autocomplete="off" /></div>
+    <div class="market-toolbar"><input type="search" data-market-filter placeholder="Chercher dans ton inventaire" value="${escapeAttr(ah.filter)}" autocomplete="off" /></div>
     <div class="owned-grid market-pick-grid">
       ${items.length ? items.map((item) => `
-        <button class="owned-card ${psaVisualClass(item)} ${item.uid === state.market.sellUid ? "selected" : ""}" type="button" data-market-pick="${escapeAttr(item.uid)}" title="${escapeAttr(item.card.name)} • ${psaLabel(item)} • ${money(itemFinalValue(item))}">
+        <button class="owned-card ${psaVisualClass(item)} ${item.uid === ah.sellUid ? "selected" : ""}" type="button" data-market-pick="${escapeAttr(item.uid)}" title="${escapeAttr(item.card.name)} • ${psaLabel(item)} • ${money(itemFinalValue(item))}">
           ${thumbImageTag(item.card)}
           <b>${money(itemFinalValue(item))}</b>
         </button>
@@ -5511,122 +5663,209 @@ function renderMarketSell() {
   `;
 }
 
-function renderMarketMine() {
-  const listings = state.market.myListings.map((listing) => ({ listing, item: listingItem(listing) })).filter(({ item }) => item);
-  const pending = [...state.market.pending.values()].map((entry) => ({ entry, item: listingItem(entry.listing) })).filter(({ item }) => item);
-  return `
-    ${pending.length ? `<h3 class="market-subtitle">Achats en attente du vendeur</h3><div class="market-grid">${pending.map(({ entry, item }) => marketCardHtml(item, `
-      <span class="market-seller">Vendeur: ${escapeAttr(entry.sellerName)}</span>
-      <b class="market-price">${money(entry.listing.price)}</b>
-      <em class="market-ref">Argent bloqué jusqu'à la réponse du vendeur</em>
-    `)).join("")}</div>` : ""}
-    <h3 class="market-subtitle">Mes annonces (${listings.length}/${MARKET_MAX_LISTINGS})</h3>
-    ${listings.length ? `<div class="market-grid">${listings.map(({ listing, item }) => marketCardHtml(item, `
-      <b class="market-price">${money(listing.price)}</b>
-      <em class="market-ref">Cote ${money(itemFinalValue(item))} • net ${money(listing.price * (1 - MARKET_TAX))}</em>
-      <button class="ghost-button" type="button" data-market-cancel="${escapeAttr(listing.id)}">Retirer</button>
-    `)).join("")}</div>` : `<div class="market-empty"><strong>Aucune annonce</strong><span>Va dans « Vendre » pour proposer tes cartes aux autres joueurs. Elles sont visibles quand ton jeu est ouvert.</span></div>`}
-  `;
+function renderAhMine() {
+  const ah = state.ah;
+  const selling = ah.selling.map((listing) => ({ listing, item: ahListingItem(listing) })).filter(({ item }) => item);
+  const bidding = ah.bidding.map((listing) => ({ listing, item: ahListingItem(listing) })).filter(({ item }) => item);
+  const sell = selling.length ? `<div class="market-grid">${selling.map(({ listing, item }) => {
+    const time = ahTimeLeft(listing.e);
+    return ahCardHtml(item, `
+      <span class="market-seller"><em class="ah-time ${time.tone}">${time.label} · ${time.exact}</em></span>
+      <div class="ah-prices">
+        <span>${listing.b ? `Enchère <b>${money(listing.b)}</b> par ${escapeAttr(listing.bn)}` : `Mise à prix <b>${money(listing.sb)}</b> • aucune enchère`}</span>
+        ${listing.bo ? `<span>Achat immédiat <b>${money(listing.bo)}</b></span>` : ""}
+      </div>
+      ${listing.b ? `<span class="ah-flag win">Enchère en cours</span>` : `<button class="ghost-button" type="button" data-market-cancel="${escapeAttr(listing.id)}">Annuler la vente</button>`}
+    `);
+  }).join("")}</div>` : `<div class="market-empty"><strong>Aucune vente en cours</strong><span>Va dans « Vendre » pour mettre tes cartes aux enchères.</span></div>`;
+  const bids = bidding.length ? `<div class="market-grid">${bidding.map(({ listing, item }) => {
+    const time = ahTimeLeft(listing.e);
+    const leading = listing.bid === state.player.id;
+    return ahCardHtml(item, `
+      <span class="market-seller">par ${escapeAttr(listing.s)} • <em class="ah-time ${time.tone}">${time.label} · ${time.exact}</em></span>
+      <div class="ah-prices"><span>Ton enchère <b>${money(listing.b)}</b></span></div>
+      <span class="ah-flag ${leading ? "win" : "lose"}">${leading ? "Tu mènes" : "Surenchéri"}</span>
+    `);
+  }).join("")}</div>` : `<div class="market-empty"><span>Tu n'as aucune enchère en cours.</span></div>`;
+  return `<h3 class="market-subtitle">Mes ventes (${selling.length}/20)</h3>${sell}<h3 class="market-subtitle">Mes enchères</h3>${bids}`;
 }
 
-function renderMarketHistory() {
-  const rows = state.market.sales.slice(0, 40);
-  if (!rows.length) return `<div class="market-empty"><strong>Aucune transaction</strong><span>Tes ventes et achats apparaîtront ici.</span></div>`;
+function renderAhRecent() {
+  const rows = state.ah.recent.slice(0, 30);
+  if (!rows.length) return `<div class="market-empty"><strong>Aucune vente récente</strong><span>Les dernières ventes de tous les joueurs apparaîtront ici.</span></div>`;
   return `<div class="market-history">${rows.map((row) => {
-    const card = state.cardsById.get(row.cardId);
+    const card = state.cardsById.get(row.c);
     const date = new Date(row.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     return `
-      <article class="market-row ${row.type}">
-        <span>${row.type === "sold" ? "Vendu" : "Acheté"}</span>
-        <strong>${escapeAttr(card?.name || row.cardId)} • ${psaById(row.psa).label}</strong>
-        <small>${row.type === "sold" ? "à" : "de"} ${escapeAttr(row.who || "Joueur")} • ${date}</small>
-        <b>${row.type === "sold" ? `+${money(row.net)}` : `-${money(row.price)}`}</b>
+      <article class="market-row sold">
+        <span>Vendu</span>
+        <strong>${escapeAttr(card?.name || row.c)} • ${psaById(row.p).label}</strong>
+        <small>${escapeAttr(row.s || "?")} → ${escapeAttr(row.b || "?")} • ${date}</small>
+        <b>${money(row.price)}</b>
       </article>
     `;
   }).join("")}</div>`;
 }
 
-function setupMarketEvents() {
+function setupAhEvents() {
   ui.marketTabs?.forEach((tab) => tab.addEventListener("click", () => {
-    state.market.tab = tab.dataset.marketTab;
-    state.market.filter = "";
-    setMarketMessage("");
-    renderMarket();
+    state.ah.tab = tab.dataset.marketTab;
+    state.ah.filter = "";
+    setAhMessage("");
+    renderAh();
+    refreshAh({ browse: true, mine: true });
   }));
   ui.playerNameInput?.addEventListener("change", () => {
     state.player.name = sanitizeName(ui.playerNameInput.value);
     savePlayerIdentity();
-    broadcastMarket();
     state.p2p.actions?.hello.send(p2pPresencePayload()).catch(() => {});
-    renderMarket();
+    renderAh();
   });
   ui.marketBody?.addEventListener("input", (event) => {
     if (event.target.matches("[data-market-filter]")) {
-      state.market.filter = event.target.value;
-      window.clearTimeout(state.market.filterTimer);
-      state.market.filterTimer = window.setTimeout(() => {
+      state.ah.filter = event.target.value;
+      window.clearTimeout(state.ah.filterTimer);
+      state.ah.filterTimer = window.setTimeout(() => {
         const caret = event.target.selectionStart;
-        renderMarket();
+        renderAh();
         const input = ui.marketBody.querySelector("[data-market-filter]");
         input?.focus();
         input?.setSelectionRange(caret, caret);
       }, 160);
     }
-    if (event.target.matches("[data-market-price]")) {
-      const net = ui.marketBody.querySelector("[data-market-net]");
-      const price = Number(event.target.value) || 0;
-      if (net) net.textContent = `Tu toucheras ${money(price * (1 - MARKET_TAX))} (taxe ${Math.round(MARKET_TAX * 100)}%)`;
-    }
   });
   ui.marketBody?.addEventListener("change", (event) => {
     if (event.target.matches("[data-market-sort]")) {
-      state.market.sort = event.target.value;
-      renderMarket();
+      state.ah.sort = event.target.value;
+      renderAh();
+    }
+    if (event.target.matches("[data-ah-psa]")) {
+      state.ah.psaFilter = event.target.value;
+      renderAh();
     }
   });
+  ui.marketBody?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("[data-ah-bid-input]")) ahBid(event.target.dataset.ahBidInput);
+  });
   ui.marketBody?.addEventListener("click", (event) => {
-    const buy = event.target.closest("[data-market-buy]");
-    if (buy) return buyListing(buy.dataset.peer, buy.dataset.marketBuy);
+    const bidButton = event.target.closest("[data-ah-bid]");
+    if (bidButton) return ahBid(bidButton.dataset.ahBid);
+    const buyButton = event.target.closest("[data-ah-buyout]");
+    if (buyButton) return ahBuyout(buyButton.dataset.ahBuyout);
     const pick = event.target.closest("[data-market-pick]");
     if (pick) {
-      state.market.sellUid = pick.dataset.marketPick;
-      renderMarket();
-      ui.marketBody.scrollIntoView({ behavior: "smooth", block: "start" });
+      state.ah.sellUid = pick.dataset.marketPick;
+      const item = findInventoryItem(state.ah.sellUid);
+      renderAh();
+      ui.marketBody.closest(".market-view")?.scrollTo({ top: 0, behavior: "smooth" });
+      if (item) loadAhHistory(item.card.id, psaById(item.psa).id).then(() => {
+        if (state.ah.tab === "sell" && state.ah.sellUid === item.uid) renderAh();
+      });
       return;
     }
-    const factor = event.target.closest("[data-market-factor]");
-    if (factor) {
-      const item = findInventoryItem(state.market.sellUid);
-      const input = ui.marketBody.querySelector("[data-market-price]");
-      if (item && input) {
-        input.value = Math.max(0.01, itemFinalValue(item) * Number(factor.dataset.marketFactor)).toFixed(2);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      }
+    const hours = event.target.closest("[data-ah-hours]");
+    if (hours) {
+      const start = ui.marketBody.querySelector("[data-ah-start]")?.value;
+      const buy = ui.marketBody.querySelector("[data-ah-buyout]")?.value;
+      state.ah.sellHours = Number(hours.dataset.ahHours);
+      renderAh();
+      if (start) ui.marketBody.querySelector("[data-ah-start]").value = start;
+      if (buy) ui.marketBody.querySelector("[data-ah-buyout]").value = buy;
       return;
     }
-    const list = event.target.closest("[data-market-list]");
-    if (list) {
-      const input = ui.marketBody.querySelector("[data-market-price]");
-      return createListing(list.dataset.marketList, input?.value);
-    }
+    const post = event.target.closest("[data-ah-post]");
+    if (post) return ahPost(post.dataset.ahPost);
     if (event.target.closest("[data-market-unselect]")) {
-      state.market.sellUid = "";
-      return renderMarket();
+      state.ah.sellUid = "";
+      return renderAh();
     }
     const cancel = event.target.closest("[data-market-cancel]");
-    if (cancel) return cancelListing(cancel.dataset.marketCancel);
+    if (cancel) return ahCancel(cancel.dataset.marketCancel);
     const art = event.target.closest("[data-card]");
     if (art) {
       const card = state.cardsById.get(art.dataset.card);
       if (card) showCardInfo(card, { allowSell: false });
     }
   });
+  // Rafraichissement: rapide sur l'onglet HDV, lent (courrier) le reste du temps.
+  window.setInterval(() => {
+    if (document.visibilityState !== "visible" || state.dormant || !state.data) return;
+    if (activeView() === "market") {
+      refreshAh({ browse: true, mine: true });
+      scheduleAhRender();
+    } else if (Date.now() - state.ah.lastMine > 60000) {
+      refreshAh({ mine: true });
+    }
+  }, 8000);
 }
+
+/* ===================== Animations: compteur d'argent, gains flottants ===================== */
+
+let coinDisplayValue = null;
+let coinAnimFrame = 0;
+
+function animateCoins(target) {
+  if (!ui.coins) return;
+  if (coinDisplayValue === null || Math.abs(target - coinDisplayValue) < 0.005) {
+    coinDisplayValue = target;
+    ui.coins.textContent = creditMoney(target);
+    return;
+  }
+  const from = coinDisplayValue;
+  const start = performance.now();
+  const duration = Math.min(900, 250 + Math.abs(target - from) * 4);
+  window.cancelAnimationFrame(coinAnimFrame);
+  const step = (time) => {
+    const t = Math.min(1, (time - start) / duration);
+    const eased = 1 - (1 - t) ** 3;
+    coinDisplayValue = from + (target - from) * eased;
+    ui.coins.textContent = creditMoney(coinDisplayValue);
+    if (t < 1) coinAnimFrame = window.requestAnimationFrame(step);
+  };
+  coinAnimFrame = window.requestAnimationFrame(step);
+  const holder = ui.coins.closest(".profile-strip") || ui.coins;
+  holder.classList.remove("coins-up", "coins-down");
+  void holder.offsetWidth;
+  holder.classList.add(target > from ? "coins-up" : "coins-down");
+}
+
+function coinBurst(amount, anchor = ui.coins) {
+  if (!anchor || !Number.isFinite(amount) || Math.abs(amount) < 0.01) return;
+  const rect = anchor.getBoundingClientRect();
+  const float = document.createElement("span");
+  float.className = `coin-float ${amount > 0 ? "gain" : "loss"}`;
+  float.textContent = `${amount > 0 ? "+" : "−"}${creditMoney(Math.abs(amount))}`;
+  float.style.left = `${rect.left + rect.width / 2}px`;
+  float.style.top = `${rect.top}px`;
+  document.body.appendChild(float);
+  window.setTimeout(() => float.remove(), 1300);
+}
+
+function packBurst(element) {
+  if (!element) return;
+  const rect = element.getBoundingClientRect();
+  const layer = document.createElement("div");
+  layer.className = "pack-burst";
+  layer.style.left = `${rect.left + rect.width / 2}px`;
+  layer.style.top = `${rect.top + rect.height / 2}px`;
+  for (let i = 0; i < 18; i += 1) {
+    const spark = document.createElement("i");
+    const angle = (i / 18) * Math.PI * 2;
+    const distance = 90 + Math.random() * 90;
+    spark.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
+    spark.style.setProperty("--dy", `${Math.sin(angle) * distance}px`);
+    spark.style.setProperty("--d", `${Math.random() * 120}ms`);
+    layer.appendChild(spark);
+  }
+  document.body.appendChild(layer);
+  window.setTimeout(() => layer.remove(), 1100);
+}
+
 
 function switchView(view) {
   ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === view));
   ui.panels.forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
-  window.requestAnimationFrame(() => renderActiveView(view));
+  nextFrame(() => renderActiveView(view));
 }
 
 ui.tabs.forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
@@ -6040,7 +6279,7 @@ ui.clearSession?.addEventListener("click", () => {
   renderAll();
 });
 
-setupMarketEvents();
+setupAhEvents();
 setupTilt();
 
 init().catch((error) => {

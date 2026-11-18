@@ -1,6 +1,6 @@
 // Cache versionne: les fichiers du jeu sont servis depuis le cache (instantane),
 // puis mis a jour en arriere-plan. Les donnees (5 Mo) ne sont plus retelechargees a chaque visite.
-const CACHE_VERSION = "tcg-evolutions-v17";
+const CACHE_VERSION = "tcg-evolutions-v18";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const IMAGE_CACHE = "tcg-evolutions-images-v1";
 const IMAGE_CACHE_LIMIT = 1500;
@@ -31,6 +31,8 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+
+  if (url.pathname.startsWith("/api/") || url.pathname.includes("/api/ah")) return;
 
   if (url.origin === location.origin) {
     // Donnees versionnees (?v=...): cache d'abord. HTML/JS/CSS: reseau d'abord (mises a jour immediates).
