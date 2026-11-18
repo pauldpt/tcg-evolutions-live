@@ -1,18 +1,36 @@
-const DATA_URL = "app_data/booster-data.json";
+const DATA_URL = "app_data/booster-lite.json?v=20261118";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
 const CLOUD_CONFIG_KEY = "tcg-evolutions-cloud-config";
 const LEGACY_CLOUD_CONFIG_KEY = "unite-booster-cloud-config";
 const CLOUD_BOOTSTRAP = window.TCG_EVOLUTIONS_CLOUD || {};
-const P2P_IMPORT_URL = "https://esm.run/@trystero-p2p/torrent";
+const P2P_IMPORT_URL = "https://esm.run/@trystero-p2p/torrent@0.27.0";
 const P2P_APP_ID = "tcg-evolutions-live-trade-2026";
 const P2P_ROOM_ID = "public-trade-lobby-v1";
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 const STARTING_CREDITS = 250;
-const BOOSTER_PRICE_EV_RATIO = 0.58;
-const TEN_BOOSTER_DISCOUNT = 0.88;
+// Economie: un booster coute un peu moins que sa valeur marche moyenne,
+// mais la revente instantanee au shop ne rend que QUICK_SELL_RATE de la valeur.
+// => ouvrir + tout revendre = perte (~20%), garder/collectionner/sleeves/marche = gain.
+const BOOSTER_PRICE_EV_RATIO = 0.85;
+const QUICK_SELL_RATE = 0.7;
+const TEN_BOOSTER_DISCOUNT = 0.9;
 const FULL_COLLECTION_BOOSTER_DISCOUNT = 0.8;
-const SELL_DUPLICATE_BONUS = 1;
+const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
+const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
+const UPGRADE_HOUSE_EDGE = 0.9;
+const UPGRADE_MAX_CHANCE = 0.8;
+const SLEEVE_HOURLY_RATE = 0.01;
+const SLEEVE_LEVEL_STEP = 0.5;
+const SLEEVE_UPGRADE_COST_RATE = 0.15;
+const OFFLINE_CAP_HOURS = 24;
+const INCOME_TICK_MS = 1000;
+const SAVE_DEBOUNCE_MS = 400;
+const MARKET_TAX = 0.05;
+const MARKET_MAX_LISTINGS = 12;
+const MARKET_BUY_TIMEOUT_MS = 12000;
+const PLAYER_KEY = "tcg-evolutions-player";
+const TAB_CHANNEL = "tcg-evolutions-tabs";
 const BATTLE_PACKS_PER_PLAYER = 10;
 const PSA_GRADES = [
   { id: "psa1", grade: 1, label: "PSA 1", multiplier: 0.5, dropRate: 3, color: "slate", animation: "Carte terne, petites rayures visibles" },
@@ -111,6 +129,13 @@ const UPGRADE_RESULT_HOLD_MS = 2400;
 const PACK_COLOR_ORDER = ["slate", "white", "blue", "cyan", "green", "yellow", "purple", "pink", "rainbow", "gold"];
 
 const ui = {
+  marketBody: document.getElementById("marketBody"),
+  marketStatus: document.getElementById("marketStatus"),
+  marketMessage: document.getElementById("marketMessage"),
+  marketBalance: document.getElementById("marketBalance"),
+  marketTabs: document.querySelectorAll("[data-market-tab]"),
+  playerNameInput: document.getElementById("playerNameInput"),
+  sleeveEarned: document.getElementById("sleeveEarned"),
   loading: document.getElementById("loading"),
   collectionSearch: document.getElementById("collectionSearch"),
   sortCollections: document.getElementById("sortCollections"),
@@ -279,6 +304,25 @@ const state = {
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
   lastConnection: Date.now(),
+  lastIncomeAt: Date.now(),
+  lastFreeBoosterAt: 0,
+  offlineReport: null,
+  dormant: false,
+  saveTimer: null,
+  binderVersion: 0,
+  memo: new Map(),
+  player: { id: "", name: "" },
+  market: {
+    tab: "buy",
+    filter: "",
+    sort: "recent",
+    myListings: [],
+    remote: new Map(),
+    pending: new Map(),
+    sales: [],
+    sellUid: "",
+    message: ""
+  },
   levelCap: MAX_LEVEL_BEFORE_PRESTIGE,
   prestige: 0,
   loginStreak: 1,
@@ -312,7 +356,9 @@ const state = {
     peerName: "",
     searching: false,
     peers: new Set(),
-    peerNames: new Map()
+    peerNames: new Map(),
+    searchingPeers: new Set(),
+    proposedTo: ""
   },
   battle: {
     clientId: `battle-client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -399,6 +445,26 @@ const rarityRank = {
   "Secret Rare": 12,
   "Couronne": 13
 };
+
+const staticMemo = new Map();
+const binderMemo = new Map();
+
+function memoStatic(key, compute) {
+  if (!staticMemo.has(key)) staticMemo.set(key, compute());
+  return staticMemo.get(key);
+}
+
+function memoBinder(key, compute) {
+  const hit = binderMemo.get(key);
+  if (hit && hit.v === state.binderVersion) return hit.value;
+  const value = compute();
+  binderMemo.set(key, { v: state.binderVersion, value });
+  return value;
+}
+
+function touchBinder() {
+  state.binderVersion += 1;
+}
 
 function money(value, currency = "EUR") {
   if (!Number.isFinite(value) || value <= 0) return "--";
@@ -531,6 +597,7 @@ function removeInventoryItem(entry, itemToRemove) {
   entry.count = Math.max(0, entry.count - 1);
   if (entry.count <= 0) state.binder.delete(entry.card.id);
   else state.binder.set(entry.card.id, entry);
+  touchBinder();
   return true;
 }
 
@@ -578,15 +645,13 @@ function cardImageCandidates(card, size = DETAIL_IMAGE_SIZE) {
 }
 
 function cardImage(card, size = DETAIL_IMAGE_SIZE) {
-  return cardImageCandidates(card, size)[0] || "";
+  return cardImageCandidates(card, size).find((url) => !brokenImageUrls.has(url)) || "";
 }
 
 function imageTag(card, attrs = "", size = DETAIL_IMAGE_SIZE) {
-  const candidates = cardImageCandidates(card, size);
-  const src = candidates[0];
-  if (!src) return `<span>${card?.name || "Image manquante"}</span>`;
-  const fallbacks = escapeAttr(JSON.stringify(candidates.slice(1)));
-  return `<img src="${escapeAttr(src)}" alt="${escapeAttr(card.name)}" ${attrs} data-fallbacks="${fallbacks}" onerror="nextCardImage(this)" />`;
+  const src = cardImage(card, size);
+  if (!src) return `<span>${escapeAttr(card?.name || "Image manquante")}</span>`;
+  return `<img src="${escapeAttr(src)}" alt="${escapeAttr(card.name)}" ${attrs} data-cid="${escapeAttr(card.id)}" data-size="${size}" onerror="nextCardImage(this)" />`;
 }
 
 function thumbImageTag(card, attrs = "loading=\"lazy\" decoding=\"async\"") {
@@ -597,18 +662,18 @@ function escapeAttr(text) {
   return String(text || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
 }
 
+const brokenImageUrls = new Set();
+
 window.nextCardImage = function nextCardImage(img) {
-  try {
-    const fallbacks = JSON.parse(img.dataset.fallbacks || "[]");
-    const next = fallbacks.shift();
-    if (next) {
-      img.dataset.fallbacks = JSON.stringify(fallbacks);
-      img.src = next;
-      return;
-    }
-  } catch (error) {
-    console.warn("Fallback image invalide", error);
+  const card = state.cardsById.get(img.dataset.cid);
+  const failed = img.currentSrc || img.src;
+  if (failed) brokenImageUrls.add(failed);
+  const next = card && cardImageCandidates(card, img.dataset.size || DETAIL_IMAGE_SIZE).find((url) => !brokenImageUrls.has(url));
+  if (next) {
+    img.src = next;
+    return;
   }
+  img.onerror = null;
   img.replaceWith(Object.assign(document.createElement("span"), { textContent: img.alt || "Image manquante" }));
 };
 
@@ -648,7 +713,9 @@ function priceRarityScore(card) {
 }
 
 function effectiveRarityScore(card) {
-  return Math.max(rarityScore(card?.rarity), priceRarityScore(card));
+  if (!card) return 0;
+  if (card._ers === undefined) card._ers = Math.max(rarityScore(card.rarity), priceRarityScore(card));
+  return card._ers;
 }
 
 async function init() {
@@ -656,7 +723,11 @@ async function init() {
   const response = await fetch(DATA_URL);
   if (!response.ok) throw new Error(`Dataset introuvable: ${response.status}`);
   state.data = await response.json();
+  const setNames = new Map(state.data.collections.map((collection) => [collection.id, collection.displayName || collection.name]));
   state.data.cards.forEach((card) => {
+    if (!card.setName) card.setName = setNames.get(card.setId) || card.setId;
+    if (!card.currency) card.currency = "EUR";
+    if (!card.category) card.category = "";
     state.cardsById.set(card.id, card);
     if (!state.cardsBySet.has(card.setId)) state.cardsBySet.set(card.setId, []);
     state.cardsBySet.get(card.setId).push(card);
@@ -666,18 +737,25 @@ async function init() {
     }
   });
 
+  loadPlayerIdentity();
+  await setupTabGuard();
   loadSave();
   state.selectedSet = pickDefaultCollection();
   renderInitialView();
   ui.loading.classList.add("hidden");
   ui.openPack.disabled = false;
   ui.openTen.disabled = false;
+  startIncomeLoop();
+  showOfflineReport();
+  if (state.recoveredCards) {
+    showToast(`<strong>Ouverture récupérée</strong><span>${state.recoveredCards} carte(s) d'un booster pas fini ajoutée(s) à ton inventaire.</span>`);
+    state.recoveredCards = 0;
+    flushSave();
+  }
   preloadInitialAssets();
   preloadRemainingAssets();
   registerServiceWorker();
-  window.setInterval(() => {
-    refreshVisiblePrices().catch((error) => console.warn("Prix live indisponible", error));
-  }, 120000);
+  runWhenIdle(() => ensureP2PTrade().catch((error) => console.warn("Lobby indisponible", error)), 2500);
 }
 
 function pickDefaultCollection() {
@@ -733,16 +811,34 @@ function runWhenIdle(callback, delay = 90) {
 }
 
 function refreshHeavyViews(options = {}) {
+  touchBinder();
+  saveGame();
+  if (state.heavyRefreshQueued) {
+    if (!options.skipSelectedCollection) state.heavyRefreshSelected = true;
+    return;
+  }
+  state.heavyRefreshQueued = true;
+  state.heavyRefreshSelected = !options.skipSelectedCollection;
   runWhenIdle(() => {
-    renderBinder();
-    renderFullCollection();
-    renderTrade();
-    renderRarityLab();
-    renderSleeves();
-    renderAchievements({ force: activeView() === "achievements" });
-    if (!options.skipSelectedCollection) renderSelectedCollection({ skipPossibleCards: true });
-    saveGame();
+    state.heavyRefreshQueued = false;
+    renderActiveView();
+    if (state.heavyRefreshSelected) renderSelectedCollection({ skipPossibleCards: true });
+    state.heavyRefreshSelected = false;
   });
+}
+
+function renderActiveView(view = activeView()) {
+  if (view === "history") renderHistory();
+  if (view === "inventory") renderBinder();
+  if (view === "collection") renderFullCollection();
+  if (view === "upgrade") renderUpgrade();
+  if (view === "rarityLab") renderRarityLab();
+  if (view === "trade") renderTrade();
+  if (view === "market") renderMarket();
+  if (view === "sleeve") renderSleeves();
+  if (view === "prestige") renderPrestige();
+  if (view === "achievements") renderAchievements({ force: true });
+  if (view === "sets") renderCollections();
 }
 
 function renderPlayer() {
@@ -751,8 +847,10 @@ function renderPlayer() {
   ui.playerLevel.textContent = state.level;
   ui.playerXp.textContent = Math.max(0, current);
   ui.nextXp.textContent = next;
-  ui.coins.textContent = creditMoney(state.coins);
-  if (ui.profileAvatar) {
+  renderCoins();
+  const avatarKey = `${state.profileAvatar}:${state.profileAvatar === "set" ? state.selectedSet?.id : ""}`;
+  if (ui.profileAvatar && ui.profileAvatar.dataset.key !== avatarKey) {
+    ui.profileAvatar.dataset.key = avatarKey;
     const setLogo = state.selectedSet?.logo || state.selectedSet?.symbol || "";
     const usingImage = state.profileAvatar === "brand" || (state.profileAvatar === "set" && Boolean(setLogo));
     ui.profileAvatar.classList.toggle("avatar-image", usingImage);
@@ -832,10 +930,6 @@ function renderSelectedCollection(options = {}) {
   ui.totalValue.textContent = money(setStats.value);
   ui.bestPull.textContent = setStats.best ? setStats.best.card?.name || setStats.best.name : "--";
   if (ui.packPrice) ui.packPrice.textContent = logo ? "" : boosterPriceLabel(set);
-  if (ui.packPriceNote) {
-    const tenCost = effectiveBoosterCost(set, 10);
-    ui.packPriceNote.textContent = `Prix x10: ${tenCost === 0 ? "Gratuit" : money(tenCost)}`;
-  }
   if (ui.moneyError) ui.moneyError.textContent = "";
   renderSelectedCollectionButtons();
 
@@ -992,15 +1086,21 @@ function slotChanceForCard(card, cards, slot) {
 }
 
 function boosterCost(set) {
-  const cards = state.pullableCardsBySet.get(set.id) || [];
-  if (!cards.length) return 0;
-  const expected = estimatePackValue(set.id);
-  if (!Number.isFinite(expected) || expected <= 0) return 0;
-  return Math.max(1, Math.round((expected * BOOSTER_PRICE_EV_RATIO) * 100) / 100);
+  if (!set?.id) return 0;
+  return memoStatic(`cost:${set.id}`, () => {
+    const cards = state.pullableCardsBySet.get(set.id) || [];
+    if (!cards.length) return 0;
+    // packValue = valeur moyenne simulee (tools/simulate_pack_values.mjs), plus fiable que l'estimation.
+    const simulated = Number(collectionById(set.id)?.packValue);
+    const expected = simulated > 0 ? simulated : estimatePackValue(set.id);
+    if (!Number.isFinite(expected) || expected <= 0) return 0;
+    return Math.max(1, Math.round((expected * BOOSTER_PRICE_EV_RATIO) * 100) / 100);
+  });
 }
 
 function pricedCollections() {
-  return (state.data?.collections || []).filter((collection) => boosterCost(collection) > 0 && hasEnoughImages(collection));
+  if (!state.data) return [];
+  return memoStatic("priced", () => state.data.collections.filter((collection) => boosterCost(collection) > 0 && hasEnoughImages(collection)));
 }
 
 function unlockedCollectionsCount() {
@@ -1008,8 +1108,15 @@ function unlockedCollectionsCount() {
 }
 
 function playableCards() {
-  const setIds = new Set(pricedCollections().map((collection) => collection.id));
-  return (state.data?.cards || []).filter((card) => card.pullable && setIds.has(card.setId));
+  if (!state.data) return [];
+  return memoStatic("playable", () => {
+    const setIds = new Set(pricedCollections().map((collection) => collection.id));
+    return state.data.cards.filter((card) => card.pullable && setIds.has(card.setId));
+  });
+}
+
+function playableIds() {
+  return memoStatic("playableIds", () => new Set(playableCards().map((card) => card.id)));
 }
 
 function playableCardsCount() {
@@ -1017,12 +1124,14 @@ function playableCardsCount() {
 }
 
 function ownedPlayableCardsCount() {
-  const playableIds = new Set(playableCards().map((card) => card.id));
-  let count = 0;
-  for (const id of state.binder.keys()) {
-    if (playableIds.has(id)) count += 1;
-  }
-  return count;
+  return memoBinder("ownedPlayable", () => {
+    const ids = playableIds();
+    let count = 0;
+    for (const id of state.binder.keys()) {
+      if (ids.has(id)) count += 1;
+    }
+    return count;
+  });
 }
 
 function hasEnoughImages(collection) {
@@ -1041,9 +1150,23 @@ function cheapestCollection() {
     .sort((a, b) => boosterCost(a) - boosterCost(b) || a.name.localeCompare(b.name, "fr"))[0] || null;
 }
 
-function isEmergencyFreeBooster(set) {
+function isCheapestCollection(set) {
   const cheapest = cheapestCollection();
   return Boolean(cheapest && set?.id === cheapest.id);
+}
+
+function freeBoosterReadyIn() {
+  return Math.max(0, (Number(state.lastFreeBoosterAt) || 0) + FREE_BOOSTER_COOLDOWN_MS - Date.now());
+}
+
+// Booster gratuit de secours: 1 toutes les 10 min sur la serie la moins chere (plus de farm infini).
+function isEmergencyFreeBooster(set) {
+  return isCheapestCollection(set) && freeBoosterReadyIn() === 0;
+}
+
+function formatCountdown(ms) {
+  const total = Math.ceil(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
 function effectiveBoosterCost(set, times = 1) {
@@ -1051,7 +1174,7 @@ function effectiveBoosterCost(set, times = 1) {
   const freeCount = Math.min(times, freeBoosterCount(set.id));
   const emergencyCount = isEmergencyFreeBooster(set) ? Math.min(1, times - freeCount) : 0;
   const paidCount = Math.max(0, times - freeCount - emergencyCount);
-  const discount = paidCount >= 10 ? TEN_BOOSTER_DISCOUNT : 1;
+  const discount = times >= 10 ? TEN_BOOSTER_DISCOUNT : 1;
   const permanentDiscount = 1 - economyBonus("boosterDiscount") / 100;
   const collectionDiscount = hasFullCollection() ? FULL_COLLECTION_BOOSTER_DISCOUNT : 1;
   return Math.round(boosterCost(set) * paidCount * discount * permanentDiscount * collectionDiscount * 100) / 100;
@@ -1059,7 +1182,7 @@ function effectiveBoosterCost(set, times = 1) {
 
 function boosterPriceLabel(set) {
   if (freeBoosterCount(set?.id) > 0) return `Gratuit x${freeBoosterCount(set.id)}`;
-  return isEmergencyFreeBooster(set) ? "Gratuit" : money(boosterCost(set));
+  return isEmergencyFreeBooster(set) ? "Gratuit" : money(effectiveBoosterCost(set));
 }
 
 function freeBoosterCount(setId) {
@@ -1129,7 +1252,18 @@ function renderSelectedCollectionButtons() {
   const freeCount = freeBoosterCount(set.id);
   ui.openPack.disabled = pullable.length < 4 || locked;
   ui.openTen.disabled = pullable.length < 4 || state.revealQueue.length > 0 || locked;
-  ui.openPack.textContent = locked ? `Niveau ${unlockLevel(set)} requis` : freeCount > 0 ? "Ouvrir gratuit" : "Ouvrir";
+  const emergency = isEmergencyFreeBooster(set);
+  const cooldown = isCheapestCollection(set) && !emergency ? freeBoosterReadyIn() : 0;
+  ui.openPack.textContent = locked
+    ? `Niveau ${unlockLevel(set)} requis`
+    : freeCount > 0 || emergency
+      ? "Ouvrir gratuit"
+      : `Ouvrir • ${money(cost)}`;
+  if (ui.packPriceNote) {
+    const parts = [`x10: ${tenCost === 0 ? "Gratuit" : money(tenCost)} (-${Math.round((1 - TEN_BOOSTER_DISCOUNT) * 100)}%)`];
+    if (cooldown > 0) parts.push(`gratuit dans ${formatCountdown(cooldown)}`);
+    ui.packPriceNote.textContent = parts.join(" • ");
+  }
   ui.openTen.textContent = locked ? "x10 verrouillé" : tenCost === 0 ? "Ouvrir x10 gratuit" : freeCount > 0 ? `Ouvrir x10 (${freeCount} gratuit${freeCount > 1 ? "s" : ""})` : "Ouvrir x10";
 }
 
@@ -1169,14 +1303,12 @@ function renderPack(options = {}) {
 }
 
 function renderBinder() {
-  const entries = [...state.binder.values()];
-  const query = normalize(state.cardFilter);
-  const filtered = entries
-    .filter((entry) => normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
-    .filter((entry) => matchesCardTypeFilter(entry.card))
-    .filter((entry) => matchesCardRarityFilter(entry.card))
-    .filter((entry) => matchesDuplicateFilter(entry))
-    .sort(compareBinderEntries);
+  if (!ui.binderGrid || (activeView() !== "inventory" && ui.binderGrid.childElementCount)) {
+    state.binderDirty = true;
+    return;
+  }
+  state.binderDirty = false;
+  const filtered = filteredBinderEntries().sort(compareBinderEntries);
   const sellable = filtered.reduce((sum, entry) => sum + sellableInventoryItems(entry).length, 0);
   const sellableValue = filtered.reduce((sum, entry) => sum + duplicateSellValueForEntry(entry), 0);
   if (ui.binderProgress) ui.binderProgress.textContent = `${ownedPlayableCardsCount()}/${playableCardsCount()} cartes`;
@@ -1366,7 +1498,9 @@ function showCardInfo(card, options = {}) {
   const foil = selectedPsa.grade >= 7;
   const allowSell = options.allowSell !== false;
   const tradeAction = Boolean(options.tradeAction);
-  const canTrade = count > 0 && !state.tradeSelected.includes(card.id) && state.tradeSelected.length < 3;
+  const selectedUid = selectedItem.uid || "";
+  const alreadyOffered = state.tradeSelected.includes(selectedUid);
+  const canTrade = count > 0 && selectedUid && !alreadyOffered && state.tradeSelected.length < 3 && !isItemLocked(selectedUid);
   const psaRows = psaCompletionForCard(card.id).map((grade) => `
     <tr>
       <td>${grade.label}</td>
@@ -1394,9 +1528,9 @@ function showCardInfo(card, options = {}) {
         <div class="sell-panel modal-sell-panel">
           <span>${count > 0 ? `Disponible: x${count}` : "Carte indisponible"}</span>
           <div class="sell-actions">
-            <button type="button" data-add-trade-card="${card.id}" ${canTrade ? "" : "disabled"}>
-              <b>${state.tradeSelected.includes(card.id) ? "Déjà dans l'offre" : "Envoyer en trade"}</b>
-              <em>${canTrade ? "Ajouter à l'offre" : "Indisponible"}</em>
+            <button type="button" data-add-trade-card="${escapeAttr(selectedUid)}" ${canTrade ? "" : "disabled"}>
+              <b>${alreadyOffered ? "Déjà dans l'offre" : `Envoyer ${selectedPsa.label} en trade`}</b>
+              <em>${canTrade ? "Ajouter à l'offre" : isItemLocked(selectedUid) ? "Carte en Sleeve" : "Indisponible"}</em>
             </button>
           </div>
         </div>
@@ -1454,11 +1588,26 @@ function duplicateSellValue(card) {
   return Math.round(cardValue(card) * SELL_DUPLICATE_BONUS * 100) / 100;
 }
 
+function lockedItemUids() {
+  const locked = new Set();
+  (state.sleeves || []).forEach((slot) => {
+    if (slot?.itemUid) locked.add(slot.itemUid);
+  });
+  return locked;
+}
+
+function isItemLocked(uid) {
+  return Boolean(uid) && lockedItemUids().has(uid);
+}
+
+function quickSellValue(item) {
+  return Math.round(itemFinalValue(item) * QUICK_SELL_RATE * 100) / 100;
+}
+
 function sellableInventoryItems(entry) {
   if (!entry || entry.count <= 1) return [];
-  const items = Array.isArray(entry.items) && entry.items.length
-    ? [...entry.items]
-    : Array.from({ length: entry.count }, () => ({ card: entry.card, psa: "psa6" }));
+  const locked = lockedItemUids();
+  const items = sortedInventoryItems(entry);
   const byPsa = new Map();
   items.forEach((item) => {
     const psaId = psaById(item.psa).id;
@@ -1467,68 +1616,74 @@ function sellableInventoryItems(entry) {
   });
   const sellable = [];
   byPsa.forEach((group) => {
-    group.sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
-    sellable.push(...group.slice(1));
+    sellable.push(...group.slice(1).filter((item) => !locked.has(item.uid)));
   });
   return sellable.sort((a, b) => itemFinalValue(a) - itemFinalValue(b));
 }
 
 function duplicateSellValueForEntry(entry, amount = Infinity) {
-  return sellableInventoryItems(entry).slice(0, amount).reduce((sum, item) => {
-    return sum + Math.round(itemFinalValue(item) * SELL_DUPLICATE_BONUS * 100) / 100;
-  }, 0);
+  return sellableInventoryItems(entry).slice(0, amount).reduce((sum, item) => sum + quickSellValue(item), 0);
+}
+
+function removeItemsByUid(entry, uids) {
+  if (!entry || !uids.size) return 0;
+  if (!Array.isArray(entry.items) || !entry.items.length) entry.items = sortedInventoryItems(entry);
+  const before = entry.items.length;
+  entry.items = entry.items.filter((item) => !uids.has(item.uid));
+  const removed = before - entry.items.length;
+  entry.count = entry.items.length;
+  if (entry.count <= 0) state.binder.delete(entry.card.id);
+  else state.binder.set(entry.card.id, entry);
+  touchBinder();
+  return removed;
 }
 
 function sellCard(cardId, amount = 1) {
   const entry = state.binder.get(cardId);
   if (!entry) return;
-  const maxSellable = sellableInventoryItems(entry).length;
-  const count = amount === "all" ? maxSellable : Math.min(maxSellable, Number(amount) || 1);
+  const sellable = sellableInventoryItems(entry);
+  const count = amount === "all" ? sellable.length : Math.min(sellable.length, Number(amount) || 1);
   if (count <= 0) return;
-  const saleItems = sellableInventoryItems(entry).slice(0, count);
-  const saleValue = saleItems.reduce((sum, item) => sum + Math.round(itemFinalValue(item) * SELL_DUPLICATE_BONUS * 100) / 100, 0);
-  state.coins += saleValue;
-  entry.count -= count;
-  if (Array.isArray(entry.items)) {
-    const saleSet = new Set(saleItems);
-    entry.items = entry.items.filter((item) => !saleSet.has(item));
-  }
-  if (entry.count <= 0) state.binder.delete(cardId);
-  else state.binder.set(cardId, entry);
+  const saleItems = sellable.slice(0, count);
+  const saleValue = saleItems.reduce((sum, item) => sum + quickSellValue(item), 0);
+  removeItemsByUid(entry, new Set(saleItems.map((item) => item.uid)));
+  addCoins(saleValue);
   renderPlayer();
   if (state.binder.has(cardId)) showCardInfo(entry.card);
   else ui.cardModal.classList.add("hidden");
   refreshHeavyViews();
 }
 
-function sellFilteredDuplicates() {
+function filteredBinderEntries() {
   const query = normalize(state.cardFilter);
-  const entries = [...state.binder.values()]
-    .filter((entry) => normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
+  return [...state.binder.values()]
+    .filter((entry) => !query || normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
     .filter((entry) => matchesCardTypeFilter(entry.card))
     .filter((entry) => matchesCardRarityFilter(entry.card))
-    .filter((entry) => matchesDuplicateFilter(entry))
-    .sort(compareBinderEntries);
+    .filter((entry) => matchesDuplicateFilter(entry));
+}
+
+function sellFilteredDuplicates() {
   let sold = 0;
   let total = 0;
-  entries.forEach((entry) => {
+  filteredBinderEntries().forEach((entry) => {
     const saleItems = sellableInventoryItems(entry);
-    const count = saleItems.length;
-    if (!count) return;
-    sold += count;
-    total += duplicateSellValueForEntry(entry, count);
-    entry.count = Math.max(0, entry.count - count);
-    if (Array.isArray(entry.items)) {
-      const saleSet = new Set(saleItems);
-      entry.items = entry.items.filter((item) => !saleSet.has(item));
-    }
-    state.binder.set(entry.card.id, entry);
+    if (!saleItems.length) return;
+    sold += saleItems.length;
+    total += saleItems.reduce((sum, item) => sum + quickSellValue(item), 0);
+    removeItemsByUid(entry, new Set(saleItems.map((item) => item.uid)));
   });
   if (!sold) return;
-  state.coins += total;
+  addCoins(total);
   renderPlayer();
   if (ui.moneyError) ui.moneyError.textContent = `Vendu ${sold} doublon${sold > 1 ? "s" : ""}: +${money(total)}.`;
   refreshHeavyViews();
+}
+
+function addCoins(amount) {
+  const value = Math.round((Number(amount) || 0) * 100) / 100;
+  if (!Number.isFinite(value) || value === 0) return;
+  state.coins = Math.max(0, Math.round((state.coins + value) * 100) / 100);
 }
 
 function renderBattle() {
@@ -1924,9 +2079,9 @@ function renderTrade() {
   if (ui.tradeStatus) ui.tradeStatus.textContent = state.tradeMessage || `${state.tradeSelected.length}/3 cartes`;
   if (ui.tradeSelected) {
     ui.tradeSelected.innerHTML = state.tradeSelected.length
-      ? state.tradeSelected.map((id) => {
-        const card = state.cardsById.get(id);
-        return `<span class="trade-chip" role="button" tabindex="0" data-remove-trade="${id}">${card?.name || id}</span>`;
+      ? state.tradeSelected.map((uid) => {
+        const item = findInventoryItem(uid);
+        return `<span class="trade-chip" role="button" tabindex="0" data-remove-trade="${escapeAttr(uid)}">${escapeAttr(item?.card.name || "Carte")} • ${psaLabel(item)} ×</span>`;
       }).join("")
       : `<span>Ajoute 1 à 3 cartes, ou mets des crédits.</span>`;
   }
@@ -1934,7 +2089,7 @@ function renderTrade() {
     .filter((entry) => entry.count > 0)
     .filter((entry) => normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query)).length;
   ui.tradeCards.innerHTML = entries.length ? entries.map((entry) => `
-    <button class="owned-card trade-pick ${state.tradeSelected.includes(entry.card.id) ? "selected" : ""}" type="button" data-trade-card="${entry.card.id}" aria-disabled="${localLiveConfirmed() ? "true" : "false"}">
+    <button class="owned-card trade-pick ${entry.items?.some((item) => state.tradeSelected.includes(item.uid)) ? "selected" : ""}" type="button" data-trade-card="${entry.card.id}" aria-disabled="${localLiveConfirmed() ? "true" : "false"}">
       ${thumbImageTag(entry.card)}
       <b>x${entry.count}</b>
     </button>
@@ -1979,7 +2134,7 @@ function renderUpgrade() {
       <button class="upgrade-card ${card.id === state.upgradeTargetId ? "selected" : ""}" type="button" data-upgrade-target="${card.id}">
         ${thumbImageTag(card)}
         <strong>${card.name}</strong>
-        <span>${money(cardValue(card), card.currency)} • ${formatPercent(cardChance)}</span>
+        <span>${money(upgradeTargetValue(sourceItem, card), card.currency)} • ${formatPercent(cardChance)}</span>
         <em class="upgrade-psa-kept">Garde ${psaLabel(sourceItem)}</em>
       </button>
     `;
@@ -2003,38 +2158,45 @@ function renderUpgrade() {
 
 function upgradeSourceEntries() {
   const query = normalize(state.upgradeFilter);
+  const locked = lockedItemUids();
   return [...state.binder.values()]
+    .filter((entry) => !query || normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
     .flatMap((entry) => sortedInventoryItems(entry))
-    .filter((item) => itemFinalValue(item) > 0)
+    .filter((item) => itemFinalValue(item) > 0 && !locked.has(item.uid))
     .filter((item) => !query || normalize(item.card.name).includes(query) || normalize(item.card.setName).includes(query))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a) || a.card.name.localeCompare(b.card.name, "fr"))
     .slice(0, UPGRADE_RENDER_LIMIT);
 }
 
+function upgradeTargetValue(sourceItem, targetCard) {
+  return Math.round(cardValue(targetCard) * psaById(sourceItem?.psa).multiplier * 100) / 100;
+}
+
 function upgradeTargetCandidates(sourceItem) {
   const sourceValue = Math.max(0.01, itemFinalValue(sourceItem));
   const targetValue = sourceValue * state.upgradeMultiplier;
-  const min = targetValue * 0.55;
-  const max = targetValue * 1.75;
+  const min = Math.max(sourceValue * 1.2, targetValue * 0.8);
+  const max = targetValue * 1.6;
   return playableCards()
-    .filter((card) => card.id !== sourceItem.card.id && cardValue(card) >= min && cardValue(card) <= max)
-    .sort((a, b) => upgradeCandidateScore(a, targetValue) - upgradeCandidateScore(b, targetValue))
+    .filter((card) => {
+      if (card.id === sourceItem.card.id) return false;
+      const value = upgradeTargetValue(sourceItem, card);
+      return value >= min && value <= max;
+    })
+    .sort((a, b) => upgradeCandidateScore(sourceItem, a, targetValue) - upgradeCandidateScore(sourceItem, b, targetValue))
     .slice(0, UPGRADE_RENDER_LIMIT);
 }
 
-function upgradeCandidateScore(card, targetValue) {
-  return Math.abs(Math.log(Math.max(0.01, cardValue(card)) / Math.max(0.01, targetValue))) * 100
+function upgradeCandidateScore(sourceItem, card, targetValue) {
+  return Math.abs(Math.log(Math.max(0.01, upgradeTargetValue(sourceItem, card)) / Math.max(0.01, targetValue))) * 100
     - effectiveRarityScore(card) * 0.4;
 }
 
-function upgradeChance(sourceItem, targetCard, multiplier) {
-  const base = UPGRADE_BASE_CHANCE[multiplier] || 0.25;
-  const exactTarget = Math.max(0.01, itemFinalValue(sourceItem) * multiplier);
-  const targetValue = Math.max(0.01, cardValue(targetCard));
-  const distance = Math.abs(Math.log(targetValue / exactTarget));
-  const closeness = Math.max(0.55, 1 - distance * 0.34);
-  const valuePressure = Math.max(0.35, Math.min(1.25, (exactTarget / targetValue) ** 0.55));
-  return clamp(base * closeness * valuePressure, 0.02, 0.85);
+// Chance equitable: esperance = UPGRADE_HOUSE_EDGE x valeur sacrifiee (jamais rentable a coup sur).
+function upgradeChance(sourceItem, targetCard) {
+  const sourceValue = Math.max(0.01, itemFinalValue(sourceItem));
+  const targetValue = Math.max(0.01, upgradeTargetValue(sourceItem, targetCard));
+  return clamp(UPGRADE_HOUSE_EDGE * sourceValue / targetValue, 0.01, UPGRADE_MAX_CHANCE);
 }
 
 function formatPercent(value) {
@@ -2057,6 +2219,36 @@ function serializeTradeItem(itemOrCardId) {
     psa: legacyItemToPsa(itemOrCardId),
     finish: itemOrCardId?.finish || "normal"
   };
+}
+
+function findInventoryItem(uid) {
+  if (!uid) return null;
+  for (const entry of state.binder.values()) {
+    const item = entry.items?.find((owned) => owned.uid === uid);
+    if (item) return item;
+  }
+  return null;
+}
+
+function tradeWireItems() {
+  return state.tradeSelected
+    .map((uid) => findInventoryItem(uid))
+    .filter(Boolean)
+    .map((item) => ({ ...serializeTradeItem(item), uid: item.uid }));
+}
+
+function sanitizeWireItems(list, max = 3) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, max).map((raw) => {
+    const id = tradeWireCardId(raw);
+    if (!state.cardsById.has(id)) return null;
+    return {
+      id,
+      psa: psaById(typeof raw === "string" ? "psa6" : raw.psa).id,
+      finish: raw?.finish === "reverse" ? "reverse" : "normal",
+      uid: typeof raw?.uid === "string" ? raw.uid.slice(0, 64) : ""
+    };
+  }).filter(Boolean);
 }
 
 function tradeWireCardId(item) {
@@ -2100,7 +2292,9 @@ function hideUpgradeOverlay() {
 
 function runUpgrade() {
   if (state.upgradeAnimating) return;
-  const sourceItem = upgradeSourceEntries().find((item) => item.uid === state.upgradeSourceUid);
+  if (isItemLocked(state.upgradeSourceUid)) return;
+  const sourceEntry = [...state.binder.values()].find((entry) => entry.items?.some((item) => item.uid === state.upgradeSourceUid));
+  const sourceItem = sourceEntry?.items.find((item) => item.uid === state.upgradeSourceUid);
   const source = sourceItem?.card || null;
   const target = state.cardsById.get(state.upgradeTargetId);
   const entry = source ? state.binder.get(source.id) : null;
@@ -2111,10 +2305,12 @@ function runUpgrade() {
   state.upgradeMessage = `Upgrade en cours • ${formatPercent(chance)}`;
   showUpgradeOverlay(sourceItem, target, success, chance);
   renderUpgrade();
+  // On retire la carte tout de suite et on sauvegarde: recharger pendant l'animation ne la duplique plus.
+  removeItemsByUid(entry, new Set([sourceItem.uid]));
+  if (success) addToBinder({ card: target, psa: sourceItem.psa, finish: sourceItem.finish });
+  flushSave();
   window.setTimeout(() => {
-    removeInventoryItem(entry, sourceItem);
     if (success) {
-      addToBinder({ card: target, psa: sourceItem.psa, finish: sourceItem.finish });
       state.upgradeSourceUid = "";
       state.upgradeTargetId = "";
       state.upgradeMessage = `Réussi: ${source.name} ${psaLabel(sourceItem)} devient ${target.name}.`;
@@ -2572,7 +2768,7 @@ function liveTradeActionLabel() {
 }
 
 function renderLiveOffer(session, role, title) {
-  const cards = liveCards(session, role).map((id) => state.cardsById.get(id)).filter(Boolean);
+  const cards = sanitizeWireItems(liveCards(session, role)).map((wire) => ({ card: state.cardsById.get(wire.id), psa: wire.psa })).filter((item) => item.card);
   const confirmed = liveConfirmed(session, role);
   return `
     <article class="live-offer ${confirmed ? "confirmed" : ""}">
@@ -2582,7 +2778,7 @@ function renderLiveOffer(session, role, title) {
       </header>
       <b>${creditMoney(liveCoins(session, role))}</b>
       <div class="trade-preview-cards">
-        ${cards.length ? cards.map((card) => `<article class="owned-card" data-card="${card.id}">${thumbImageTag(card)}</article>`).join("") : `<p>Aucune carte</p>`}
+        ${cards.length ? cards.map((item) => `<article class="owned-card ${psaVisualClass(item)}" data-card="${item.card.id}">${thumbImageTag(item.card)}<b>${psaLabel(item)}</b></article>`).join("") : `<p>Aucune carte</p>`}
       </div>
     </article>
   `;
@@ -2594,33 +2790,61 @@ async function findLiveTrade() {
 
 async function ensureP2PTrade() {
   if (state.p2p.room && state.p2p.actions) return true;
-  setTradeMessage("Connexion au lobby...");
-  const { joinRoom, selfId } = await import(P2P_IMPORT_URL);
-  state.p2p.selfId = selfId;
-  const room = joinRoom({ appId: P2P_APP_ID }, P2P_ROOM_ID);
+  if (state.dormant) return false;
+  if (state.p2p.connecting) return state.p2p.connecting;
+  state.p2p.connecting = connectP2P().finally(() => {
+    state.p2p.connecting = null;
+  });
+  return state.p2p.connecting;
+}
+
+// Trystero >= 0.22: les ecouteurs s'enregistrent par appel (room.onPeerJoin(fn), action.onMessage(fn))
+// et l'id local vient de room.getSelf(). L'ancienne syntaxe "room.onPeerJoin = fn" plantait (trade casse).
+function listen(target, eventName, handler) {
+  if (typeof target?.[eventName] === "function") target[eventName](handler);
+  else if (target) target[eventName] = handler;
+}
+
+function contextPeerId(context) {
+  return typeof context === "string" ? context : context?.peerId || "";
+}
+
+async function connectP2P() {
+  const lib = await import(P2P_IMPORT_URL);
+  const room = lib.joinRoom({ appId: P2P_APP_ID }, P2P_ROOM_ID);
+  const self = await room.getSelf?.().catch(() => null);
+  state.p2p.selfId = self?.peerId || lib.selfId || randomId("peer-");
   const actions = {
     hello: room.makeAction("tcg-hello-v1"),
     match: room.makeAction("tcg-match-v1"),
     offer: room.makeAction("tcg-offer-v1"),
     cancel: room.makeAction("tcg-cancel-v1"),
     complete: room.makeAction("tcg-complete-v1"),
-    battleRoom: room.makeAction("tcg-battle-room-v1"),
-    battleJoin: room.makeAction("tcg-battle-join-v1"),
-    battleStart: room.makeAction("tcg-battle-start-v1"),
-    battleCancel: room.makeAction("tcg-battle-cancel-v1")
+    mktSync: room.makeAction("tcg-mkt-sync-v1"),
+    mktBuy: room.makeAction("tcg-mkt-buy-v1"),
+    mktResult: room.makeAction("tcg-mkt-result-v1")
   };
   state.p2p.room = room;
   state.p2p.actions = actions;
 
-  room.onPeerJoin = (peerId) => {
+  listen(room, "onPeerJoin", (context) => {
+    const peerId = contextPeerId(context);
+    if (!peerId) return;
     state.p2p.peers.add(peerId);
     actions.hello.send(p2pPresencePayload(), { target: peerId }).catch(() => {});
+    broadcastMarket(peerId);
     maybeProposeP2PMatch(peerId);
-  };
+    if (activeView() === "market") scheduleMarketRender();
+  });
 
-  room.onPeerLeave = (peerId) => {
+  listen(room, "onPeerLeave", (context) => {
+    const peerId = contextPeerId(context);
     state.p2p.peers.delete(peerId);
     state.p2p.peerNames.delete(peerId);
+    state.p2p.searchingPeers.delete(peerId);
+    if (state.p2p.proposedTo === peerId) state.p2p.proposedTo = "";
+    state.market.remote.delete(peerId);
+    if (activeView() === "market") scheduleMarketRender();
     if (state.p2p.peerId === peerId && state.liveTrade.session?.status === "active") {
       state.liveTrade.session.status = "cancelled";
       state.p2p.peerId = "";
@@ -2629,27 +2853,26 @@ async function ensureP2PTrade() {
       setTradeMessage("Joueur déconnecté.");
       renderTrade();
     }
-  };
+  });
 
-  actions.hello.onMessage = (payload, { peerId }) => {
+  listen(actions.hello, "onMessage", (payload, context) => {
+    const peerId = contextPeerId(context);
     state.p2p.peers.add(peerId);
-    if (payload?.name) state.p2p.peerNames.set(peerId, payload.name);
+    if (payload?.name) state.p2p.peerNames.set(peerId, sanitizeName(payload.name));
+    if (payload?.searching) state.p2p.searchingPeers.add(peerId);
+    else state.p2p.searchingPeers.delete(peerId);
     if (payload?.searching) maybeProposeP2PMatch(peerId);
-    broadcastLocalBattleRoom(peerId);
-  };
+  });
 
-  actions.match.onMessage = (payload, { peerId }) => {
-    if (!state.p2p.searching || state.p2p.peerId) return;
-    acceptP2PMatch(peerId, payload);
-  };
+  listen(actions.match, "onMessage", (payload, context) => receiveP2PMatch(payload, contextPeerId(context)));
 
-  actions.offer.onMessage = (payload, { peerId }) => {
-    if (peerId !== state.p2p.peerId || !state.liveTrade.session) return;
+  listen(actions.offer, "onMessage", (payload, context) => {
+    if (contextPeerId(context) !== state.p2p.peerId || !state.liveTrade.session) return;
     applyP2PPeerOffer(payload);
-  };
+  });
 
-  actions.cancel.onMessage = (_, { peerId }) => {
-    if (peerId !== state.p2p.peerId) return;
+  listen(actions.cancel, "onMessage", (_, context) => {
+    if (contextPeerId(context) !== state.p2p.peerId) return;
     state.liveTrade.session = null;
     state.liveTrade.role = "";
     state.p2p.peerId = "";
@@ -2657,37 +2880,28 @@ async function ensureP2PTrade() {
     state.p2p.searching = false;
     setTradeMessage("Trade annulé par l'autre joueur.");
     renderTrade();
-  };
+  });
 
-  actions.complete.onMessage = (payload, { peerId }) => {
-    if (peerId !== state.p2p.peerId || !payload?.session) return;
+  listen(actions.complete, "onMessage", (payload, context) => {
+    if (contextPeerId(context) !== state.p2p.peerId || !payload?.session) return;
+    if (payload.session.id !== state.liveTrade.session?.id || state.liveTrade.applied.has(payload.session.id)) return;
     setLiveSession({ ...payload.session, status: "completed", p2p: true });
     applyCompletedLiveTrade(state.liveTrade.session).catch((error) => setTradeMessage(`Trade direct: ${error.message}`));
-  };
+  });
 
-  actions.battleRoom.onMessage = (payload, { peerId }) => {
-    receiveBattleRoom(payload, peerId);
-  };
+  listen(actions.mktSync, "onMessage", (payload, context) => receiveMarketSync(payload, contextPeerId(context)));
+  listen(actions.mktBuy, "onMessage", (payload, context) => receiveMarketBuy(payload, contextPeerId(context)));
+  listen(actions.mktResult, "onMessage", (payload) => receiveMarketResult(payload));
 
-  actions.battleJoin.onMessage = (payload, { peerId }) => {
-    receiveBattleJoin(payload, peerId);
-  };
-
-  actions.battleStart.onMessage = (payload, { peerId }) => {
-    receiveBattleStart(payload, peerId);
-  };
-
-  actions.battleCancel.onMessage = (payload) => {
-    if (payload?.roomId) state.battle.rooms.delete(payload.roomId);
-    renderBattle();
-  };
-
+  window.setTimeout(() => broadcastMarket(), 1500);
+  if (activeView() === "market") scheduleMarketRender();
   return true;
 }
 
 function p2pPresencePayload() {
   return {
-    name: "Dresseur",
+    name: playerName(),
+    id: state.player.id,
     searching: state.p2p.searching && !state.p2p.peerId
   };
 }
@@ -2719,11 +2933,32 @@ async function findP2PTrade() {
   renderTrade();
 }
 
+// Poignee de main: on ne propose qu'a un joueur qui cherche aussi, et la session ne demarre
+// qu'apres son accuse de reception (avant, un joueur pouvait "matcher" seul).
 function maybeProposeP2PMatch(peerId) {
-  if (!state.p2p.searching || state.p2p.peerId || !peerId || peerId === state.p2p.selfId) return;
+  if (!state.p2p.searching || state.p2p.peerId || state.p2p.proposedTo || !peerId || peerId === state.p2p.selfId) return;
+  if (!state.p2p.searchingPeers.has(peerId)) return;
   if (state.p2p.selfId && String(state.p2p.selfId) > String(peerId)) return;
-  state.p2p.actions?.match.send({ name: "Dresseur" }, { target: peerId }).catch(() => {});
-  acceptP2PMatch(peerId, { name: state.p2p.peerNames.get(peerId) || "Joueur" });
+  state.p2p.proposedTo = peerId;
+  state.p2p.matchNonce = randomId("m-");
+  state.p2p.actions?.match.send({ name: playerName(), nonce: state.p2p.matchNonce }, { target: peerId }).catch(() => {});
+  window.setTimeout(() => {
+    if (state.p2p.proposedTo !== peerId) return;
+    state.p2p.proposedTo = "";
+    state.p2p.peers.forEach((id) => maybeProposeP2PMatch(id));
+  }, 5000);
+}
+
+function receiveP2PMatch(payload, peerId) {
+  if (payload?.ack) {
+    if (state.p2p.proposedTo !== peerId || payload.nonce !== state.p2p.matchNonce) return;
+    state.p2p.proposedTo = "";
+    acceptP2PMatch(peerId, payload);
+    return;
+  }
+  if (!state.p2p.searching || state.p2p.peerId || typeof payload?.nonce !== "string") return;
+  acceptP2PMatch(peerId, payload);
+  state.p2p.actions?.match.send({ ack: true, name: playerName(), nonce: payload.nonce }, { target: peerId }).catch(() => {});
 }
 
 function acceptP2PMatch(peerId, payload = {}) {
@@ -2732,7 +2967,7 @@ function acceptP2PMatch(peerId, payload = {}) {
   const peerName = payload.name || state.p2p.peerNames.get(peerId) || "Joueur";
   const selfIsA = String(selfId) < String(peerId);
   const session = {
-    id: `p2p-${[selfId, peerId].sort().join("-")}-${Date.now()}`,
+    id: `p2p-${[selfId, peerId].sort().join("-")}-${String(payload.nonce || Date.now()).slice(0, 40)}`,
     p2p: true,
     status: "active",
     player_a_id: selfIsA ? selfId : peerId,
@@ -2750,6 +2985,7 @@ function acceptP2PMatch(peerId, payload = {}) {
   state.p2p.peerId = peerId;
   state.p2p.peerName = peerName;
   setLiveSession(session);
+  state.p2p.actions?.hello.send(p2pPresencePayload()).catch(() => {});
   setTradeMessage("Joueur trouvé.");
   scheduleLiveOfferSync();
   renderTrade();
@@ -2760,16 +2996,17 @@ async function updateP2POffer(confirmed = false) {
   const role = liveRole();
   if (!session || session.status !== "active" || !role || !state.p2p.peerId) return setTradeMessage("Aucune session live active.");
   const coins = Math.max(0, Math.floor(Number(ui.tradeCoins?.value) || 0));
-  if (!validateLiveOffer(state.tradeSelected, coins, { requireValue: confirmed })) return;
-  session[liveField(role, "cards")] = [...state.tradeSelected];
+  const wire = tradeWireItems();
+  if (!validateLiveOffer(wire, coins, { requireValue: confirmed })) return;
+  session[liveField(role, "cards")] = wire;
   session[liveField(role, "coins")] = coins;
   session[liveField(role, "confirmed")] = confirmed;
   session.updated_at = new Date().toISOString();
   await state.p2p.actions.offer.send({
-    cards: [...state.tradeSelected],
+    cards: wire,
     coins,
     confirmed,
-    name: "Dresseur"
+    name: playerName()
   }, { target: state.p2p.peerId }).catch(() => {});
   setTradeMessage(confirmed ? "Offre confirmée." : "Offre mise à jour.");
   await maybeCompleteLiveTrade(session);
@@ -2780,7 +3017,7 @@ function applyP2PPeerOffer(payload) {
   const session = state.liveTrade.session;
   const other = otherLiveRole();
   if (!session || session.status !== "active" || !other) return;
-  session[liveField(other, "cards")] = Array.isArray(payload.cards) ? payload.cards : [];
+  session[liveField(other, "cards")] = sanitizeWireItems(payload.cards);
   session[liveField(other, "coins")] = Math.max(0, Math.floor(Number(payload.coins) || 0));
   session[liveField(other, "confirmed")] = Boolean(payload.confirmed);
   if (payload.name) session[liveField(other, "name")] = payload.name;
@@ -2935,9 +3172,10 @@ function validateLiveOffer(cardIds, coins, options = {}) {
     setTradeMessage("Tu n'as pas assez de crédits.");
     return false;
   }
-  for (const id of cardIds) {
-    const entry = state.binder.get(id);
-    if (!entry || entry.count <= 0) {
+  for (const wire of cardIds) {
+    const item = typeof wire === "object" && wire?.uid ? findInventoryItem(wire.uid) : null;
+    const entry = state.binder.get(tradeWireCardId(wire));
+    if ((wire?.uid && !item) || !entry || entry.count <= 0 || (item && isItemLocked(item.uid))) {
       setTradeMessage("Carte indisponible.");
       return false;
     }
@@ -2965,7 +3203,7 @@ async function editLiveTrade() {
       cards: liveCards(session, role),
       coins: liveCoins(session, role),
       confirmed: false,
-      name: "Dresseur"
+      name: playerName()
     }, { target: state.p2p.peerId }).catch(() => {});
     setTradeMessage("Confirmation annulée, tu peux modifier.");
     renderTrade();
@@ -3017,12 +3255,16 @@ async function applyCompletedLiveTrade(session) {
   const myCoins = liveCoins(session, role);
   const theirCoins = liveCoins(session, other);
   if (!validateLiveOffer(myCards, myCoins)) return;
-  myCards.forEach((id) => removeOneTradeDuplicate(id));
-  theirCards.forEach((id) => {
-    const card = state.cardsById.get(id);
-    if (card) addToBinder(card);
+  myCards.forEach((wire) => {
+    const item = wire?.uid ? findInventoryItem(wire.uid) : null;
+    if (item) removeItemsByUid(state.binder.get(item.card.id), new Set([item.uid]));
+    else removeOneTradeDuplicate(tradeWireCardId(wire));
   });
-  state.coins = Math.max(0, state.coins - myCoins + theirCoins);
+  sanitizeWireItems(theirCards).forEach((wire) => {
+    const card = state.cardsById.get(wire.id);
+    if (card) addToBinder({ card, psa: wire.psa, finish: wire.finish });
+  });
+  state.coins = Math.max(0, Math.round((state.coins - myCoins + theirCoins) * 100) / 100);
   state.tradeSelected = [];
   if (ui.tradeCoins) ui.tradeCoins.value = 0;
   state.liveTrade.applied.add(session.id);
@@ -3037,7 +3279,7 @@ async function applyCompletedLiveTrade(session) {
 function removeOneTradeDuplicate(cardId) {
   const entry = state.binder.get(cardId);
   if (!entry || entry.count <= 0) return;
-  removeInventoryItem(entry, bestInventoryItem(entry));
+  removeInventoryItem(entry, worstInventoryItem(entry));
 }
 
 async function cancelLiveTrade() {
@@ -3051,6 +3293,8 @@ async function cancelLiveTrade() {
     state.p2p.searching = false;
     state.p2p.peerId = "";
     state.p2p.peerName = "";
+    state.p2p.proposedTo = "";
+    state.p2p.actions?.hello.send(p2pPresencePayload()).catch(() => {});
     window.clearTimeout(state.liveTrade.syncTimer);
     setTradeMessage("Recherche annulée.");
     renderTrade();
@@ -3335,9 +3579,8 @@ async function openBooster(times = 1) {
   if (freeUsed > 0) {
     state.freeBoosters.set(state.selectedSet.id, Math.max(0, freeBoosterCount(state.selectedSet.id) - freeUsed));
   }
-  state.coins -= cost;
-  renderPlayer();
-  saveGame();
+  if (times - freeUsed > 0 && isEmergencyFreeBooster(state.selectedSet)) state.lastFreeBoosterAt = Date.now();
+  state.coins = Math.max(0, Math.round((state.coins - cost) * 100) / 100);
   const packs = [];
   for (let i = 0; i < times; i += 1) {
     const pack = generatePack(state.selectedSet.id);
@@ -3345,8 +3588,17 @@ async function openBooster(times = 1) {
     state.opened += 1;
   }
 
+  // Les cartes payees sont sauvegardees tout de suite (pendingReveal):
+  // fermer l'onglet pendant l'ouverture ne fait plus perdre les cartes.
   state.pendingPacks = packs.slice(1);
+  state.revealPack = packs[0];
+  state.revealIndex = -1;
+  state.summaryMode = false;
+  renderPlayer();
+  flushSave();
+  state.packOpeningBusy = true;
   await Promise.race([preloadRevealPack(packs[0]), wait(1800)]);
+  state.packOpeningBusy = false;
   startPackReveal(packs[0]);
   runWhenIdle(() => renderPack(), 0);
 }
@@ -3427,10 +3679,8 @@ function revealNextFullScreen() {
     return;
   }
 
-  item.isNew = ownedCount(item.card.id) === 0;
-  applyAutoSellIfNeeded(item);
+  resolvePulledItem(item);
   state.lastPack.push(item);
-  if (!item.autoSold && !item.replacedWorst) addToBinder(item);
   ui.revealCounter.textContent = `${state.revealIndex + 1}/${state.revealPack.length}`;
   ui.revealStage.innerHTML = renderRevealCard(item, state.revealIndex === state.revealPack.length - 1);
 }
@@ -3452,10 +3702,8 @@ function revealSuspenseItem() {
   state.suspenseItem = null;
   state.suspenseClicksRemaining = 0;
   state.suspenseClicksTotal = 0;
-  item.isNew = ownedCount(item.card.id) === 0;
-  applyAutoSellIfNeeded(item);
+  resolvePulledItem(item);
   state.lastPack.push(item);
-  if (!item.autoSold && !item.replacedWorst) addToBinder(item);
   ui.revealCounter.textContent = `${state.revealIndex + 1}/${state.revealPack.length}`;
   ui.revealStage.innerHTML = renderRevealCard(item, state.revealIndex === state.revealPack.length - 1);
 }
@@ -3464,9 +3712,48 @@ function applyAutoSellIfNeeded(item) {
   if (!item || item.isNew) return;
   if (shouldAutoSellPull(item)) {
     item.autoSold = true;
-    item.autoSoldValue = Math.round(itemFinalValue(item) * SELL_DUPLICATE_BONUS * 100) / 100;
-    state.coins += item.autoSoldValue;
+    item.autoSoldValue = quickSellValue(item);
+    addCoins(item.autoSoldValue);
   }
+}
+
+function resolvePulledItem(item) {
+  if (!item || item.resolved) return item;
+  item.resolved = true;
+  item.isNew = ownedCount(item.card.id) === 0;
+  applyAutoSellIfNeeded(item);
+  if (!item.autoSold && !item.replacedWorst) {
+    const stored = addToBinder(item);
+    if (stored?.uid) item.uid = stored.uid;
+  }
+  return item;
+}
+
+function settlePack(remaining, fullPack) {
+  remaining.forEach(resolvePulledItem);
+  rememberBestPack(fullPack);
+  addXp(packXp(fullPack));
+}
+
+function settleUnrevealedPacks() {
+  let settled = 0;
+  if (state.revealPack.length && !state.summaryMode) {
+    const rest = state.revealPack.slice(state.revealIndex + 1);
+    if (state.suspenseItem) rest.unshift(state.suspenseItem);
+    rest.forEach((item) => {
+      resolvePulledItem(item);
+      state.lastPack.push(item);
+    });
+    settled += rest.length;
+    rememberBestPack(state.lastPack);
+    addXp(packXp(state.lastPack));
+  }
+  state.pendingPacks.forEach((pack) => {
+    settlePack(pack, pack);
+    settled += pack.length;
+  });
+  state.pendingPacks = [];
+  return settled;
 }
 
 function shouldAutoSellPull(item) {
@@ -3549,7 +3836,7 @@ function packColorTier(cardOrItem) {
 }
 
 function cardHypeScore(card) {
-  const set = state.data?.collections?.find((collection) => collection.id === card.setId);
+  const set = collectionById(card.setId);
   const cost = boosterCost(set || { id: card.setId }) || 1;
   const valueRatio = cardValue(card) / Math.max(1, cost);
   return effectiveRarityScore(card) + Math.min(5, valueRatio * 2);
@@ -3592,6 +3879,7 @@ function renderPackSummary(pack) {
         <span>${money(value)}</span>
         <strong>${best ? `Meilleur pull: ${best.name}` : "Booster terminé"}</strong>
       </div>
+      ${summarySellableValue(pack) > 0 ? `<button class="summary-sell" type="button" data-sell-summary>Vendre les doublons • +${money(summarySellableValue(pack))}</button>` : ""}
       <div class="summary-grid">
         ${pack.map((item) => `
           <button class="summary-card" type="button" data-card="${item.card.id}">
@@ -3603,26 +3891,37 @@ function renderPackSummary(pack) {
   `;
 }
 
-function summarySellableValue(pack) {
-  const available = new Map([...state.binder.values()].map((entry) => [entry.card.id, entry.count]));
-  let total = 0;
+function summarySaleItems(pack) {
+  const locked = lockedItemUids();
+  const remaining = new Map();
+  const sale = [];
   for (const item of pack) {
-    const count = available.get(item.card.id) || 0;
-    if (count <= 1) continue;
-    available.set(item.card.id, count - 1);
-    total += itemFinalValue(item);
+    if (item.autoSold || !item.uid || locked.has(item.uid)) continue;
+    const entry = state.binder.get(item.card.id);
+    if (!entry || !entry.items?.some((owned) => owned.uid === item.uid)) continue;
+    const left = remaining.has(item.card.id) ? remaining.get(item.card.id) : entry.count;
+    if (left <= 1) continue;
+    remaining.set(item.card.id, left - 1);
+    sale.push(item);
   }
-  return total;
+  return sale;
+}
+
+function summarySellableValue(pack) {
+  return summarySaleItems(pack).reduce((sum, item) => sum + quickSellValue(item), 0);
 }
 
 function sellSummaryPack() {
   if (!state.summaryMode || !state.lastPack.length) return;
+  const sale = summarySaleItems(state.lastPack);
+  if (!sale.length) return;
   let total = 0;
-  state.lastPack.forEach((item) => {
+  sale.forEach((item) => {
     const entry = state.binder.get(item.card.id);
-    if (!entry || entry.count <= 1) return;
-    removeInventoryItem(entry, bestInventoryItem(entry));
-    total += itemFinalValue(item);
+    if (removeItemsByUid(entry, new Set([item.uid]))) {
+      total += quickSellValue(item);
+      item.autoSold = true;
+    }
   });
   if (total <= 0) return;
   const button = ui.revealStage?.querySelector("[data-sell-summary]");
@@ -3630,12 +3929,14 @@ function sellSummaryPack() {
     button.textContent = `Vendu • +${money(total)}`;
     button.disabled = true;
   }
-  state.coins += total;
+  addCoins(total);
   renderPlayer();
   refreshHeavyViews();
 }
 
 function closeRevealOverlay() {
+  const settled = settleUnrevealedPacks();
+  if (settled > 0) showToast(`<strong>Cartes ajoutées</strong><span>${settled} carte${settled > 1 ? "s" : ""} non révélée${settled > 1 ? "s" : ""} rangée${settled > 1 ? "s" : ""} dans ton inventaire.</span>`);
   ui.revealOverlay.classList.add("hidden");
   ui.revealOverlay.classList.remove("is-summary");
   state.summaryMode = false;
@@ -3735,8 +4036,8 @@ function boosterSlots(cards = []) {
 
 function chooseSlotGroup(cards, slot, usedIds = []) {
   if (!slot.choices) return slot.group;
+  const used = new Set(usedIds);
   const availableChoices = effectiveSlotChoices(slot, cards).filter((choice) => {
-    const used = new Set(usedIds);
     return strictPoolForSlotGroup(cards, choice.group).some((card) => !used.has(card.id));
   });
   const choices = availableChoices.length ? availableChoices : effectiveSlotChoices(slot, cards);
@@ -3751,6 +4052,10 @@ function chooseSlotGroup(cards, slot, usedIds = []) {
 
 function effectiveSlotChoices(slot, cards) {
   if (!slot.choices) return [];
+  return cachedPool(cards, `choices:${slot.group}`, () => computeEffectiveSlotChoices(slot, cards));
+}
+
+function computeEffectiveSlotChoices(slot, cards) {
   const choices = slot.choices.map((choice) => ({
     ...choice,
     rate: adjustedChoiceRate(choice, cards)
@@ -3780,8 +4085,20 @@ function poolForSlotGroup(cards, group) {
   return pool.length ? pool : slotFallbackPool(cards, group);
 }
 
+const poolCache = new WeakMap();
+
+function cachedPool(cards, key, compute) {
+  let byKey = poolCache.get(cards);
+  if (!byKey) {
+    byKey = new Map();
+    poolCache.set(cards, byKey);
+  }
+  if (!byKey.has(key)) byKey.set(key, compute());
+  return byKey.get(key);
+}
+
 function strictPoolForSlotGroup(cards, group) {
-  return cards.filter((card) => matchesSlot(card, group));
+  return cachedPool(cards, `strict:${group}`, () => cards.filter((card) => matchesSlot(card, group)));
 }
 
 function matchesSlot(card, group) {
@@ -3802,6 +4119,10 @@ function matchesSlot(card, group) {
 }
 
 function slotFallbackPool(cards, group) {
+  return cachedPool(cards, `fallback:${group}`, () => computeSlotFallbackPool(cards, group));
+}
+
+function computeSlotFallbackPool(cards, group) {
   const nonEnergy = cards.filter((card) => !isEnergy(card));
   if (group === "common") {
     return nonEnergy.filter((card) => effectiveRarityScore(card) <= 4).length
@@ -3871,6 +4192,11 @@ function chanceInPool(card, pool) {
 }
 
 function adjustedDropWeight(card) {
+  if (card._weight === undefined) card._weight = computeAdjustedDropWeight(card);
+  return card._weight;
+}
+
+function computeAdjustedDropWeight(card) {
   const base = Number(card.dropWeight);
   if (!Number.isFinite(base) || base <= 0) return 0;
   const multiplier = Number.isFinite(DROP_RATE_MULTIPLIER) ? DROP_RATE_MULTIPLIER : 1;
@@ -3891,6 +4217,8 @@ function addToBinder(cardOrItem) {
   if (!Array.isArray(entry.items)) entry.items = [];
   entry.items.push(item);
   state.binder.set(card.id, entry);
+  touchBinder();
+  return item;
 }
 
 function addPackToBinder(pack = []) {
@@ -3902,11 +4230,12 @@ function ownedCount(cardId) {
 }
 
 function ownedInSet(setId) {
-  let count = 0;
-  for (const entry of state.binder.values()) {
-    if (entry.card.setId === setId) count += 1;
-  }
-  return count;
+  const bySet = memoBinder("ownedBySet", () => {
+    const map = new Map();
+    for (const entry of state.binder.values()) map.set(entry.card.setId, (map.get(entry.card.setId) || 0) + 1);
+    return map;
+  });
+  return bySet.get(setId) || 0;
 }
 
 function totalPsaSlots() {
@@ -3914,6 +4243,10 @@ function totalPsaSlots() {
 }
 
 function totalOwnedPsa() {
+  return memoBinder("totalOwnedPsa", computeTotalOwnedPsa);
+}
+
+function computeTotalOwnedPsa() {
   let total = 0;
   for (const entry of state.binder.values()) {
     total += new Set((entry.items || []).map((item) => psaById(item.psa).grade)).size;
@@ -3922,6 +4255,10 @@ function totalOwnedPsa() {
 }
 
 function psa10Count() {
+  return memoBinder("psa10", computePsa10Count);
+}
+
+function computePsa10Count() {
   let total = 0;
   for (const entry of state.binder.values()) {
     total += (entry.items || []).filter((item) => psaById(item.psa).grade === 10).length;
@@ -3930,13 +4267,25 @@ function psa10Count() {
 }
 
 function unlockLevel(collection) {
-  const index = state.data?.collections?.findIndex((item) => item.id === collection.id) ?? 0;
+  const indexes = memoStatic("collectionIndex", () => new Map((state.data?.collections || []).map((item, index) => [item.id, index])));
+  const index = indexes.get(collection?.id) ?? 0;
   return Math.max(1, Math.floor(index / 8) + 1);
 }
 
+function collectionById(setId) {
+  const map = memoStatic("collectionById", () => new Map((state.data?.collections || []).map((item) => [item.id, item])));
+  return map.get(setId) || null;
+}
+
+// Courbe polynomiale: niv. 10 ~ 190 boosters, niv. 24 (toutes les series) ~ 1 200, niv. 50 ~ 5 500.
+// (l'ancienne courbe exponentielle rendait le niveau 50 / Prestige inatteignable)
 function xpForLevel(level) {
   if (level <= 1) return 0;
-  return Math.round(440 * (2.05 ** (level - 1) - 1) / 1.05);
+  return Math.round(60 * (level - 1) ** 2);
+}
+
+function levelUpReward(level) {
+  return Math.round(20 * level ** 1.5);
 }
 
 function cardXp(card) {
@@ -3952,8 +4301,18 @@ function packValue(pack) {
 }
 
 function addXp(amount) {
+  const before = state.level;
   state.xp += amount;
   syncLevelFromXp();
+  if (state.level > before) {
+    let reward = 0;
+    for (let level = Math.max(before, state.rewardedLevel || 1) + 1; level <= state.level; level += 1) reward += levelUpReward(level);
+    state.rewardedLevel = Math.max(state.rewardedLevel || 1, state.level);
+    if (reward > 0) {
+      addCoins(reward);
+      showToast(`<strong>Niveau ${state.level} !</strong><span>Récompense +${creditMoney(reward)}${unlockedCollectionsCount() ? ` • ${unlockedCollectionsCount()} séries débloquées` : ""}</span>`, { kind: "level" });
+    }
+  }
   renderPlayer();
 }
 
@@ -4009,15 +4368,22 @@ function sleeveItem(slot) {
   return item;
 }
 
+function sleeveLevelMultiplier(slot) {
+  const level = Math.max(1, Math.min(MAX_SLEEVE_LEVEL, Number(slot?.level) || 1));
+  return 1 + (level - 1) * SLEEVE_LEVEL_STEP;
+}
+
 function sleeveHourlyGain(slot) {
   const item = sleeveItem(slot);
   if (!item) return 0;
-  return itemFinalValue(item) * Math.max(1, Number(slot.level) || 1) * prestigePassiveMultiplier() / SLEEVE_GAIN_DIVISOR;
+  return itemFinalValue(item) * SLEEVE_HOURLY_RATE * sleeveLevelMultiplier(slot) * prestigePassiveMultiplier();
 }
 
 function totalSleeveHourlyGain() {
-  ensureSleeves();
-  return state.sleeves.reduce((sum, slot) => sum + sleeveHourlyGain(slot), 0);
+  return memoBinder("sleeveHourly", () => {
+    ensureSleeves();
+    return state.sleeves.reduce((sum, slot) => sum + sleeveHourlyGain(slot), 0);
+  });
 }
 
 function ensureSleeves() {
@@ -4032,22 +4398,108 @@ function ensureSleeves() {
   });
 }
 
-function collectOfflineSleeveGains(lastConnection) {
-  ensureSleeves();
-  const previous = Number(lastConnection) || Date.now();
-  const elapsedHours = Math.max(0, Math.min(72, (Date.now() - previous) / 36e5));
-  const gain = Math.round(totalSleeveHourlyGain() * elapsedHours * 100) / 100;
-  state.lastConnection = Date.now();
+// Revenus passifs: un seul horodatage (lastIncomeAt) sert pour le jeu ouvert ET hors ligne.
+// - jeu ouvert: tick chaque seconde, credite le temps ecoule depuis lastIncomeAt
+// - jeu ferme: au retour, on credite le temps ecoule (plafonne a OFFLINE_CAP_HOURS)
+// - horloge reculee: on repart de maintenant sans rien crediter
+function accrueSleeveIncome(now = Date.now(), options = {}) {
+  if (state.dormant) return 0;
+  const last = Number(state.lastIncomeAt) || now;
+  if (now < last) {
+    state.lastIncomeAt = now;
+    return 0;
+  }
+  const capMs = OFFLINE_CAP_HOURS * 36e5;
+  const elapsedMs = Math.min(capMs, now - last);
+  const hourly = totalSleeveHourlyGain();
+  const gain = Math.floor(hourly * elapsedMs / 36e5 * 100) / 100;
+  if (gain < 0.01 && !options.force) {
+    if (hourly <= 0) state.lastIncomeAt = now;
+    return 0;
+  }
+  state.lastIncomeAt = now;
   if (gain <= 0) return 0;
-  state.coins += gain;
+  addCoins(gain);
   state.sleeveLifetimeEarned += gain;
+  if (options.report && elapsedMs >= 5 * 60 * 1000) {
+    state.offlineReport = { gain, hours: elapsedMs / 36e5, capped: now - last > capMs };
+  }
   return gain;
+}
+
+function collectOfflineSleeveGains(lastIncomeAt) {
+  ensureSleeves();
+  state.lastIncomeAt = Number(lastIncomeAt) || Date.now();
+  state.lastConnection = Date.now();
+  return accrueSleeveIncome(Date.now(), { report: true, force: true });
+}
+
+function startIncomeLoop() {
+  if (state.incomeTimer) return;
+  state.incomeTimer = window.setInterval(() => {
+    if (state.dormant) return;
+    if (activeView() === "opener" && isCheapestCollection(state.selectedSet) && (freeBoosterReadyIn() > 0 || state.freeCountdownShown)) {
+      state.freeCountdownShown = freeBoosterReadyIn() > 0;
+      renderSelectedCollectionButtons();
+    }
+    const gain = accrueSleeveIncome(Date.now(), { report: true });
+    if (gain > 0) {
+      renderCoins();
+      if (state.offlineReport) showOfflineReport();
+      scheduleSave(5000);
+    }
+  }, INCOME_TICK_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      const gain = accrueSleeveIncome(Date.now(), { report: true });
+      if (gain > 0) {
+        renderCoins();
+        showOfflineReport();
+      }
+    } else {
+      flushSave();
+    }
+  });
+  window.addEventListener("pagehide", flushSave);
+}
+
+function renderCoins() {
+  if (ui.coins) ui.coins.textContent = creditMoney(state.coins);
+  if (ui.marketBalance) ui.marketBalance.textContent = creditMoney(state.coins);
+  if (ui.sleeveEarned) ui.sleeveEarned.textContent = money(state.sleeveLifetimeEarned) === "--" ? "0,00 €" : money(state.sleeveLifetimeEarned);
+}
+
+function showToast(html, options = {}) {
+  let host = document.getElementById("toastHost");
+  if (!host) {
+    host = Object.assign(document.createElement("div"), { id: "toastHost", className: "toast-host" });
+    document.body.appendChild(host);
+  }
+  const toast = document.createElement("div");
+  toast.className = `toast ${options.kind || ""}`;
+  toast.innerHTML = html;
+  host.appendChild(toast);
+  window.requestAnimationFrame(() => toast.classList.add("visible"));
+  window.setTimeout(() => {
+    toast.classList.remove("visible");
+    window.setTimeout(() => toast.remove(), 400);
+  }, options.duration || 4200);
+}
+
+function showOfflineReport() {
+  const report = state.offlineReport;
+  state.offlineReport = null;
+  if (!report || report.gain <= 0) return;
+  const hours = report.hours >= 1
+    ? `${Math.floor(report.hours)} h ${String(Math.round((report.hours % 1) * 60)).padStart(2, "0")}`
+    : `${Math.max(1, Math.round(report.hours * 60))} min`;
+  showToast(`<strong>Bon retour !</strong><span>Tes Sleeves ont rapporté <b>+${creditMoney(report.gain)}</b> en ${hours}${report.capped ? ` (max ${OFFLINE_CAP_HOURS} h)` : ""}.</span>`, { kind: "income", duration: 6500 });
 }
 
 function sleeveUpgradeCost(slot) {
   const item = sleeveItem(slot);
-  const base = item ? Math.max(10, itemFinalValue(item) * 0.55) : 25;
-  return Math.round(base * ((slot.level || 1) ** 1.7));
+  const base = item ? Math.max(10, itemFinalValue(item) * SLEEVE_UPGRADE_COST_RATE) : 25;
+  return Math.round(base * ((slot.level || 1) ** 1.4) * 100) / 100;
 }
 
 function levelGateCost() {
@@ -4063,16 +4515,20 @@ function payLevelGate() {
   const cost = levelGateCost();
   if (state.coins < cost) return pulseNoMoney();
   state.coins -= cost;
+  accrueSleeveIncome(Date.now(), { force: true });
   state.prestige += 1;
   state.opened = 0;
   state.level = 1;
+  state.rewardedLevel = 1;
   state.xp = 0;
   state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
   state.binder = new Map();
   state.sleeves = normalizeSleeves([]);
   state.historyBest = new Map();
+  state.tradeSelected = [];
+  touchBinder();
   renderAll();
-  saveGame();
+  flushSave();
 }
 
 function equipSleeve(slotIndex, itemUid) {
@@ -4089,8 +4545,11 @@ function equipSleeve(slotIndex, itemUid) {
     return otherItem && otherItem.card.id === selectedItem.card.id && psaById(otherItem.psa).id === psaById(selectedItem.psa).id;
   });
   if (duplicatePsa) return;
+  accrueSleeveIncome(Date.now(), { force: true });
   slot.cardId = selectedItem.card.id;
   slot.itemUid = selectedItem.uid;
+  state.tradeSelected = state.tradeSelected.filter((uid) => uid !== selectedItem.uid);
+  touchBinder();
   state.sleevePickerSlot = -1;
   ui.sleevePicker?.classList.add("hidden");
   renderSleeves();
@@ -4103,8 +4562,10 @@ function upgradeSleeve(slotIndex) {
   if (!slot || slot.level >= MAX_SLEEVE_LEVEL) return;
   const cost = sleeveUpgradeCost(slot);
   if (state.coins < cost) return pulseNoMoney();
+  accrueSleeveIncome(Date.now(), { force: true });
   state.coins -= cost;
   slot.level += 1;
+  touchBinder();
   renderPlayer();
   renderSleeves();
   saveGame();
@@ -4343,6 +4804,39 @@ function activeView() {
 }
 
 function saveGame() {
+  scheduleSave(SAVE_DEBOUNCE_MS);
+}
+
+function scheduleSave(delay = SAVE_DEBOUNCE_MS) {
+  if (state.dormant) return;
+  if (state.saveTimer && delay >= (state.saveDelay || 0)) return;
+  window.clearTimeout(state.saveTimer);
+  state.saveDelay = delay;
+  state.saveTimer = window.setTimeout(flushSave, delay);
+}
+
+function serializeItem(item) {
+  return { id: item.card?.id || item.id, psa: legacyItemToPsa(item), finish: item.finish === "reverse" ? "reverse" : "normal" };
+}
+
+function unrevealedPacks() {
+  const packs = [];
+  if (state.revealPack.length && !state.summaryMode) {
+    const rest = state.revealPack.slice(state.revealIndex + 1);
+    if (state.suspenseItem) rest.unshift(state.suspenseItem);
+    if (rest.length) packs.push(rest);
+  }
+  state.pendingPacks.forEach((pack) => {
+    if (pack?.length) packs.push(pack);
+  });
+  return packs;
+}
+
+function flushSave() {
+  window.clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  state.saveDelay = 0;
+  if (state.dormant || !state.data) return;
   const save = {
     version: SAVE_VERSION,
     opened: state.opened,
@@ -4364,7 +4858,12 @@ function saveGame() {
     sleeves: state.sleeves,
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
     lastConnection: Date.now(),
+    lastIncomeAt: state.lastIncomeAt,
+    lastFreeBoosterAt: state.lastFreeBoosterAt,
+    pendingReveal: unrevealedPacks().map((pack) => pack.map(serializeItem)),
+    market: marketSavePayload(),
     levelCap: state.levelCap,
+    rewardedLevel: state.rewardedLevel || state.level,
     prestige: state.prestige,
     loginStreak: state.loginStreak,
     lastLoginDate: state.lastLoginDate,
@@ -4381,7 +4880,11 @@ function saveGame() {
       pack: record.pack.map((item) => ({ id: item.card.id, count: item.count }))
     }))
   };
-  window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch (error) {
+    console.warn("Sauvegarde impossible", error);
+  }
   queueCloudSync();
 }
 
@@ -4402,7 +4905,8 @@ function loadSave() {
     state.level = Math.max(1, save.level || 1);
     state.xp = save.xp || 0;
     syncLevelFromXp();
-    state.coins = save.version >= 3 ? (save.coins ?? state.coins) : STARTING_CREDITS;
+    state.coins = save.version >= 3 ? Math.max(0, Number(save.coins) || 0) : STARTING_CREDITS;
+    state.lastFreeBoosterAt = Number(save.lastFreeBoosterAt) || 0;
     state.totalValue = save.totalValue || 0;
     if (save.best?.id) state.best = state.cardsById.get(save.best.id) || null;
     state.redeemedTrades = new Set(save.redeemedTrades || []);
@@ -4414,6 +4918,7 @@ function loadSave() {
     state.sleeves = normalizeSleeves(save.sleeves || []);
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
     state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+    state.rewardedLevel = Math.max(Number(save.rewardedLevel) || 1, state.level);
     state.prestige = Math.max(0, Math.min(MAX_PRESTIGE, Number(save.prestige) || 0));
     state.loginStreak = Math.max(1, Number(save.loginStreak) || 1);
     state.lastLoginDate = save.lastLoginDate || "";
@@ -4432,7 +4937,17 @@ function loadSave() {
       while (items.length < count) items.push(ensureInventoryItem({ card, psa: "psa6", finish: "normal" }, card));
       state.binder.set(card.id, { card, count, items });
     });
-    collectOfflineSleeveGains(Number(save.lastConnection) || Date.now());
+    touchBinder();
+    loadMarketSave(save.market);
+    collectOfflineSleeveGains(Number(save.lastIncomeAt) || Number(save.lastConnection) || Date.now());
+    const recovered = (save.pendingReveal || []).map((pack) => (pack || []).map((raw) => {
+      const card = state.cardsById.get(raw?.id);
+      return card ? ensureInventoryItem({ card, psa: legacyItemToPsa(raw), finish: raw.finish }, card) : null;
+    }).filter(Boolean)).filter((pack) => pack.length);
+    if (recovered.length) {
+      recovered.forEach((pack) => settlePack(pack, pack));
+      state.recoveredCards = recovered.reduce((sum, pack) => sum + pack.length, 0);
+    }
 
     state.historyBest = new Map();
     (save.historyBest || []).forEach((record) => {
@@ -4442,8 +4957,14 @@ function loadSave() {
       }).filter(Boolean);
       if (pack.length) rememberBestPack(pack);
     });
-  } catch {
-    // Ignore saves invalides
+  } catch (error) {
+    console.error("Sauvegarde illisible", error);
+    try {
+      const raw = window.localStorage.getItem(SAVE_KEY);
+      if (raw) window.localStorage.setItem(`${SAVE_KEY}-backup-${Date.now()}`, raw);
+    } catch {
+      // stockage plein: tant pis pour la copie
+    }
   }
 }
 
@@ -4484,6 +5005,15 @@ function clearSession() {
   state.sleeveLifetimeEarned = 0;
   state.profileAvatar = "letter";
   state.lastConnection = Date.now();
+  state.lastIncomeAt = Date.now();
+  state.lastFreeBoosterAt = 0;
+  state.rewardedLevel = 1;
+  state.tradeSelected = [];
+  state.market.myListings = [];
+  broadcastMarket();
+  state.market.sales = [];
+  state.market.pending = new Map();
+  touchBinder();
   state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
   state.prestige = 0;
   state.tradesCompleted = 0;
@@ -4493,21 +5023,610 @@ function clearSession() {
   window.localStorage.removeItem(LEGACY_SAVE_KEY);
 }
 
+/* ===================== Identite joueur & garde multi-onglets ===================== */
+
+function randomId(prefix = "") {
+  const bytes = new Uint8Array(8);
+  (window.crypto || {}).getRandomValues?.(bytes);
+  return prefix + Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("") + Date.now().toString(36).slice(-4);
+}
+
+function loadPlayerIdentity() {
+  let stored = null;
+  try {
+    stored = JSON.parse(window.localStorage.getItem(PLAYER_KEY) || "null");
+  } catch {
+    stored = null;
+  }
+  state.player.id = typeof stored?.id === "string" && stored.id ? stored.id : randomId("p-");
+  state.player.name = sanitizeName(stored?.name || "");
+  savePlayerIdentity();
+}
+
+function savePlayerIdentity() {
+  try {
+    window.localStorage.setItem(PLAYER_KEY, JSON.stringify(state.player));
+  } catch {
+    // ignore
+  }
+}
+
+function sanitizeName(name) {
+  return String(name || "").replace(/[<>&"'`]/g, "").replace(/\s+/g, " ").trim().slice(0, 18);
+}
+
+function playerName() {
+  return state.player.name || `Dresseur-${state.player.id.slice(2, 6).toUpperCase()}`;
+}
+
+// Un seul onglet actif: sinon deux onglets = revenus x2 et sauvegardes qui s'ecrasent.
+async function setupTabGuard() {
+  if (!("BroadcastChannel" in window)) return;
+  const tabId = randomId("t-");
+  const channel = new BroadcastChannel(TAB_CHANNEL);
+  state.tabChannel = channel;
+  let released = false;
+  channel.onmessage = (event) => {
+    const data = event.data || {};
+    if (data.type === "claim" && data.id !== tabId) {
+      goDormant();
+      channel.postMessage({ type: "released", to: data.id });
+    }
+    if (data.type === "released" && data.to === tabId) released = true;
+  };
+  channel.postMessage({ type: "claim", id: tabId });
+  const started = Date.now();
+  while (!released && Date.now() - started < 250) await wait(25);
+}
+
+function goDormant() {
+  if (state.dormant) return;
+  flushSave();
+  state.dormant = true;
+  window.clearInterval(state.incomeTimer);
+  state.incomeTimer = null;
+  try {
+    state.p2p.room?.leave?.();
+  } catch {
+    // ignore
+  }
+  state.p2p.room = null;
+  state.p2p.actions = null;
+  const overlay = document.createElement("div");
+  overlay.className = "dormant-overlay";
+  overlay.innerHTML = `
+    <div class="dormant-card">
+      <strong>Jeu ouvert dans un autre onglet</strong>
+      <p>Pour protéger ta sauvegarde et tes revenus, un seul onglet peut jouer à la fois.</p>
+      <button class="primary-button" type="button">Jouer ici</button>
+    </div>
+  `;
+  overlay.querySelector("button").addEventListener("click", () => window.location.reload());
+  document.body.appendChild(overlay);
+}
+
+/* ===================== Effet 3D au survol (boosters / cartes) ===================== */
+
+const TILT_SELECTOR = ".pack-card, .open-pack, .owned-card, .possible-card, .market-card, .sleeve-card, .summary-card, .upgrade-card";
+const tiltState = { el: null, x: 0, y: 0, frame: 0 };
+
+function applyTilt() {
+  tiltState.frame = 0;
+  const el = tiltState.el;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const px = clamp((tiltState.x - rect.left) / rect.width, 0, 1);
+  const py = clamp((tiltState.y - rect.top) / rect.height, 0, 1);
+  const strength = el.classList.contains("pack-card") || el.classList.contains("open-pack") ? 16 : 10;
+  el.style.setProperty("--rx", `${((0.5 - py) * strength).toFixed(2)}deg`);
+  el.style.setProperty("--ry", `${((px - 0.5) * strength).toFixed(2)}deg`);
+  el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+  el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+}
+
+function resetTilt(el) {
+  if (!el) return;
+  el.classList.remove("is-tilting");
+  el.style.removeProperty("--rx");
+  el.style.removeProperty("--ry");
+}
+
+function setupTilt() {
+  if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  document.addEventListener("pointermove", (event) => {
+    const el = event.target.closest?.(TILT_SELECTOR);
+    if (el !== tiltState.el) {
+      resetTilt(tiltState.el);
+      tiltState.el = el;
+      if (el) el.classList.add("is-tilting");
+    }
+    if (!el) return;
+    tiltState.x = event.clientX;
+    tiltState.y = event.clientY;
+    if (!tiltState.frame) tiltState.frame = window.requestAnimationFrame(applyTilt);
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => {
+    resetTilt(tiltState.el);
+    tiltState.el = null;
+  });
+}
+
+/* ===================== Marche partage entre joueurs (P2P) ===================== */
+
+function loadMarketSave(raw = {}) {
+  const market = state.market;
+  market.myListings = (Array.isArray(raw?.listings) ? raw.listings : [])
+    .filter((listing) => listing && state.cardsById.has(listing.cardId) && Number(listing.price) > 0)
+    .slice(0, MARKET_MAX_LISTINGS);
+  market.sales = Array.isArray(raw?.sales) ? raw.sales.slice(0, 40) : [];
+  market.processed = new Map(Array.isArray(raw?.processed) ? raw.processed : []);
+  market.pending = new Map((Array.isArray(raw?.pending) ? raw.pending : [])
+    .filter((entry) => entry?.reqId && entry?.listing)
+    .map((entry) => [entry.reqId, entry]));
+}
+
+function marketSavePayload() {
+  return {
+    listings: state.market.myListings,
+    sales: state.market.sales.slice(0, 40),
+    pending: [...state.market.pending.values()],
+    processed: [...(state.market.processed || new Map()).entries()].slice(-200)
+  };
+}
+
+function listingItem(listing) {
+  const card = state.cardsById.get(listing?.cardId);
+  return card ? { card, psa: psaById(listing.psa).id, finish: listing.finish === "reverse" ? "reverse" : "normal" } : null;
+}
+
+function sanitizeListing(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const card = state.cardsById.get(raw.cardId);
+  const price = Math.round(Number(raw.price) * 100) / 100;
+  if (!card || !Number.isFinite(price) || price <= 0 || price > 1e12) return null;
+  return {
+    id: String(raw.id || "").slice(0, 64),
+    cardId: card.id,
+    psa: psaById(raw.psa).id,
+    finish: raw.finish === "reverse" ? "reverse" : "normal",
+    price,
+    createdAt: Number(raw.createdAt) || Date.now()
+  };
+}
+
+function marketSyncPayload() {
+  return {
+    seller: { id: state.player.id, name: playerName() },
+    listings: state.market.myListings.map(({ id, cardId, psa, finish, price, createdAt }) => ({ id, cardId, psa, finish, price, createdAt }))
+  };
+}
+
+function broadcastMarket(target) {
+  const action = state.p2p.actions?.mktSync;
+  if (!action) return;
+  action.send(marketSyncPayload(), target ? { target } : undefined).catch(() => {});
+}
+
+function broadcastUnlist() {
+  broadcastMarket();
+}
+
+function receiveMarketSync(payload, peerId) {
+  const seller = payload?.seller || {};
+  const listings = (Array.isArray(payload?.listings) ? payload.listings : []).slice(0, MARKET_MAX_LISTINGS).map(sanitizeListing).filter(Boolean);
+  state.market.remote.set(peerId, {
+    peerId,
+    sellerId: String(seller.id || peerId).slice(0, 64),
+    sellerName: sanitizeName(seller.name) || "Joueur",
+    listings
+  });
+  retryPendingFor(peerId);
+  if (activeView() === "market") scheduleMarketRender();
+}
+
+function remoteListings() {
+  const all = [];
+  state.market.remote.forEach((remote) => {
+    remote.listings.forEach((listing) => all.push({ ...listing, peerId: remote.peerId, sellerId: remote.sellerId, sellerName: remote.sellerName }));
+  });
+  return all;
+}
+
+function createListing(uid, price) {
+  const item = findInventoryItem(uid);
+  const value = Math.round(Number(price) * 100) / 100;
+  if (!item) return setMarketMessage("Carte introuvable.");
+  if (isItemLocked(uid)) return setMarketMessage("Cette carte est dans une Sleeve: retire-la d'abord.");
+  if (state.tradeSelected.includes(uid)) return setMarketMessage("Cette carte est dans une offre de trade.");
+  if (state.market.myListings.length >= MARKET_MAX_LISTINGS) return setMarketMessage(`Maximum ${MARKET_MAX_LISTINGS} annonces.`);
+  const ref = itemFinalValue(item);
+  const max = Math.max(100, ref * 20);
+  if (!Number.isFinite(value) || value < 0.01) return setMarketMessage("Prix invalide.");
+  if (value > max) return setMarketMessage(`Prix trop élevé (max ${money(max)}).`);
+  removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
+  state.market.myListings.unshift({
+    id: randomId("l-"),
+    cardId: item.card.id,
+    psa: psaById(item.psa).id,
+    finish: item.finish === "reverse" ? "reverse" : "normal",
+    price: value,
+    createdAt: Date.now()
+  });
+  state.market.sellUid = "";
+  setMarketMessage(`${item.card.name} mis en vente à ${money(value)}.`);
+  flushSave();
+  broadcastMarket();
+  renderMarket();
+}
+
+function cancelListing(listingId) {
+  const index = state.market.myListings.findIndex((listing) => listing.id === listingId);
+  if (index < 0) return;
+  const [listing] = state.market.myListings.splice(index, 1);
+  const item = listingItem(listing);
+  if (item) addToBinder(item);
+  setMarketMessage("Annonce retirée, carte rendue.");
+  flushSave();
+  broadcastMarket();
+  renderMarket();
+}
+
+function buyListing(peerId, listingId) {
+  const remote = state.market.remote.get(peerId);
+  const listing = remote?.listings.find((entry) => entry.id === listingId);
+  if (!listing || !state.p2p.actions?.mktBuy) return setMarketMessage("Annonce plus disponible.");
+  if ([...state.market.pending.values()].some((entry) => entry.listing.id === listingId)) return;
+  if (state.coins < listing.price) {
+    pulseNoMoney();
+    return setMarketMessage(`Il te manque ${creditMoney(listing.price - state.coins)}.`);
+  }
+  const reqId = randomId("r-");
+  state.coins = Math.round((state.coins - listing.price) * 100) / 100;
+  state.market.pending.set(reqId, {
+    reqId,
+    peerId,
+    sellerId: remote.sellerId,
+    sellerName: remote.sellerName,
+    listing,
+    at: Date.now()
+  });
+  flushSave();
+  renderCoins();
+  setMarketMessage("Achat en cours...");
+  state.p2p.actions.mktBuy.send({ reqId, listingId, price: listing.price, buyer: { id: state.player.id, name: playerName() } }, { target: peerId }).catch(() => {});
+  renderMarket();
+}
+
+// Cote vendeur: on valide et on repond. Les reponses sont memorisees (processed)
+// pour pouvoir re-repondre si l'acheteur a perdu la connexion.
+function receiveMarketBuy(payload, peerId) {
+  const reqId = String(payload?.reqId || "").slice(0, 64);
+  if (!reqId) return;
+  if (!state.market.processed) state.market.processed = new Map();
+  const done = state.market.processed.get(reqId);
+  if (done) {
+    state.p2p.actions?.mktResult.send(done, { target: peerId }).catch(() => {});
+    return;
+  }
+  const index = state.market.myListings.findIndex((listing) => listing.id === payload.listingId);
+  const listing = state.market.myListings[index];
+  let result;
+  if (!listing) {
+    result = { reqId, ok: false, reason: "Annonce plus disponible." };
+  } else if (Math.abs(Number(payload.price) - listing.price) > 0.001) {
+    result = { reqId, ok: false, reason: "Le prix a changé." };
+  } else {
+    state.market.myListings.splice(index, 1);
+    const net = Math.round(listing.price * (1 - MARKET_TAX) * 100) / 100;
+    addCoins(net);
+    const card = state.cardsById.get(listing.cardId);
+    state.market.sales.unshift({ type: "sold", cardId: listing.cardId, psa: listing.psa, price: listing.price, net, who: sanitizeName(payload?.buyer?.name) || "Joueur", at: Date.now() });
+    result = { reqId, ok: true, listing: { id: listing.id, cardId: listing.cardId, psa: listing.psa, finish: listing.finish, price: listing.price } };
+    showToast(`<strong>Vendu !</strong><span>${escapeAttr(card?.name || "Carte")} ${psaById(listing.psa).label} • +${creditMoney(net)} (taxe ${Math.round(MARKET_TAX * 100)}%)</span>`, { kind: "income" });
+    renderCoins();
+  }
+  state.market.processed.set(reqId, result);
+  if (state.market.processed.size > 300) state.market.processed.delete(state.market.processed.keys().next().value);
+  flushSave();
+  state.p2p.actions?.mktResult.send(result, { target: peerId }).catch(() => {});
+  if (result.ok) broadcastMarket();
+  if (activeView() === "market") scheduleMarketRender();
+}
+
+function receiveMarketResult(payload) {
+  const pending = state.market.pending.get(payload?.reqId);
+  if (!pending) return;
+  state.market.pending.delete(pending.reqId);
+  const card = state.cardsById.get(pending.listing.cardId);
+  if (payload.ok) {
+    const item = listingItem(sanitizeListing(payload.listing) || pending.listing);
+    if (item) addToBinder(item);
+    state.market.sales.unshift({ type: "bought", cardId: pending.listing.cardId, psa: pending.listing.psa, price: pending.listing.price, who: pending.sellerName, at: Date.now() });
+    setMarketMessage(`Acheté: ${card?.name || "carte"} ${psaById(pending.listing.psa).label}.`);
+    showToast(`<strong>Achat réussi</strong><span>${escapeAttr(card?.name || "Carte")} ajoutée à ton inventaire.</span>`);
+  } else {
+    addCoins(pending.listing.price);
+    setMarketMessage(`${payload.reason || "Achat refusé."} Remboursé.`);
+  }
+  touchBinder();
+  flushSave();
+  renderCoins();
+  if (activeView() === "market") renderMarket();
+}
+
+// Achat en attente (vendeur deconnecte pendant l'achat): on redemande le resultat
+// des que ce vendeur revient. L'argent reste bloque tant qu'il n'a pas repondu.
+function retryPendingFor(peerId) {
+  const remote = state.market.remote.get(peerId);
+  if (!remote) return;
+  state.market.pending.forEach((pending) => {
+    if (pending.sellerId !== remote.sellerId) return;
+    pending.peerId = peerId;
+    state.p2p.actions?.mktBuy.send({ reqId: pending.reqId, listingId: pending.listing.id, price: pending.listing.price, buyer: { id: state.player.id, name: playerName() } }, { target: peerId }).catch(() => {});
+  });
+}
+
+function setMarketMessage(text) {
+  state.market.message = text;
+  if (ui.marketMessage) ui.marketMessage.textContent = text || "";
+}
+
+function scheduleMarketRender() {
+  if (state.market.renderQueued) return;
+  state.market.renderQueued = true;
+  window.requestAnimationFrame(() => {
+    state.market.renderQueued = false;
+    renderMarket();
+  });
+}
+
+function marketSellerCount() {
+  let sellers = 0;
+  state.market.remote.forEach((remote) => {
+    if (remote.listings.length) sellers += 1;
+  });
+  return sellers;
+}
+
+function renderMarket() {
+  if (!ui.marketBody) return;
+  const online = Boolean(state.p2p.room);
+  const players = state.p2p.peers.size;
+  if (ui.marketStatus) ui.marketStatus.textContent = online ? `${players} joueur${players > 1 ? "s" : ""} en ligne` : "Connexion...";
+  if (ui.marketBalance) ui.marketBalance.textContent = creditMoney(state.coins);
+  if (ui.playerNameInput && document.activeElement !== ui.playerNameInput) ui.playerNameInput.value = state.player.name;
+  if (ui.playerNameInput) ui.playerNameInput.placeholder = playerName();
+  ui.marketTabs?.forEach((tab) => tab.classList.toggle("active", tab.dataset.marketTab === state.market.tab));
+  const mine = state.market.myListings.length;
+  ui.marketTabs?.forEach((tab) => {
+    if (tab.dataset.marketTab === "mine") tab.textContent = `Mes annonces${mine ? ` (${mine})` : ""}`;
+  });
+  if (ui.marketMessage) ui.marketMessage.textContent = state.market.message || "";
+  const tab = state.market.tab;
+  if (tab === "sell") ui.marketBody.innerHTML = renderMarketSell();
+  else if (tab === "mine") ui.marketBody.innerHTML = renderMarketMine();
+  else if (tab === "history") ui.marketBody.innerHTML = renderMarketHistory();
+  else ui.marketBody.innerHTML = renderMarketBuy();
+}
+
+function marketCardHtml(item, body) {
+  return `
+    <article class="market-card ${psaVisualClass(item)}">
+      <button class="market-art" type="button" data-card="${item.card.id}">${thumbImageTag(item.card)}</button>
+      <div class="market-info">
+        <strong>${escapeAttr(item.card.name)}</strong>
+        <small>${escapeAttr(item.card.setName)} • ${psaLabel(item)}</small>
+        ${body}
+      </div>
+    </article>
+  `;
+}
+
+function renderMarketBuy() {
+  const query = normalize(state.market.filter);
+  const listings = remoteListings()
+    .map((listing) => ({ listing, item: listingItem(listing) }))
+    .filter(({ item }) => item && (!query || normalize(item.card.name).includes(query) || normalize(item.card.setName).includes(query)));
+  const sort = state.market.sort;
+  listings.sort((a, b) => {
+    if (sort === "priceAsc") return a.listing.price - b.listing.price;
+    if (sort === "priceDesc") return b.listing.price - a.listing.price;
+    if (sort === "deal") return a.listing.price / Math.max(0.01, itemFinalValue(a.item)) - b.listing.price / Math.max(0.01, itemFinalValue(b.item));
+    return b.listing.createdAt - a.listing.createdAt;
+  });
+  const pendingIds = new Set([...state.market.pending.values()].map((entry) => entry.listing.id));
+  const toolbar = `
+    <div class="market-toolbar">
+      <input type="search" data-market-filter placeholder="Chercher une carte en vente" value="${escapeAttr(state.market.filter)}" autocomplete="off" />
+      <select data-market-sort aria-label="Tri du marché">
+        <option value="recent" ${sort === "recent" ? "selected" : ""}>Plus récentes</option>
+        <option value="priceAsc" ${sort === "priceAsc" ? "selected" : ""}>Prix ↑</option>
+        <option value="priceDesc" ${sort === "priceDesc" ? "selected" : ""}>Prix ↓</option>
+        <option value="deal" ${sort === "deal" ? "selected" : ""}>Bonnes affaires</option>
+      </select>
+    </div>
+  `;
+  if (!listings.length) {
+    return `${toolbar}<div class="market-empty"><strong>Aucune carte en vente pour l'instant</strong><span>${state.p2p.room ? `${marketSellerCount()} vendeur(s) connecté(s). Les annonces apparaissent ici en direct quand d'autres joueurs sont en ligne.` : "Connexion au réseau des joueurs..."}</span></div>`;
+  }
+  return toolbar + `<div class="market-grid">${listings.slice(0, 120).map(({ listing, item }) => {
+    const ref = itemFinalValue(item);
+    const ratio = ref > 0 ? listing.price / ref : 1;
+    const deal = ratio <= 0.85 ? "deal-good" : ratio >= 1.4 ? "deal-bad" : "";
+    const pending = pendingIds.has(listing.id);
+    return marketCardHtml(item, `
+      <span class="market-seller">par ${escapeAttr(listing.sellerName)}</span>
+      <b class="market-price ${deal}">${money(listing.price)}</b>
+      <em class="market-ref">Cote ${money(ref)}${ref > 0 ? ` • ${ratio <= 1 ? "-" : "+"}${Math.abs(Math.round((ratio - 1) * 100))}%` : ""}</em>
+      <button class="primary-button" type="button" data-market-buy="${escapeAttr(listing.id)}" data-peer="${escapeAttr(listing.peerId)}" ${pending || state.coins < listing.price ? "disabled" : ""}>${pending ? "En cours..." : state.coins < listing.price ? "Trop cher" : "Acheter"}</button>
+    `);
+  }).join("")}</div>`;
+}
+
+function renderMarketSell() {
+  const locked = lockedItemUids();
+  const query = normalize(state.market.filter);
+  const items = [...state.binder.values()]
+    .filter((entry) => !query || normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
+    .slice(0, 120);
+  const selected = findInventoryItem(state.market.sellUid);
+  const form = selected ? (() => {
+    const ref = itemFinalValue(selected);
+    const suggested = Math.max(0.01, Math.round(ref * 100) / 100);
+    return `
+      <div class="market-sell-form">
+        <div class="market-sell-preview ${psaVisualClass(selected)}">${thumbImageTag(selected.card)}</div>
+        <div class="market-sell-fields">
+          <strong>${escapeAttr(selected.card.name)} • ${psaLabel(selected)}</strong>
+          <small>Cote ${money(ref)} • vente instantanée au shop: ${money(quickSellValue(selected))}</small>
+          <label class="stake-control"><span>Prix</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-market-price value="${suggested.toFixed(2)}" /><b>€</b></label>
+          <div class="market-quick-prices">
+            ${[0.9, 1, 1.1, 1.25, 1.5].map((factor) => `<button type="button" class="ghost-button" data-market-factor="${factor}">${factor === 1 ? "Cote" : `${factor > 1 ? "+" : ""}${Math.round((factor - 1) * 100)}%`}</button>`).join("")}
+          </div>
+          <small data-market-net>Tu toucheras ${money(suggested * (1 - MARKET_TAX))} (taxe ${Math.round(MARKET_TAX * 100)}%)</small>
+          <div class="market-sell-actions">
+            <button type="button" class="primary-button" data-market-list="${escapeAttr(selected.uid)}">Mettre en vente</button>
+            <button type="button" class="ghost-button" data-market-unselect>Annuler</button>
+          </div>
+        </div>
+      </div>
+    `;
+  })() : `<p class="market-hint">Choisis une carte à vendre. Elle quitte ton inventaire pendant la vente et revient si tu retires l'annonce. Les cartes en Sleeve ne sont pas vendables.</p>`;
+  return `
+    ${form}
+    <div class="market-toolbar"><input type="search" data-market-filter placeholder="Chercher dans ton inventaire" value="${escapeAttr(state.market.filter)}" autocomplete="off" /></div>
+    <div class="owned-grid market-pick-grid">
+      ${items.length ? items.map((item) => `
+        <button class="owned-card ${psaVisualClass(item)} ${item.uid === state.market.sellUid ? "selected" : ""}" type="button" data-market-pick="${escapeAttr(item.uid)}" title="${escapeAttr(item.card.name)} • ${psaLabel(item)} • ${money(itemFinalValue(item))}">
+          ${thumbImageTag(item.card)}
+          <b>${money(itemFinalValue(item))}</b>
+        </button>
+      `).join("") : `<p class="empty">Aucune carte vendable.</p>`}
+    </div>
+  `;
+}
+
+function renderMarketMine() {
+  const listings = state.market.myListings.map((listing) => ({ listing, item: listingItem(listing) })).filter(({ item }) => item);
+  const pending = [...state.market.pending.values()].map((entry) => ({ entry, item: listingItem(entry.listing) })).filter(({ item }) => item);
+  return `
+    ${pending.length ? `<h3 class="market-subtitle">Achats en attente du vendeur</h3><div class="market-grid">${pending.map(({ entry, item }) => marketCardHtml(item, `
+      <span class="market-seller">Vendeur: ${escapeAttr(entry.sellerName)}</span>
+      <b class="market-price">${money(entry.listing.price)}</b>
+      <em class="market-ref">Argent bloqué jusqu'à la réponse du vendeur</em>
+    `)).join("")}</div>` : ""}
+    <h3 class="market-subtitle">Mes annonces (${listings.length}/${MARKET_MAX_LISTINGS})</h3>
+    ${listings.length ? `<div class="market-grid">${listings.map(({ listing, item }) => marketCardHtml(item, `
+      <b class="market-price">${money(listing.price)}</b>
+      <em class="market-ref">Cote ${money(itemFinalValue(item))} • net ${money(listing.price * (1 - MARKET_TAX))}</em>
+      <button class="ghost-button" type="button" data-market-cancel="${escapeAttr(listing.id)}">Retirer</button>
+    `)).join("")}</div>` : `<div class="market-empty"><strong>Aucune annonce</strong><span>Va dans « Vendre » pour proposer tes cartes aux autres joueurs. Elles sont visibles quand ton jeu est ouvert.</span></div>`}
+  `;
+}
+
+function renderMarketHistory() {
+  const rows = state.market.sales.slice(0, 40);
+  if (!rows.length) return `<div class="market-empty"><strong>Aucune transaction</strong><span>Tes ventes et achats apparaîtront ici.</span></div>`;
+  return `<div class="market-history">${rows.map((row) => {
+    const card = state.cardsById.get(row.cardId);
+    const date = new Date(row.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return `
+      <article class="market-row ${row.type}">
+        <span>${row.type === "sold" ? "Vendu" : "Acheté"}</span>
+        <strong>${escapeAttr(card?.name || row.cardId)} • ${psaById(row.psa).label}</strong>
+        <small>${row.type === "sold" ? "à" : "de"} ${escapeAttr(row.who || "Joueur")} • ${date}</small>
+        <b>${row.type === "sold" ? `+${money(row.net)}` : `-${money(row.price)}`}</b>
+      </article>
+    `;
+  }).join("")}</div>`;
+}
+
+function setupMarketEvents() {
+  ui.marketTabs?.forEach((tab) => tab.addEventListener("click", () => {
+    state.market.tab = tab.dataset.marketTab;
+    state.market.filter = "";
+    setMarketMessage("");
+    renderMarket();
+  }));
+  ui.playerNameInput?.addEventListener("change", () => {
+    state.player.name = sanitizeName(ui.playerNameInput.value);
+    savePlayerIdentity();
+    broadcastMarket();
+    state.p2p.actions?.hello.send(p2pPresencePayload()).catch(() => {});
+    renderMarket();
+  });
+  ui.marketBody?.addEventListener("input", (event) => {
+    if (event.target.matches("[data-market-filter]")) {
+      state.market.filter = event.target.value;
+      window.clearTimeout(state.market.filterTimer);
+      state.market.filterTimer = window.setTimeout(() => {
+        const caret = event.target.selectionStart;
+        renderMarket();
+        const input = ui.marketBody.querySelector("[data-market-filter]");
+        input?.focus();
+        input?.setSelectionRange(caret, caret);
+      }, 160);
+    }
+    if (event.target.matches("[data-market-price]")) {
+      const net = ui.marketBody.querySelector("[data-market-net]");
+      const price = Number(event.target.value) || 0;
+      if (net) net.textContent = `Tu toucheras ${money(price * (1 - MARKET_TAX))} (taxe ${Math.round(MARKET_TAX * 100)}%)`;
+    }
+  });
+  ui.marketBody?.addEventListener("change", (event) => {
+    if (event.target.matches("[data-market-sort]")) {
+      state.market.sort = event.target.value;
+      renderMarket();
+    }
+  });
+  ui.marketBody?.addEventListener("click", (event) => {
+    const buy = event.target.closest("[data-market-buy]");
+    if (buy) return buyListing(buy.dataset.peer, buy.dataset.marketBuy);
+    const pick = event.target.closest("[data-market-pick]");
+    if (pick) {
+      state.market.sellUid = pick.dataset.marketPick;
+      renderMarket();
+      ui.marketBody.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    const factor = event.target.closest("[data-market-factor]");
+    if (factor) {
+      const item = findInventoryItem(state.market.sellUid);
+      const input = ui.marketBody.querySelector("[data-market-price]");
+      if (item && input) {
+        input.value = Math.max(0.01, itemFinalValue(item) * Number(factor.dataset.marketFactor)).toFixed(2);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return;
+    }
+    const list = event.target.closest("[data-market-list]");
+    if (list) {
+      const input = ui.marketBody.querySelector("[data-market-price]");
+      return createListing(list.dataset.marketList, input?.value);
+    }
+    if (event.target.closest("[data-market-unselect]")) {
+      state.market.sellUid = "";
+      return renderMarket();
+    }
+    const cancel = event.target.closest("[data-market-cancel]");
+    if (cancel) return cancelListing(cancel.dataset.marketCancel);
+    const art = event.target.closest("[data-card]");
+    if (art) {
+      const card = state.cardsById.get(art.dataset.card);
+      if (card) showCardInfo(card, { allowSell: false });
+    }
+  });
+}
+
 function switchView(view) {
   ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === view));
   ui.panels.forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
-  window.requestAnimationFrame(() => {
-    if (view === "history") renderHistory();
-    if (view === "inventory") renderBinder();
-    if (view === "collection") renderFullCollection();
-    if (view === "upgrade") renderUpgrade();
-    if (view === "rarityLab") renderRarityLab();
-    if (view === "trade") renderTrade();
-    if (view === "sleeve") renderSleeves();
-    if (view === "prestige") renderPrestige();
-    if (view === "achievements") renderAchievements({ force: true });
-    if (view === "casino") renderCasino();
-  });
+  window.requestAnimationFrame(() => renderActiveView(view));
 }
 
 ui.tabs.forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
@@ -4749,7 +5868,7 @@ ui.tradeSelected?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-trade]");
   if (!button) return;
   if (localLiveConfirmed()) return setTradeMessage("Annule ta confirmation pour modifier l'offre.");
-  state.tradeSelected = state.tradeSelected.filter((id) => id !== button.dataset.removeTrade);
+  state.tradeSelected = state.tradeSelected.filter((uid) => uid !== button.dataset.removeTrade);
   scheduleLiveOfferSync();
   renderTrade();
 });
@@ -4811,10 +5930,9 @@ ui.cardModal?.addEventListener("click", (event) => {
   const tradeButton = event.target.closest("[data-add-trade-card]");
   if (tradeButton) {
     if (localLiveConfirmed()) return setTradeMessage("Annule ta confirmation pour modifier l'offre.");
-    const id = tradeButton.dataset.addTradeCard;
-    const entry = state.binder.get(id);
-    if (entry?.count > 0 && !state.tradeSelected.includes(id) && state.tradeSelected.length < 3) {
-      state.tradeSelected.push(id);
+    const uid = tradeButton.dataset.addTradeCard;
+    if (findInventoryItem(uid) && !isItemLocked(uid) && !state.tradeSelected.includes(uid) && state.tradeSelected.length < 3) {
+      state.tradeSelected.push(uid);
       setTradeMessage("Carte ajoutée à l'offre.");
       scheduleLiveOfferSync();
       renderTrade();
@@ -4921,6 +6039,9 @@ ui.clearSession?.addEventListener("click", () => {
   clearSession();
   renderAll();
 });
+
+setupMarketEvents();
+setupTilt();
 
 init().catch((error) => {
   console.error(error);

@@ -1,25 +1,27 @@
-const CACHE_VERSION = "tcg-evolutions-v16";
+// Cache versionne: les fichiers du jeu sont servis depuis le cache (instantane),
+// puis mis a jour en arriere-plan. Les donnees (5 Mo) ne sont plus retelechargees a chaque visite.
+const CACHE_VERSION = "tcg-evolutions-v17";
 const APP_CACHE = `${CACHE_VERSION}-app`;
-const IMAGE_CACHE = `${CACHE_VERSION}-images`;
+const IMAGE_CACHE = "tcg-evolutions-images-v1";
+const IMAGE_CACHE_LIMIT = 1500;
 const APP_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./game.js",
   "./brand-logo.png",
-  "./app_data/booster-data.json",
   "./pokemon fond filli.png"
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(APP_CACHE).then((cache) => cache.addAll(APP_ASSETS)));
+  event.waitUntil(caches.open(APP_CACHE).then((cache) => cache.addAll(APP_ASSETS)).catch(() => {}));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => !key.startsWith(CACHE_VERSION)).map((key) => caches.delete(key))
+      keys.filter((key) => key !== APP_CACHE && key !== IMAGE_CACHE).map((key) => caches.delete(key))
     ))
   );
   self.clients.claim();
@@ -31,37 +33,53 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (url.origin === location.origin) {
-    event.respondWith(networkFirst(request, APP_CACHE));
+    // Donnees versionnees (?v=...): cache d'abord. HTML/JS/CSS: reseau d'abord (mises a jour immediates).
+    if (url.pathname.includes("/app_data/") && url.search) {
+      event.respondWith(cacheFirst(request, APP_CACHE));
+    } else {
+      event.respondWith(networkFirst(request, APP_CACHE));
+    }
     return;
   }
 
   if (request.destination === "image" || /\.(webp|png|jpg|jpeg|gif)$/i.test(url.pathname)) {
-    event.respondWith(cacheFirst(request, IMAGE_CACHE));
+    event.respondWith(cacheFirst(request, IMAGE_CACHE, IMAGE_CACHE_LIMIT));
   }
 });
 
 async function networkFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   try {
-    const response = await fetch(request, { cache: "no-store" });
-    if (response && response.ok) {
-      cache.put(request, response.clone()).catch(() => {});
-    }
+    const response = await fetch(request);
+    if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
     return response;
   } catch {
-    const cached = await cache.match(request);
+    const cached = await cache.match(request, { ignoreSearch: true });
     if (cached) return cached;
-    throw new Error(`Ressource indisponible: ${request.url}`);
+    return new Response("Hors ligne", { status: 503 });
   }
 }
 
-async function cacheFirst(request, cacheName) {
+async function cacheFirst(request, cacheName, limit = 0) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
   if (response && (response.ok || response.type === "opaque")) {
-    cache.put(request, response.clone()).catch(() => {});
+    cache.put(request, response.clone()).then(() => limit && trimCache(cache, limit)).catch(() => {});
   }
   return response;
+}
+
+let trimming = false;
+async function trimCache(cache, limit) {
+  if (trimming) return;
+  trimming = true;
+  try {
+    const keys = await cache.keys();
+    const extra = keys.length - limit;
+    for (let i = 0; i < extra; i += 1) await cache.delete(keys[i]);
+  } finally {
+    trimming = false;
+  }
 }

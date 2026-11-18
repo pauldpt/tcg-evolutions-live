@@ -42,9 +42,28 @@ Le lobby utilise Trystero/WebRTC en arriere-plan: les navigateurs se trouvent vi
 
 Si tu veux juste tester sur ta machine, lance la commande Python au-dessus et ouvre `http://localhost:4173/`.
 
+## Marche des joueurs
+
+Onglet `Marche`: chaque joueur met ses cartes en vente au prix qu'il veut, les autres joueurs connectes les achetent en direct (P2P via Trystero, meme reseau que le trade).
+
+- Une carte en vente quitte l'inventaire et revient si l'annonce est retiree.
+- Taxe de 5 % sur chaque vente (sortie d'argent pour l'economie).
+- Les annonces sont visibles tant que le jeu du vendeur est ouvert.
+- Si le vendeur se deconnecte pendant un achat, l'argent reste bloque et l'achat est rejoue des qu'il revient.
+
+## Economie
+
+- Prix d'un booster = 85 % de sa valeur moyenne reelle (simulee), x10 = -10 %.
+- Revente instantanee des doublons = 70 % de la cote: ouvrir puis tout revendre fait perdre ~17 %, on gagne en collectionnant, en Sleeves et sur le marche.
+- Booster gratuit de secours: 1 toutes les 10 min sur la serie la moins chere.
+- Upgrade: esperance = 90 % de la carte sacrifiee, quel que soit le multiplicateur.
+- Sleeves: 1 %/h de la valeur de la carte (x1 a x5,5 selon le niveau), en direct et hors ligne jusqu'a 24 h.
+- Recompense d'argent a chaque niveau, courbe d'XP polynomiale (niveau 50 atteignable).
+
 ## Donnees
 
-- `app_data/booster-data.json` : donnees compactes utilisees par l'app
+- `app_data/booster-lite.json` : donnees allegees chargees par l'app (5 Mo au lieu de 16)
+- `app_data/booster-data.json` : donnees completes (source)
 - `tcgdex_fr_export/cards_full_fr.csv` : 21 426 cartes detaillees
 - `tcgdex_fr_export/prices_fr.csv` : 243 343 lignes de prix
 - `tcgdex_fr_export/sets_fr.csv` : 186 collections
@@ -65,4 +84,6 @@ Le booster contient 10 cartes : 4 communes, 3 peu communes, 2 slots reverse/illu
 ```sh
 python3 export_tcgdex_fr.py --out tcgdex_fr_export --download-images high --image-format webp
 python3 build_booster_app_data.py
+python3 tools/build_lite_data.py
+node tools/simulate_pack_values.mjs
 ```

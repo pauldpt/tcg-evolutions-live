@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TCG Evolutions</title>
-    <link rel="stylesheet" href="styles.css?v=psa-upgrade-layout-20260605" />
+    <meta name="theme-color" content="#1888ff" />
+    <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
+    <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
+    <link rel="stylesheet" href="styles.css?v=market-20261118" />
   </head>
   <body>
     <main class="app-shell">
@@ -35,6 +38,7 @@
           <button class="tab-button prestige-tab locked" type="button" data-view="prestige" disabled>Prestige</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
           <button class="tab-button" type="button" data-view="trade">Trade</button>
+          <button class="tab-button market-tab-button" type="button" data-view="market">Marché</button>
           <button class="tab-button" type="button" data-view="history">Historique</button>
         </nav>
       </aside>
@@ -241,7 +245,7 @@
         </header>
         <div class="sleeve-explainer">
           <strong>À quoi ça sert ?</strong>
-          <p>Place tes meilleures cartes dans les Sleeves pour générer de l'argent hors ligne. Plus la carte vaut cher, plus elle rapporte.</p>
+          <p>Place tes meilleures cartes dans les Sleeves pour générer de l'argent en continu (1 % de la valeur de la carte par heure, x1 à x5,5 selon le niveau de la Sleeve). Plus la carte vaut cher, plus elle rapporte.</p>
           <p>Plus besoin de payer des paliers: tu montes jusqu'au niveau 50, puis tu peux Prestige.</p>
         </div>
         <div class="sleeve-summary">
@@ -253,8 +257,12 @@
             <span>Prestige</span>
             <strong id="sleevePrestige">x1 passif</strong>
           </article>
+          <article>
+            <span>Total gagné</span>
+            <strong id="sleeveEarned">0,00 €</strong>
+          </article>
         </div>
-        <p id="sleeveOffline" class="sleeve-note">Les gains sont calculés au retour dans l'app, pas chaque seconde.</p>
+        <p id="sleeveOffline" class="sleeve-note">Les gains tombent chaque seconde quand tu joues, et continuent hors ligne jusqu'à 24 h. Une carte en Sleeve est protégée: impossible de la vendre, l'échanger ou l'upgrader par erreur.</p>
         <div id="sleeveGrid" class="sleeve-grid"></div>
       </section>
 
@@ -333,6 +341,29 @@
         </div>
       </section>
 
+      <section class="market-view view-panel" data-panel="market">
+        <header class="view-header">
+          <span>Marché des joueurs</span>
+          <strong id="marketStatus">Connexion...</strong>
+        </header>
+        <div class="market-top">
+          <label class="market-name">
+            <span>Ton pseudo</span>
+            <input id="playerNameInput" type="text" maxlength="18" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="market-balance"><span>Solde</span><strong id="marketBalance">0,00 €</strong></div>
+          <nav class="market-tabs" aria-label="Marché">
+            <button type="button" class="active" data-market-tab="buy">Acheter</button>
+            <button type="button" data-market-tab="sell">Vendre</button>
+            <button type="button" data-market-tab="mine">Mes annonces</button>
+            <button type="button" data-market-tab="history">Historique</button>
+          </nav>
+        </div>
+        <p id="marketMessage" class="market-message" role="status" aria-live="polite"></p>
+        <div id="marketBody" class="market-body"></div>
+        <p class="market-footnote">Les annonces sont partagées en direct entre joueurs connectés (P2P). Une carte en vente quitte ton inventaire et te revient si tu retires l'annonce. Taxe de 5 % sur chaque vente.</p>
+      </section>
+
       <section class="history-view view-panel" data-panel="history">
         <header class="view-header">
           <span>Meilleurs boosters</span>
@@ -371,6 +402,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=booster-psa-fixes-20260605"></script>
+    <script src="game.js?v=market-20261118" defer></script>
   </body>
 </html>
