@@ -1,0 +1,1043 @@
+/* =====================================================================
+   TCG Evolutions — thème « Liquid Glass » (inspiré d'Apple iOS / macOS 26)
+   Chargé après styles.css : il ne change que l'habillage (couleurs, verre,
+   reliefs, typographie, animations), pas la mise en page.
+   ===================================================================== */
+
+:root {
+  color-scheme: light;
+  --lg-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --lg-ink: #1d1d1f;
+  --lg-ink-2: #3a3a3c;
+  --lg-muted: #6e6e73;
+  --lg-accent: #0a84ff;
+  --lg-accent-2: #5e5ce6;
+  --lg-green: #30d158;
+  --lg-green-ink: #1f9e45;
+  --lg-red: #ff453a;
+  --lg-orange: #ff9f0a;
+  --lg-gold: #ffd60a;
+
+  /* verre épais (conteneurs) */
+  --lg-glass: linear-gradient(145deg, rgba(255, 255, 255, .46), rgba(255, 255, 255, .2));
+  /* verre fin (éléments à l'intérieur d'un conteneur, sans flou pour la fluidité) */
+  --lg-glass-soft: linear-gradient(145deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .36));
+  --lg-edge: rgba(255, 255, 255, .78);
+  --lg-blur: blur(26px) saturate(190%);
+  --lg-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .95),
+    inset 0 -1px 0 rgba(255, 255, 255, .25),
+    inset 1px 0 0 rgba(255, 255, 255, .35),
+    0 1px 2px rgba(20, 20, 60, .06),
+    0 18px 44px rgba(40, 30, 110, .16);
+  --lg-shadow-soft:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 6px 18px rgba(40, 30, 110, .1);
+  --lg-radius: 26px;
+  --lg-radius-sm: 16px;
+  --lg-spring: cubic-bezier(.2, .9, .25, 1.15);
+}
+
+/* ---------- Fond vivant (mesh coloré qui bouge doucement) ---------- */
+html {
+  background: #e9ebfa !important;
+}
+
+html body {
+  font-family: var(--lg-font) !important;
+  color: var(--lg-ink) !important;
+  background: transparent !important;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -.01em;
+}
+
+html body::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: -20% !important;
+  z-index: -2 !important;
+  opacity: 1 !important;
+  pointer-events: none !important;
+  background-image:
+    radial-gradient(42% 46% at 14% 18%, #6d7bff 0%, transparent 72%),
+    radial-gradient(36% 42% at 86% 14%, #ff6fb5 0%, transparent 72%),
+    radial-gradient(44% 48% at 78% 86%, #2fd3ff 0%, transparent 72%),
+    radial-gradient(38% 42% at 16% 88%, #ffc24a 0%, transparent 72%),
+    radial-gradient(32% 36% at 52% 48%, #b06bff 0%, transparent 72%),
+    linear-gradient(135deg, #c9d2ff, #f3d4ff 50%, #c8f1ff) !important;
+  background-size: 100% 100% !important;
+  background-position: center !important;
+  filter: blur(40px) saturate(140%);
+  animation: lgMesh 26s ease-in-out infinite alternate !important;
+}
+
+html body::after {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  background:
+    url("pokemon fond filli.png") center / min(560px, 90vw) repeat !important;
+  opacity: .16 !important;
+  mix-blend-mode: soft-light;
+}
+
+@keyframes lgMesh {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(3%, -2%, 0) rotate(8deg) scale(1.06); }
+  100% { transform: translate3d(-3%, 3%, 0) rotate(-6deg) scale(1.02); }
+}
+
+html body .app-shell {
+  background: transparent !important;
+}
+
+/* ---------- Grand verre: barre latérale, en-têtes, panneaux ---------- */
+html body .sidebar,
+html body .arena-header,
+html body .view-header,
+html body .pack-zone,
+html body .results-section,
+html body .rules-panel,
+html body .sets-view,
+html body .collection-view,
+html body .upgrade-view,
+html body .rarity-lab-view,
+html body .sleeve-view,
+html body .prestige-view,
+html body .achievements-view,
+html body .trade-view,
+html body .market-view,
+html body .history-view,
+html body .modal-card,
+html body .toast,
+html body .dormant-card {
+  background: var(--lg-glass) !important;
+  background-image: var(--lg-glass) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  border: 1px solid var(--lg-edge) !important;
+  box-shadow: var(--lg-shadow) !important;
+  color: var(--lg-ink) !important;
+}
+
+html body .sidebar,
+html body .sets-view,
+html body .collection-view,
+html body .upgrade-view,
+html body .rarity-lab-view,
+html body .sleeve-view,
+html body .prestige-view,
+html body .achievements-view,
+html body .trade-view,
+html body .market-view,
+html body .history-view {
+  border-radius: 30px !important;
+}
+
+/* Le panneau booster garde ses sous-panneaux en verre, pas de double couche */
+html body .arena {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+
+/* Reflet spéculaire en haut des grands verres (effet « liquide ») */
+html body .sidebar,
+html body .arena-header,
+html body .pack-zone,
+html body .results-section,
+html body .rules-panel,
+html body .modal-card {
+  position: relative;
+  isolation: isolate;
+}
+
+html body .sidebar::after,
+html body .arena-header::after,
+html body .results-section::after,
+html body .rules-panel::after,
+html body .modal-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 60% at 20% -10%, rgba(255, 255, 255, .7), transparent 55%),
+    radial-gradient(80% 50% at 110% 120%, rgba(255, 255, 255, .35), transparent 60%);
+}
+
+/* Les en-têtes de vue: capsule de verre claire, texte encre */
+html body .view-header,
+html body .arena-header {
+  border-radius: 22px !important;
+}
+
+html body .view-header span,
+html body .arena-header .kicker,
+html body .score-strip span {
+  color: var(--lg-muted) !important;
+  font-weight: 700 !important;
+  letter-spacing: .02em !important;
+  text-transform: uppercase;
+  font-size: .72rem !important;
+}
+
+html body .view-header strong,
+html body .arena-header h2,
+html body .score-strip strong {
+  color: var(--lg-ink) !important;
+  text-shadow: none !important;
+  font-weight: 800 !important;
+  letter-spacing: -.02em !important;
+}
+
+html body .score-strip div {
+  background: var(--lg-glass-soft) !important;
+  border: 1px solid var(--lg-edge) !important;
+  box-shadow: var(--lg-shadow-soft) !important;
+  border-radius: 18px !important;
+}
+
+/* ---------- Barre latérale ---------- */
+html body .brand-lockup strong,
+html body .brand-lockup span,
+html body .profile-strip strong,
+html body .profile-strip span {
+  color: var(--lg-ink) !important;
+  text-shadow: none !important;
+}
+
+html body .profile-strip,
+html body .app-tabs {
+  background: rgba(255, 255, 255, .22) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, .7) !important;
+  box-shadow: var(--lg-shadow-soft) !important;
+  border-radius: 22px !important;
+}
+
+html body .profile-strip #coins {
+  color: var(--lg-green-ink) !important;
+  font-weight: 800;
+}
+
+html body .avatar {
+  background: linear-gradient(145deg, #7d7aff, #0a84ff) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 6px 16px rgba(10, 132, 255, .35) !important;
+  color: #fff !important;
+}
+
+html body .tab-button {
+  color: var(--lg-ink-2) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  font-family: var(--lg-font) !important;
+  font-weight: 650 !important;
+  font-size: .86rem !important;
+  letter-spacing: -.005em !important;
+  text-transform: none !important;
+  text-align: left;
+}
+
+html body .tab-button::before {
+  display: none !important;
+}
+
+html body .tab-button:not(:disabled):hover {
+  background: rgba(255, 255, 255, .5) !important;
+  transform: translateX(3px) !important;
+}
+
+html body .tab-button.active {
+  color: #fff !important;
+  background: linear-gradient(145deg, rgba(10, 132, 255, .95), rgba(94, 92, 230, .92)) !important;
+  border-color: rgba(255, 255, 255, .55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .55),
+    0 8px 22px rgba(10, 132, 255, .35) !important;
+}
+
+html body .tab-button.locked,
+html body .tab-button:disabled {
+  color: rgba(60, 60, 67, .38) !important;
+  background: transparent !important;
+}
+
+/* ---------- Petits verres (cartes de liste, blocs internes) ---------- */
+html body .collection-card,
+html body .achievement-group,
+html body .achievement-card,
+html body .sleeve-slot,
+html body .sleeve-summary article,
+html body .sleeve-note,
+html body .sleeve-explainer,
+html body .prestige-card,
+html body .prestige-stats article,
+html body .upgrade-panel,
+html body .rarity-lab-panel,
+html body .lab-upgrade-card,
+html body .psa-rate-row,
+html body .live-trade-panel,
+html body .trade-panel,
+html body .trade-selected,
+html body .live-trade-room,
+html body .live-offer,
+html body .history-pack,
+html body .market-card,
+html body .market-name,
+html body .market-balance,
+html body .market-empty,
+html body .market-hint,
+html body .market-sell-form,
+html body .market-row,
+html body .modal-info,
+html body .psa-card-sheet,
+html body .sell-panel,
+html body .upgrade-preview,
+html body .collection-filter,
+html body .upgrade-toolbar {
+  background: var(--lg-glass-soft) !important;
+  background-image: var(--lg-glass-soft) !important;
+  border: 1px solid rgba(255, 255, 255, .72) !important;
+  box-shadow: var(--lg-shadow-soft) !important;
+  color: var(--lg-ink) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html body .collection-card,
+html body .achievement-card,
+html body .sleeve-slot,
+html body .market-card,
+html body .market-row,
+html body .history-pack,
+html body .lab-upgrade-card {
+  border-radius: 20px !important;
+  transition: transform 280ms var(--lg-spring), box-shadow 280ms ease, background 200ms ease !important;
+}
+
+html body .collection-card:hover,
+html body .achievement-card:hover,
+html body .sleeve-slot:hover,
+html body .market-card:hover,
+html body .history-pack:hover {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .6)) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 14px 32px rgba(40, 30, 110, .16) !important;
+}
+
+html body .collection-card.active {
+  background: linear-gradient(145deg, rgba(10, 132, 255, .22), rgba(255, 255, 255, .6)) !important;
+  border-color: rgba(10, 132, 255, .5) !important;
+}
+
+html body .collection-card.locked {
+  opacity: .62;
+}
+
+html body .collection-card strong,
+html body .achievement-card strong,
+html body .sleeve-slot strong,
+html body .market-info strong,
+html body .modal-info h3,
+html body .psa-sheet-head strong,
+html body .sleeve-explainer strong,
+html body .prestige-card h3,
+html body .achievement-group h3,
+html body .upgrade-panel h3,
+html body .rarity-lab-panel h3,
+html body .trade-panel h3,
+html body .market-subtitle {
+  color: var(--lg-ink) !important;
+  letter-spacing: -.015em;
+}
+
+html body .collection-card small,
+html body .collection-card em,
+html body .achievement-card span,
+html body .achievement-card small,
+html body .sleeve-slot span,
+html body .sleeve-slot small,
+html body .sleeve-explainer p,
+html body .sleeve-note,
+html body .sleeve-summary article span,
+html body .modal-info p,
+html body .market-info small,
+html body .market-seller,
+html body .market-ref,
+html body .market-footnote,
+html body .prestige-card p,
+html body .empty,
+html body .grid-note {
+  color: var(--lg-muted) !important;
+}
+
+html body .sleeve-summary article strong,
+html body .prestige-stats strong {
+  color: var(--lg-ink) !important;
+}
+
+html body .achievement-group h3 {
+  font-size: 1rem !important;
+}
+
+/* ---------- Champs de saisie ---------- */
+html body input[type="search"],
+html body input[type="text"],
+html body input[type="number"],
+html body select {
+  color: var(--lg-ink) !important;
+  background: rgba(255, 255, 255, .55) !important;
+  border: 1px solid rgba(255, 255, 255, .85) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 2px rgba(20, 20, 60, .08), 0 1px 0 rgba(255, 255, 255, .8) !important;
+  font-family: var(--lg-font) !important;
+  font-weight: 600 !important;
+  transition: box-shadow 200ms ease, background 200ms ease !important;
+}
+
+html body input:focus,
+html body select:focus {
+  outline: none !important;
+  background: rgba(255, 255, 255, .82) !important;
+  box-shadow: 0 0 0 4px rgba(10, 132, 255, .25), inset 0 1px 2px rgba(20, 20, 60, .06) !important;
+}
+
+html body input::placeholder {
+  color: rgba(60, 60, 67, .5) !important;
+}
+
+html body .stake-control {
+  background: rgba(255, 255, 255, .45) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, .8) !important;
+  border-radius: 14px !important;
+  color: var(--lg-ink) !important;
+}
+
+/* ---------- Boutons « pilule de verre » ---------- */
+html body .primary-button,
+html body .claim-all-button,
+html body .summary-sell,
+html body .sell-filtered-button,
+html body .sell-actions button,
+html body .achievement-card button,
+html body .market-tabs button,
+html body .upgrade-multipliers button,
+html body .ghost-button,
+html body .sleeve-change-button,
+html body .roulette-bet {
+  font-family: var(--lg-font) !important;
+  font-weight: 700 !important;
+  letter-spacing: -.01em !important;
+  border-radius: 999px !important;
+  text-transform: none !important;
+}
+
+html body .primary-button,
+html body .claim-all-button,
+html body .summary-sell,
+html body .sell-actions button,
+html body .achievement-card button:not(:disabled) {
+  position: relative;
+  overflow: hidden;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, .45) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(135deg, #0a84ff, #5e5ce6) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .6),
+    inset 0 -2px 6px rgba(0, 0, 60, .18),
+    0 8px 20px rgba(10, 132, 255, .32) !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 60, .25);
+}
+
+html body .sell-actions button b,
+html body .sell-actions button em {
+  color: #fff !important;
+}
+
+html body .ghost-button,
+html body .sell-filtered-button,
+html body .sleeve-change-button,
+html body .market-tabs button,
+html body .upgrade-multipliers button,
+html body .ah-actions .ghost-button,
+html body .market-quick-prices .ghost-button,
+html body .market-sell-actions .ghost-button,
+html body .market-info .ghost-button {
+  color: var(--lg-accent) !important;
+  background: rgba(255, 255, 255, .55) !important;
+  border: 1px solid rgba(255, 255, 255, .85) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(40, 30, 110, .1) !important;
+  text-shadow: none !important;
+}
+
+html body .market-tabs button.active,
+html body .upgrade-multipliers button.active,
+html body .market-quick-prices .ghost-button.active {
+  color: #fff !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(135deg, #0a84ff, #5e5ce6) !important;
+  border-color: rgba(255, 255, 255, .5) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 18px rgba(10, 132, 255, .3) !important;
+}
+
+html body .primary-button:disabled,
+html body .ghost-button:disabled,
+html body .achievement-card button:disabled,
+html body .sell-filtered-button:disabled {
+  color: rgba(60, 60, 67, .42) !important;
+  background: rgba(255, 255, 255, .4) !important;
+  border-color: rgba(255, 255, 255, .6) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  cursor: not-allowed;
+}
+
+/* Reflet qui glisse sur les boutons au survol */
+html body .primary-button::before,
+html body .claim-all-button::before,
+html body .summary-sell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .55) 48%, transparent 66%);
+  transform: translateX(-120%);
+  transition: transform 700ms ease;
+  pointer-events: none;
+}
+
+html body .primary-button:not(:disabled):hover::before,
+html body .claim-all-button:not(:disabled):hover::before,
+html body .summary-sell:not(:disabled):hover::before {
+  transform: translateX(120%);
+}
+
+html body #openTen {
+  color: #fff !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(135deg, #bf5af2, #ff375f) !important;
+  border: 1px solid rgba(255, 255, 255, .45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 20px rgba(255, 55, 95, .3) !important;
+}
+
+/* ---------- Zone booster ---------- */
+html body .pack-zone {
+  border-radius: 30px !important;
+  background:
+    radial-gradient(60% 50% at 50% 35%, rgba(255, 255, 255, .55), transparent 70%),
+    var(--lg-glass) !important;
+}
+
+html body .pack-price-note,
+html body .money-error {
+  color: var(--lg-ink-2) !important;
+  font-weight: 650 !important;
+  text-shadow: none !important;
+}
+
+html body .results-section,
+html body .rules-panel {
+  border-radius: 26px !important;
+}
+
+html body .section-heading,
+html body .section-heading strong,
+html body .section-heading h3,
+html body .section-heading span {
+  color: var(--lg-ink) !important;
+}
+
+html body .pack-card {
+  border-radius: 26px !important;
+  border: 1px solid rgba(255, 255, 255, .7) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 26px 60px rgba(40, 30, 110, .28) !important;
+}
+
+/* ---------- Cartes : verre fin + effet holographique ---------- */
+html body .owned-card,
+html body .possible-card,
+html body .upgrade-card,
+html body .summary-card,
+html body .pull-card {
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, .5) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 8px 20px rgba(40, 30, 110, .14) !important;
+}
+
+html body .owned-card b,
+html body .possible-card b,
+html body .possible-card em {
+  color: #fff !important;
+  background: rgba(29, 29, 31, .62) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, .25);
+  font-weight: 700 !important;
+}
+
+/* Inclinaison 3D pilotée par game.js (--rx, --ry, --ts, --mx, --my, --hyp) */
+html body .is-tilting,
+html body .possible-card.is-tilting,
+html body .owned-card.is-tilting,
+html body .market-art.is-tilting,
+html body .sleeve-card.is-tilting {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--ts, 1)) !important;
+  transform-style: preserve-3d;
+  will-change: transform;
+  z-index: 5;
+}
+
+html body #modalContent .detail-card-frame.is-tilting,
+html body #revealStage .big-card-frame.is-tilting,
+html body .big-reveal .big-card-frame.is-tilting,
+html body .detail-card-frame.is-tilting,
+html body .big-card-frame.is-tilting {
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--ts, 1)) !important;
+}
+
+html body .owned-card.is-tilting,
+html body .possible-card.is-tilting,
+html body .upgrade-card.is-tilting,
+html body .summary-card.is-tilting {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    calc(var(--ry, 0deg) / 1deg * -1.2px) calc(var(--rx, 0deg) / 1deg * 1.2px + 22px) 40px rgba(40, 30, 110, .32) !important;
+}
+
+html body .detail-card-frame,
+html body .big-card-frame,
+html body .owned-card,
+html body .possible-card,
+html body .upgrade-card,
+html body .summary-card,
+html body .sleeve-card,
+html body .market-art,
+html body .market-sell-preview {
+  position: relative;
+}
+
+.holo-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 320ms ease;
+  background:
+    radial-gradient(farthest-corner circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, .25) 22%, transparent 55%),
+    linear-gradient(115deg,
+      transparent 20%,
+      rgba(255, 0, 132, .35) 32%,
+      rgba(255, 220, 0, .3) 40%,
+      rgba(0, 255, 160, .3) 48%,
+      rgba(0, 170, 255, .35) 56%,
+      rgba(150, 70, 255, .35) 64%,
+      transparent 78%);
+  background-size: 100% 100%, 260% 260%;
+  background-position: center, calc(var(--mx, 50%) * 1.3) calc(var(--my, 50%) * 1.3);
+  mix-blend-mode: color-dodge;
+  overflow: hidden;
+}
+
+.is-tilting > .holo-glare {
+  opacity: calc(.45 + var(--hyp, 0) * .55);
+}
+
+/* Les PSA élevées brillent encore plus fort */
+.card-psa-8.is-tilting > .holo-glare,
+.card-psa-9.is-tilting > .holo-glare,
+.card-psa-10.is-tilting > .holo-glare,
+.shine-gold.is-tilting > .holo-glare {
+  opacity: 1;
+  filter: saturate(1.5) brightness(1.15);
+}
+
+html body .detail-card-frame,
+html body .big-card-frame {
+  border-radius: 20px !important;
+}
+
+html body .detail-card-frame img,
+html body .big-card-frame img {
+  border-radius: 16px;
+  box-shadow: 0 30px 60px rgba(20, 15, 60, .35);
+}
+
+/* ---------- Fenêtre carte (modal) ---------- */
+html body .card-modal {
+  background: rgba(20, 18, 50, .28) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  animation: lgFade 260ms ease both;
+}
+
+html body .modal-card {
+  border-radius: 34px !important;
+  animation: lgPop 420ms var(--lg-spring) both;
+}
+
+html body .modal-info,
+html body .psa-card-sheet {
+  border-radius: 24px !important;
+}
+
+html body .modal-info strong {
+  color: var(--lg-green-ink) !important;
+  letter-spacing: -.03em;
+}
+
+html body .card-modal-badges span {
+  color: var(--lg-accent) !important;
+  background: rgba(10, 132, 255, .1) !important;
+  border: 1px solid rgba(10, 132, 255, .18) !important;
+  border-radius: 999px !important;
+}
+
+html body .psa-card-sheet table th {
+  color: var(--lg-muted) !important;
+  font-weight: 700 !important;
+}
+
+html body .psa-card-sheet table td {
+  color: var(--lg-ink) !important;
+  border-color: rgba(60, 60, 67, .1) !important;
+}
+
+html body .psa-card-sheet .psa-sheet-head strong {
+  color: var(--lg-ink) !important;
+}
+
+html body .psa-wordmark {
+  color: var(--lg-accent) !important;
+  background: rgba(255, 255, 255, .7) !important;
+  border: 1px solid rgba(255, 255, 255, .9) !important;
+  box-shadow: var(--lg-shadow-soft) !important;
+}
+
+html body #closeModal,
+html body #closeSleevePicker,
+html body .close-reveal {
+  display: grid !important;
+  place-items: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  padding: 0 !important;
+  color: var(--lg-ink) !important;
+  background: rgba(255, 255, 255, .6) !important;
+  border: 1px solid rgba(255, 255, 255, .9) !important;
+  border-radius: 50% !important;
+  box-shadow: var(--lg-shadow-soft) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: transform 260ms var(--lg-spring), background 200ms ease !important;
+}
+
+html body #closeModal:hover,
+html body #closeSleevePicker:hover,
+html body .close-reveal:hover {
+  transform: rotate(90deg) scale(1.08);
+  background: rgba(255, 255, 255, .9) !important;
+}
+
+html body #closeModal .ui-icon,
+html body #closeSleevePicker .ui-icon,
+html body .close-reveal .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+html body .card-copy-nav {
+  color: var(--lg-ink) !important;
+  background: rgba(255, 255, 255, .7) !important;
+  border: 1px solid rgba(255, 255, 255, .9) !important;
+  border-radius: 50% !important;
+  box-shadow: var(--lg-shadow-soft) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* ---------- Ouverture des boosters ---------- */
+html body #revealOverlay.reveal-overlay,
+html body .reveal-overlay {
+  background-image: none !important;
+  background:
+    radial-gradient(60% 60% at 50% 45%, rgba(255, 255, 255, .35), transparent 70%),
+    rgba(18, 16, 48, .42) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+}
+
+html body .reveal-counter,
+html body .tap-hint {
+  color: #fff !important;
+  background: rgba(255, 255, 255, .18) !important;
+  border: 1px solid rgba(255, 255, 255, .35) !important;
+  border-radius: 999px !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  text-shadow: none !important;
+}
+
+html body .price-badge {
+  color: var(--lg-ink) !important;
+  background: rgba(255, 255, 255, .78) !important;
+  border: 1px solid rgba(255, 255, 255, .95) !important;
+  box-shadow: var(--lg-shadow-soft) !important;
+}
+
+html body .variant-badge {
+  color: #fff !important;
+  background: rgba(255, 255, 255, .18) !important;
+  border: 1px solid rgba(255, 255, 255, .35) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+html body .pack-summary,
+html body .summary-head {
+  color: #fff !important;
+}
+
+html body .stars {
+  display: flex;
+  gap: 4px;
+  color: var(--lg-gold) !important;
+  filter: drop-shadow(0 2px 6px rgba(255, 190, 0, .6));
+}
+
+html body .stars .ui-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- Icônes ---------- */
+.ui-icon {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  vertical-align: -.15em;
+}
+
+.psa-owned {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.psa-owned .ui-icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+}
+
+.psa-owned.yes {
+  color: #fff;
+  background: linear-gradient(145deg, #34c759, #30d158);
+  box-shadow: 0 3px 8px rgba(48, 209, 88, .4);
+}
+
+.psa-owned.no {
+  color: rgba(60, 60, 67, .4);
+  background: rgba(120, 120, 128, .12);
+}
+
+.medal-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 6px 14px rgba(40, 30, 110, .2);
+}
+
+.medal-badge .ui-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.medal-bronze { background: linear-gradient(145deg, #e3a06a, #a8653a); }
+.medal-silver { background: linear-gradient(145deg, #e9edf2, #9aa3ad); color: #3a3f46; }
+.medal-gold { background: linear-gradient(145deg, #ffe58a, #e0a614); color: #5c3d00; }
+.medal-trophy { background: linear-gradient(145deg, #ffd60a, #ff9f0a); }
+.medal-luck { background: linear-gradient(145deg, #63e6be, #12b886); }
+.medal-diamond { background: linear-gradient(145deg, #74c0fc, #5e5ce6); }
+.medal-cards { background: linear-gradient(145deg, #ff6b9a, #bf5af2); }
+.medal-moon { background: linear-gradient(145deg, #7d7aff, #3a3897); }
+.medal-chart { background: linear-gradient(145deg, #30d158, #0a84ff); }
+.medal-crown { background: linear-gradient(145deg, #ffd60a, #bf5af2); }
+
+html body .achievement-card:not(.done) .medal-badge {
+  filter: grayscale(1) opacity(.45);
+}
+
+html body .achievement-card.done {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .85), rgba(230, 255, 238, .6)) !important;
+  border-color: rgba(48, 209, 88, .45) !important;
+}
+
+html body .prestige-lock {
+  display: inline-grid !important;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(145deg, #7d7aff, #0a84ff);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 10px 24px rgba(10, 132, 255, .35);
+}
+
+html body .prestige-lock .ui-icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* ---------- Hôtel des ventes ---------- */
+html body .market-tabs {
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .35);
+  border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow: inset 0 1px 2px rgba(20, 20, 60, .06);
+}
+
+html body .market-tabs button {
+  box-shadow: none !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--lg-ink-2) !important;
+}
+
+html body .market-tabs button.active {
+  color: var(--lg-ink) !important;
+  background: rgba(255, 255, 255, .92) !important;
+  border-color: rgba(255, 255, 255, 1) !important;
+  box-shadow: 0 4px 14px rgba(40, 30, 110, .16), inset 0 1px 0 #fff !important;
+  text-shadow: none !important;
+}
+
+html body .market-balance strong,
+html body .ah-prices .ah-buyout {
+  color: var(--lg-green-ink) !important;
+}
+
+html body .market-message {
+  color: var(--lg-accent) !important;
+}
+
+html body .ah-flag {
+  color: var(--lg-accent) !important;
+  background: rgba(10, 132, 255, .12) !important;
+}
+
+html body .ah-flag.win {
+  color: #fff !important;
+  background: linear-gradient(135deg, #34c759, #30d158) !important;
+}
+
+/* ---------- Toasts ---------- */
+html body .toast {
+  border-radius: 20px !important;
+  border-left: 1px solid var(--lg-edge) !important;
+  padding: 12px 16px 12px 18px !important;
+}
+
+html body .toast::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--lg-accent);
+}
+
+html body .toast.income::before { background: var(--lg-green); }
+html body .toast.level::before { background: var(--lg-orange); }
+
+html body .toast {
+  position: relative;
+}
+
+html body .toast span {
+  color: var(--lg-ink-2) !important;
+}
+
+html body .toast b {
+  color: var(--lg-green-ink) !important;
+}
+
+/* ---------- Chargement ---------- */
+html body .loading {
+  color: var(--lg-ink) !important;
+  background: rgba(238, 240, 251, .55) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  font-weight: 700;
+}
+
+/* ---------- Apparition des vues ---------- */
+@keyframes lgFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes lgPop {
+  0% { opacity: 0; transform: scale(.92) translateY(18px); }
+  100% { opacity: 1; transform: none; }
+}
+
+html body .view-panel.active {
+  animation: lgPanel 420ms var(--lg-spring) both !important;
+}
+
+@keyframes lgPanel {
+  from { opacity: 0; transform: translateY(16px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Barres de défilement fines ---------- */
+html body * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 60, 67, .28) transparent;
+}
+
+/* ---------- Mobile : moins de flou pour garder la fluidité ---------- */
+@media (max-width: 760px) {
+  :root {
+    --lg-blur: blur(18px) saturate(170%);
+  }
+
+  html body::before {
+    animation: none !important;
+  }
+}
+
+html body .reveal-burst {
+  opacity: .35 !important;
+  mix-blend-mode: soft-light;
+}
+
+html body #revealOverlay.is-summary {
+  background:
+    radial-gradient(60% 60% at 50% 40%, rgba(255, 255, 255, .25), transparent 70%),
+    rgba(18, 16, 48, .5) !important;
+}

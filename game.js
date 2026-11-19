@@ -55,39 +55,39 @@ const MAX_PRESTIGE = 100;
 const SLEEVE_GAIN_DIVISOR = 24;
 const PRESTIGE_REQUIRED_LEVEL = 50;
 const ACHIEVEMENT_DEFINITIONS = [
-  { id: "first_booster", tier: "Débutant", medal: "🥉", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "500€" },
-  { id: "novice_collector", tier: "Débutant", medal: "🥉", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
-  { id: "first_trade", tier: "Débutant", medal: "🥉", title: "Premier Trade", description: "Réaliser 1 échange", reward: "1 000€" },
-  { id: "first_duplicate", tier: "Débutant", medal: "🥉", title: "Premier Doublon", description: "Obtenir une carte déjà possédée", reward: "250€" },
-  { id: "collector_100", tier: "Collection", medal: "🥈", title: "Collectionneur", description: "100 cartes différentes" },
-  { id: "archivist_250", tier: "Collection", medal: "🥈", title: "Archiviste", description: "250 cartes différentes" },
-  { id: "museum_500", tier: "Collection", medal: "🥈", title: "Musée Pokémon", description: "500 cartes différentes" },
-  { id: "master_collector_1000", tier: "Collection", medal: "🥇", title: "Maître Collectionneur", description: "1000 cartes différentes" },
-  { id: "catch_them_all", tier: "Collection", medal: "🏆", title: "Attrapez-les toutes", description: "Débloquer toutes les cartes du jeu" },
-  { id: "series_complete", tier: "Séries", medal: "🥈", title: "Série Terminée", description: "Compléter une série à 100%", reward: "Booster x10 gratuit + badge de série" },
-  { id: "series_legend", tier: "Séries", medal: "🏆", title: "Légende de la Série", description: "Série complétée à 100% avec uniquement PSA 10" },
-  { id: "first_psa10", tier: "PSA", medal: "🥉", title: "Premier PSA 10", description: "Obtenir un PSA 10" },
-  { id: "psa10_10", tier: "PSA", medal: "🥈", title: "Amateur de PSA", description: "10 PSA 10" },
-  { id: "psa10_100", tier: "PSA", medal: "🥇", title: "Expert PSA", description: "100 PSA 10" },
-  { id: "psa10_1000", tier: "PSA", medal: "🏆", title: "Dieu du Grading", description: "1000 PSA 10" },
-  { id: "money_10k", tier: "Argent", medal: "🥉", title: "Premiers gains", description: "Posséder 10 000€" },
-  { id: "money_100k", tier: "Argent", medal: "🥈", title: "Investisseur", description: "Posséder 100 000€" },
-  { id: "money_1m", tier: "Argent", medal: "🥇", title: "Millionnaire", description: "Posséder 1M€" },
-  { id: "money_1b", tier: "Argent", medal: "🏆", title: "Milliardaire", description: "Posséder 1B€" },
-  { id: "first_sleeve", tier: "Sleeve", medal: "🥉", title: "Première Sleeve", description: "Équiper une carte" },
-  { id: "sleeve_full_20", tier: "Sleeve", medal: "🥈", title: "Salle d'exposition", description: "Remplir les 20 sleeves" },
-  { id: "prestige_1", tier: "Sleeve", medal: "🥇", title: "Prestige I", description: "Premier prestige" },
-  { id: "prestige_10", tier: "Sleeve", medal: "🥇", title: "Prestige X", description: "Prestige 10" },
-  { id: "prestige_100", tier: "Sleeve", medal: "🏆", title: "Prestige C", description: "Prestige 100" },
-  { id: "lucky_500", tier: "Chance", medal: "🍀", title: "Chanceux", description: "Ouvrir une carte à plus de 500€" },
-  { id: "lucky_2000", tier: "Chance", medal: "🍀", title: "Très Chanceux", description: "Ouvrir une carte à plus de 2 000€" },
-  { id: "jackpot_10000", tier: "Chance", medal: "🍀", title: "Jackpot", description: "Ouvrir une carte à plus de 10 000€" },
-  { id: "miracle", tier: "Chance", medal: "💎", title: "Miracle", description: "Drop inférieur à 0,001%" },
-  { id: "addict_1000", tier: "Secrets", medal: "🎰", title: "Addict", description: "Ouvrir 1000 boosters" },
-  { id: "no_life_30", tier: "Secrets", medal: "💤", title: "No Life", description: "Se connecter 30 jours de suite" },
-  { id: "sleeve_1m", tier: "Secrets", medal: "📈", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux Sleeves" },
-  { id: "tcg_king", tier: "Secrets", medal: "👑", title: "Roi du TCG", description: "Obtenir tous les autres succès" },
-  { id: "ultimate_collector", tier: "Ultime", medal: "👑", title: "Le Collectionneur Ultime", description: "Toutes les cartes, toutes les séries, Prestige 100, 1000 PSA 10, 1000 victoires Booster Battle", reward: "Nom en or, cadre arc-en-ciel permanent, titre exclusif affiché partout" }
+  { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "500€" },
+  { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
+  { id: "first_trade", tier: "Débutant", medal: "bronze", title: "Premier Trade", description: "Réaliser 1 échange", reward: "1 000€" },
+  { id: "first_duplicate", tier: "Débutant", medal: "bronze", title: "Premier Doublon", description: "Obtenir une carte déjà possédée", reward: "250€" },
+  { id: "collector_100", tier: "Collection", medal: "silver", title: "Collectionneur", description: "100 cartes différentes" },
+  { id: "archivist_250", tier: "Collection", medal: "silver", title: "Archiviste", description: "250 cartes différentes" },
+  { id: "museum_500", tier: "Collection", medal: "silver", title: "Musée Pokémon", description: "500 cartes différentes" },
+  { id: "master_collector_1000", tier: "Collection", medal: "gold", title: "Maître Collectionneur", description: "1000 cartes différentes" },
+  { id: "catch_them_all", tier: "Collection", medal: "trophy", title: "Attrapez-les toutes", description: "Débloquer toutes les cartes du jeu" },
+  { id: "series_complete", tier: "Séries", medal: "silver", title: "Série Terminée", description: "Compléter une série à 100%", reward: "Booster x10 gratuit + badge de série" },
+  { id: "series_legend", tier: "Séries", medal: "trophy", title: "Légende de la Série", description: "Série complétée à 100% avec uniquement PSA 10" },
+  { id: "first_psa10", tier: "PSA", medal: "bronze", title: "Premier PSA 10", description: "Obtenir un PSA 10" },
+  { id: "psa10_10", tier: "PSA", medal: "silver", title: "Amateur de PSA", description: "10 PSA 10" },
+  { id: "psa10_100", tier: "PSA", medal: "gold", title: "Expert PSA", description: "100 PSA 10" },
+  { id: "psa10_1000", tier: "PSA", medal: "trophy", title: "Dieu du Grading", description: "1000 PSA 10" },
+  { id: "money_10k", tier: "Argent", medal: "bronze", title: "Premiers gains", description: "Posséder 10 000€" },
+  { id: "money_100k", tier: "Argent", medal: "silver", title: "Investisseur", description: "Posséder 100 000€" },
+  { id: "money_1m", tier: "Argent", medal: "gold", title: "Millionnaire", description: "Posséder 1M€" },
+  { id: "money_1b", tier: "Argent", medal: "trophy", title: "Milliardaire", description: "Posséder 1B€" },
+  { id: "first_sleeve", tier: "Sleeve", medal: "bronze", title: "Première Sleeve", description: "Équiper une carte" },
+  { id: "sleeve_full_20", tier: "Sleeve", medal: "silver", title: "Salle d'exposition", description: "Remplir les 20 sleeves" },
+  { id: "prestige_1", tier: "Sleeve", medal: "gold", title: "Prestige I", description: "Premier prestige" },
+  { id: "prestige_10", tier: "Sleeve", medal: "gold", title: "Prestige X", description: "Prestige 10" },
+  { id: "prestige_100", tier: "Sleeve", medal: "trophy", title: "Prestige C", description: "Prestige 100" },
+  { id: "lucky_500", tier: "Chance", medal: "luck", title: "Chanceux", description: "Ouvrir une carte à plus de 500€" },
+  { id: "lucky_2000", tier: "Chance", medal: "luck", title: "Très Chanceux", description: "Ouvrir une carte à plus de 2 000€" },
+  { id: "jackpot_10000", tier: "Chance", medal: "luck", title: "Jackpot", description: "Ouvrir une carte à plus de 10 000€" },
+  { id: "miracle", tier: "Chance", medal: "diamond", title: "Miracle", description: "Drop inférieur à 0,001%" },
+  { id: "addict_1000", tier: "Secrets", medal: "cards", title: "Addict", description: "Ouvrir 1000 boosters" },
+  { id: "no_life_30", tier: "Secrets", medal: "moon", title: "No Life", description: "Se connecter 30 jours de suite" },
+  { id: "sleeve_1m", tier: "Secrets", medal: "chart", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux Sleeves" },
+  { id: "tcg_king", tier: "Secrets", medal: "crown", title: "Roi du TCG", description: "Obtenir tous les autres succès" },
+  { id: "ultimate_collector", tier: "Ultime", medal: "crown", title: "Le Collectionneur Ultime", description: "Toutes les cartes, toutes les séries, Prestige 100, 1000 PSA 10, 1000 victoires Booster Battle", reward: "Nom en or, cadre arc-en-ciel permanent, titre exclusif affiché partout" }
 ];
 
 // Ajuste globalement les taux de drop (pondérations) :
@@ -468,6 +468,33 @@ function nextFrame(callback) {
   };
   window.requestAnimationFrame(run);
   window.setTimeout(run, 120);
+}
+
+/* Icones vectorielles (style SF Symbols) a la place des emojis */
+const ICON_PATHS = {
+  check: '<path d="M5 12.5l4.2 4.2L19 7"/>',
+  cross: '<path d="M7 7l10 10M17 7L7 17"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>',
+  medal: '<circle cx="12" cy="14.5" r="5.5"/><path d="M8.5 3.5L10.5 9M15.5 3.5L13.5 9"/><path d="M12 12.3l.8 1.6 1.7.2-1.3 1.2.4 1.7-1.6-.9-1.6.9.4-1.7-1.3-1.2 1.7-.2z" fill="currentColor" stroke="none"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/>',
+  luck: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  diamond: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L8 9l4 11 4-11-1.5-5"/>',
+  cards: '<rect x="4" y="6" width="11" height="15" rx="2"/><path d="M9 3.5h9a2 2 0 0 1 2 2V17"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+  chart: '<path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/><path d="M15 7h4v4"/>',
+  crown: '<path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z"/><path d="M6 20h12"/>',
+  star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/>'
+};
+const MEDAL_ICON = { bronze: "medal", silver: "medal", gold: "medal" };
+
+function icon(name, extraClass = "") {
+  const path = ICON_PATHS[name] || ICON_PATHS.star;
+  return `<svg class="ui-icon icon-${name} ${extraClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
+function medalIcon(medal) {
+  return `<span class="medal-badge medal-${medal}">${icon(MEDAL_ICON[medal] || medal)}</span>`;
 }
 
 const staticMemo = new Map();
@@ -1532,7 +1559,7 @@ function showCardInfo(card, options = {}) {
   const psaRows = psaCompletionForCard(card.id).map((grade) => `
     <tr>
       <td>${grade.label}</td>
-      <td>${grade.owned ? "✔️" : "❌"}</td>
+      <td><span class="psa-owned ${grade.owned ? "yes" : "no"}">${icon(grade.owned ? "check" : "cross")}</span></td>
     </tr>
   `).join("");
   const psaOwned = totalOwnedPsa();
@@ -3892,7 +3919,7 @@ function renderRevealCard(itemOrCard, finalCard) {
       <div class="big-card-frame">
         ${cardImage(card) ? imageTag(card) : `<div class="big-missing">${card.name}</div>`}
       </div>
-      <div class="stars">${"★".repeat(stars)}</div>
+      <div class="stars">${icon("star").repeat(stars)}</div>
       <div class="variant-badge">${item.replacedWorst ? `Meilleur exemplaire gardé • ancien vendu +${money(item.autoSoldValue)}` : item.autoSold ? `Doublon vendu auto +${money(item.autoSoldValue)}` : `${card.rarity} • ${psa.label}`}</div>
     </div>
   `;
@@ -4608,7 +4635,7 @@ function renderSleeves() {
   ensureSleeves();
   const hourly = totalSleeveHourlyGain();
   if (ui.sleeveStatus) ui.sleeveStatus.textContent = `Prestige ${state.prestige}/${MAX_PRESTIGE}`;
-  if (ui.sleeveIncome) ui.sleeveIncome.textContent = `${money(hourly)}/h`;
+  if (ui.sleeveIncome) ui.sleeveIncome.textContent = `${creditMoney(hourly)}/h`;
   if (ui.sleevePrestige) {
     ui.sleevePrestige.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })} passif • ${sleeveSlotCount()} sleeves`;
   }
@@ -4642,7 +4669,7 @@ function renderPrestige() {
   const cost = prestigeCost();
   const nextMultiplier = maxed ? prestigePassiveMultiplier() : 1 + (state.prestige + 1) * 0.25;
   if (ui.prestigeStatus) ui.prestigeStatus.textContent = ready ? `Prestige ${state.prestige}/${MAX_PRESTIGE}` : `Niveau ${PRESTIGE_REQUIRED_LEVEL} requis`;
-  if (ui.prestigeLock) ui.prestigeLock.textContent = ready ? "✓" : "🔒";
+  if (ui.prestigeLock) ui.prestigeLock.innerHTML = icon(ready ? "unlock" : "lock");
   if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
   if (ui.prestigeDescription) {
     ui.prestigeDescription.textContent = ready
@@ -4762,7 +4789,7 @@ function renderAchievements(options = {}) {
         const claimed = state.claimedAchievements.has(item.id);
         return `
           <article class="achievement-card ${done ? "done" : ""}">
-            <b>${item.medal}</b>
+            ${medalIcon(item.medal)}
             <div>
               <strong>${item.title}</strong>
               <span>${item.description}</span>
@@ -5137,50 +5164,102 @@ function goDormant() {
   document.body.appendChild(overlay);
 }
 
-/* ===================== Effet 3D au survol (boosters / cartes) ===================== */
+/* ===================== Effet 3D holographique au survol (boosters / cartes) ===================== */
+// Chaque element suit la souris avec un ressort (lissage), et les cartes recoivent un reflet holo.
 
-const TILT_SELECTOR = ".pack-card, .open-pack, .owned-card, .possible-card, .market-card, .sleeve-card, .summary-card, .upgrade-card";
-const tiltState = { el: null, x: 0, y: 0, frame: 0 };
+const TILT_TARGETS = [
+  { selector: ".detail-card-frame, .big-card-frame", strength: 26, glare: true, scale: 1.04 },
+  { selector: ".pack-card, .open-pack", strength: 18, glare: false, scale: 1.05 },
+  { selector: ".owned-card, .possible-card, .summary-card, .upgrade-card, .sleeve-card, .market-art, .market-sell-preview", strength: 16, glare: true, scale: 1.08 },
+  { selector: ".market-card, .sleeve-slot, .achievement-card, .collection-card", strength: 5, glare: false, scale: 1.01 }
+];
+const TILT_SELECTOR = TILT_TARGETS.map((target) => target.selector).join(", ");
+const tilts = new Map();
+let tiltFrame = 0;
 
-function applyTilt() {
-  tiltState.frame = 0;
-  const el = tiltState.el;
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const px = clamp((tiltState.x - rect.left) / rect.width, 0, 1);
-  const py = clamp((tiltState.y - rect.top) / rect.height, 0, 1);
-  const strength = el.classList.contains("pack-card") || el.classList.contains("open-pack") ? 16 : 10;
-  el.style.setProperty("--rx", `${((0.5 - py) * strength).toFixed(2)}deg`);
-  el.style.setProperty("--ry", `${((px - 0.5) * strength).toFixed(2)}deg`);
-  el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
-  el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+function tiltConfig(el) {
+  return TILT_TARGETS.find((target) => el.matches(target.selector)) || TILT_TARGETS[2];
 }
 
-function resetTilt(el) {
-  if (!el) return;
-  el.classList.remove("is-tilting");
-  el.style.removeProperty("--rx");
-  el.style.removeProperty("--ry");
+function ensureGlare(el) {
+  if (el.querySelector(":scope > .holo-glare")) return;
+  const glare = document.createElement("span");
+  glare.className = "holo-glare";
+  glare.setAttribute("aria-hidden", "true");
+  el.appendChild(glare);
+}
+
+function tiltLoop() {
+  tiltFrame = 0;
+  let moving = false;
+  tilts.forEach((entry, el) => {
+    entry.x += (entry.tx - entry.x) * 0.16;
+    entry.y += (entry.ty - entry.y) * 0.16;
+    entry.s += (entry.ts - entry.s) * 0.18;
+    const settled = Math.abs(entry.tx - entry.x) < 0.001 && Math.abs(entry.ty - entry.y) < 0.001 && Math.abs(entry.ts - entry.s) < 0.001;
+    const { strength } = entry.config;
+    el.style.setProperty("--rx", `${(-entry.y * strength).toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${(entry.x * strength).toFixed(2)}deg`);
+    el.style.setProperty("--ts", entry.s.toFixed(4));
+    el.style.setProperty("--mx", `${((entry.x + 0.5) * 100).toFixed(1)}%`);
+    el.style.setProperty("--my", `${((entry.y + 0.5) * 100).toFixed(1)}%`);
+    el.style.setProperty("--hyp", Math.min(1, Math.hypot(entry.x, entry.y) * 2).toFixed(3));
+    if (settled && !entry.active) {
+      el.classList.remove("is-tilting");
+      ["--rx", "--ry", "--ts", "--mx", "--my", "--hyp"].forEach((name) => el.style.removeProperty(name));
+      tilts.delete(el);
+    } else {
+      moving = true;
+    }
+  });
+  if (moving) tiltFrame = window.requestAnimationFrame(tiltLoop);
+}
+
+function kickTilt() {
+  if (!tiltFrame) tiltFrame = window.requestAnimationFrame(tiltLoop);
 }
 
 function setupTilt() {
-  if (window.matchMedia?.("(hover: none)").matches) return;
+  let current = null;
+  const release = (el) => {
+    const entry = el && tilts.get(el);
+    if (!entry) return;
+    entry.active = false;
+    entry.tx = 0;
+    entry.ty = 0;
+    entry.ts = 1;
+    kickTilt();
+  };
   document.addEventListener("pointermove", (event) => {
-    const el = event.target.closest?.(TILT_SELECTOR);
-    if (el !== tiltState.el) {
-      resetTilt(tiltState.el);
-      tiltState.el = el;
-      if (el) el.classList.add("is-tilting");
+    const el = event.target.closest?.(TILT_SELECTOR) || null;
+    if (el !== current) {
+      release(current);
+      current = el;
     }
     if (!el) return;
-    tiltState.x = event.clientX;
-    tiltState.y = event.clientY;
-    if (!tiltState.frame) tiltState.frame = window.requestAnimationFrame(applyTilt);
+    let entry = tilts.get(el);
+    if (!entry) {
+      const config = tiltConfig(el);
+      entry = { x: 0, y: 0, s: 1, tx: 0, ty: 0, ts: 1, config, active: true };
+      tilts.set(el, entry);
+      if (config.glare) ensureGlare(el);
+      el.classList.add("is-tilting");
+    }
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    entry.active = true;
+    entry.tx = clamp((event.clientX - rect.left) / rect.width, 0, 1) - 0.5;
+    entry.ty = clamp((event.clientY - rect.top) / rect.height, 0, 1) - 0.5;
+    entry.ts = entry.config.scale;
+    kickTilt();
   }, { passive: true });
   document.addEventListener("pointerleave", () => {
-    resetTilt(tiltState.el);
-    tiltState.el = null;
+    release(current);
+    current = null;
+  });
+  document.addEventListener("pointercancel", () => {
+    release(current);
+    current = null;
   });
 }
 
@@ -6204,40 +6283,6 @@ document.addEventListener("keydown", (event) => {
   if (tag === "input" || tag === "textarea" || tag === "select") return;
   event.preventDefault();
   revealNextFullScreen();
-});
-
-ui.revealStage?.addEventListener("pointermove", (event) => {
-  const frame = event.target.closest(".big-card-frame");
-  if (!frame) return;
-  const rect = frame.getBoundingClientRect();
-  const x = (event.clientX - rect.left) / rect.width - 0.5;
-  const y = (event.clientY - rect.top) / rect.height - 0.5;
-  frame.style.setProperty("--tilt-x", `${(-y * 10).toFixed(2)}deg`);
-  frame.style.setProperty("--tilt-y", `${(x * 12).toFixed(2)}deg`);
-});
-
-ui.revealStage?.addEventListener("pointerleave", () => {
-  ui.revealStage.querySelectorAll(".big-card-frame").forEach((frame) => {
-    frame.style.setProperty("--tilt-x", "0deg");
-    frame.style.setProperty("--tilt-y", "0deg");
-  });
-});
-
-ui.cardModal?.addEventListener("pointermove", (event) => {
-  const frame = event.target.closest(".detail-card-frame");
-  if (!frame) return;
-  const rect = frame.getBoundingClientRect();
-  const x = (event.clientX - rect.left) / rect.width - 0.5;
-  const y = (event.clientY - rect.top) / rect.height - 0.5;
-  frame.style.setProperty("--tilt-x", `${(-y * 9).toFixed(2)}deg`);
-  frame.style.setProperty("--tilt-y", `${(x * 11).toFixed(2)}deg`);
-});
-
-ui.cardModal?.addEventListener("pointerleave", () => {
-  ui.cardModal.querySelectorAll(".detail-card-frame").forEach((frame) => {
-    frame.style.setProperty("--tilt-x", "0deg");
-    frame.style.setProperty("--tilt-y", "0deg");
-  });
 });
 
 ui.crashButton?.addEventListener("click", () => {

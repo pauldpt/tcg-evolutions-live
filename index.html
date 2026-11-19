@@ -7,7 +7,8 @@
     <meta name="theme-color" content="#1888ff" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=ah-20261118" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261119" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261119" />
   </head>
   <body>
     <main class="app-shell">
@@ -273,7 +274,7 @@
         </header>
         <div class="prestige-layout">
           <section class="prestige-card">
-            <span class="prestige-lock" id="prestigeLock">🔒</span>
+            <span class="prestige-lock" id="prestigeLock"></span>
             <h3 id="prestigeTitle">Prestige disponible au niveau 50</h3>
             <p id="prestigeDescription">Le Prestige remet ton niveau, ton XP, ta collection et tes sleeves à zéro, puis augmente définitivement les gains passifs des Sleeves.</p>
             <div class="prestige-stats">
@@ -376,21 +377,21 @@
 
     <div id="cardModal" class="card-modal hidden">
       <div class="modal-card">
-        <button id="closeModal" type="button">×</button>
+        <button id="closeModal" type="button" aria-label="Fermer"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
         <div id="modalContent"></div>
       </div>
     </div>
 
     <div id="sleevePicker" class="card-modal hidden">
       <div class="modal-card sleeve-picker-card">
-        <button id="closeSleevePicker" type="button">×</button>
+        <button id="closeSleevePicker" type="button" aria-label="Fermer"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
         <h3 id="sleevePickerTitle">Choisir une carte</h3>
         <div id="sleevePickerGrid" class="owned-grid sleeve-picker-grid"></div>
       </div>
     </div>
 
     <div id="revealOverlay" class="reveal-overlay hidden">
-      <button id="closeReveal" class="close-reveal" type="button" aria-label="Fermer l'ouverture">×</button>
+      <button id="closeReveal" class="close-reveal" type="button" aria-label="Fermer l'ouverture"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
       <div class="reveal-burst"></div>
       <div id="revealCounter" class="reveal-counter">1/10</div>
       <div id="revealStage" class="reveal-stage"></div>
@@ -402,6 +403,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=ah-20261118" defer></script>
+    <script src="game.js?v=glass-20261119" defer></script>
   </body>
 </html>
