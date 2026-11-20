@@ -61,7 +61,7 @@ const PRESTIGE_REQUIRED_LEVEL = 50;
 const ACHIEVEMENT_DEFINITIONS = [
   { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "500€" },
   { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
-  { id: "first_trade", tier: "Débutant", medal: "bronze", title: "Premier Trade", description: "Réaliser 1 échange", reward: "1 000€" },
+  { id: "first_trade", tier: "Débutant", medal: "bronze", title: "Premier deal", description: "Vendre ou acheter une carte à l'Hôtel des ventes", reward: "1 000€" },
   { id: "first_duplicate", tier: "Débutant", medal: "bronze", title: "Premier Doublon", description: "Obtenir une carte déjà possédée", reward: "250€" },
   { id: "collector_100", tier: "Collection", medal: "silver", title: "Collectionneur", description: "100 cartes différentes" },
   { id: "archivist_250", tier: "Collection", medal: "silver", title: "Archiviste", description: "250 cartes différentes" },
@@ -128,7 +128,7 @@ const UPGRADE_BASE_CHANCE = {
   10: 0.12
 };
 const UPGRADE_RENDER_LIMIT = 80;
-const UPGRADE_ANIMATION_MS = 3200;
+const UPGRADE_ANIMATION_MS = 3600;
 const UPGRADE_RESULT_HOLD_MS = 2400;
 const PACK_COLOR_ORDER = ["slate", "white", "blue", "cyan", "green", "yellow", "purple", "pink", "rainbow", "gold"];
 
@@ -1816,22 +1816,45 @@ function renderRarityLab() {
   if (!ui.variantUpgradeGrid || !ui.economyUpgradeGrid) return;
   const totalLevels = ECONOMY_UPGRADES.reduce((sum, item) => sum + economyLevel(item.id), 0);
   if (ui.rarityLabStatus) ui.rarityLabStatus.textContent = `${creditMoney(state.coins)} • ${totalLevels} niveaux`;
+  const maxDrop = Math.max(...PSA_GRADES.map((grade) => grade.dropRate));
+  const exampleValue = 10;
   ui.variantUpgradeGrid.innerHTML = `
-    <article class="lab-upgrade-card psa-rate-card">
-      <div class="lab-rarity-preview psa-logo-preview" aria-hidden="true"><span class="psa-wordmark">PSA</span></div>
-      <div>
-        <strong>Table PSA</strong>
-        <small>Les bonus ne modifient plus les drops PSA.</small>
-        <em>PSA 1 à 10 gardent leurs taux de base pour que trade, upgrade et valeur restent lisibles.</em>
+    <div class="psa-explain">
+      <div class="psa-explain-head">
+        <span class="psa-wordmark">PSA</span>
+        <div>
+          <strong>C'est quoi le PSA ?</strong>
+          <p>Chaque carte que tu tires reçoit une <b>note d'état de 1 à 10</b>, comme les vraies cartes gradées. Plus la note est haute, plus la carte vaut cher.</p>
+        </div>
       </div>
-    </article>
-    ${PSA_GRADES.map((grade) => `
-      <article class="psa-rate-row">
-        <b>${grade.label}</b>
-        <span>Prix ${Math.round(grade.multiplier * 100)}%</span>
-        <span>Drop ${grade.dropRate}%</span>
-      </article>
-    `).join("")}
+      <div class="psa-explain-example">
+        <span>Exemple : une carte à <b>${creditMoney(exampleValue)}</b></span>
+        <span>PSA 1 → <b>${creditMoney(exampleValue * psaById("psa1").multiplier)}</b></span>
+        <span>PSA 6 → <b>${creditMoney(exampleValue)}</b></span>
+        <span>PSA 10 → <b>${creditMoney(exampleValue * psaById("psa10").multiplier)}</b></span>
+      </div>
+    </div>
+    <div class="psa-table" role="table" aria-label="Table des grades PSA">
+      <div class="psa-table-head" role="row">
+        <span role="columnheader">Note</span>
+        <span role="columnheader">Valeur de la carte</span>
+        <span role="columnheader">Chance de l'obtenir</span>
+      </div>
+      ${PSA_GRADES.map((grade) => `
+        <div class="psa-table-row" role="row">
+          <span class="psa-grade-chip psa-chip-${grade.color}" role="cell">${grade.label}</span>
+          <span class="psa-bar-cell" role="cell">
+            <span class="psa-bar psa-bar-value"><i style="width:${(grade.multiplier / 1.4 * 100).toFixed(0)}%"></i></span>
+            <b>x${grade.multiplier.toLocaleString("fr-FR")}</b>
+          </span>
+          <span class="psa-bar-cell" role="cell">
+            <span class="psa-bar psa-bar-drop"><i style="width:${(grade.dropRate / maxDrop * 100).toFixed(0)}%"></i></span>
+            <b>${grade.dropRate} %</b>
+          </span>
+        </div>
+      `).join("")}
+    </div>
+    <p class="psa-footnote">En Upgrade, la nouvelle carte garde la note PSA de la carte sacrifiée. À l'Hôtel des ventes, la note est affichée sur chaque annonce.</p>
   `;
   ui.economyUpgradeGrid.innerHTML = ECONOMY_UPGRADES.map((upgrade) => {
     const level = economyLevel(upgrade.id);
@@ -2221,13 +2244,28 @@ function renderUpgrade() {
   }).join("") : `<p class="empty">Aucune cible proche trouvée.</p>`;
   if (ui.upgradePreview) {
     ui.upgradePreview.innerHTML = sourceItem ? `
-      <div class="upgrade-duel ${state.upgradeAnimating ? "is-spinning" : ""}">
-        <article>${thumbImageTag(sourceItem.card)}<span>${sourceItem.card.name} • ${psaLabel(sourceItem)}</span></article>
-        <b>x${state.upgradeMultiplier}</b>
-        <article>${selectedTarget ? thumbImageTag(selectedTarget) : ""}<span>${selectedTarget?.name || "Cible"} • ${psaLabel(sourceItem)}</span></article>
+      <div class="upg-pair">
+        <article class="upg-slot is-source">
+          <span class="upg-tag">Tu sacrifies</span>
+          <div class="upg-thumb ${psaVisualClass(sourceItem)}">${thumbImageTag(sourceItem.card)}</div>
+          <strong>${sourceItem.card.name}</strong>
+          <small>${psaLabel(sourceItem)} • ${money(itemFinalValue(sourceItem), sourceItem.card.currency)}</small>
+        </article>
+        <div class="upg-arrow"><b>x${state.upgradeMultiplier}</b>${icon("chart")}</div>
+        <article class="upg-slot is-target ${selectedTarget ? "" : "is-empty"}">
+          <span class="upg-tag">Tu peux gagner</span>
+          <div class="upg-thumb">${selectedTarget ? thumbImageTag(selectedTarget) : ""}</div>
+          <strong>${selectedTarget?.name || "Choisis une cible"}</strong>
+          <small>${selectedTarget ? `${psaLabel(sourceItem)} • ${money(upgradeTargetValue(sourceItem, selectedTarget), selectedTarget.currency)}` : "→ colonne de droite"}</small>
+        </article>
       </div>
-      <strong>${selectedTarget ? `${formatPercent(chance)} de réussite` : "Sélectionne une cible"}</strong>
-      <small class="upgrade-psa-note">La cible récupère exactement le PSA de la carte sacrifiée.</small>
+      <div class="upg-ring" style="--p:${chance.toFixed(4)}">
+        <div class="upg-ring-center">
+          <b>${selectedTarget ? formatPercent(chance) : "—"}</b>
+          <span>de réussite</span>
+        </div>
+      </div>
+      <p class="upg-note">Si ça rate, ta carte est perdue. Si ça passe, tu gagnes la cible avec le même PSA (${psaLabel(sourceItem)}).</p>
     ` : `<p class="empty">Sélectionne une carte de ta collection.</p>`;
   }
   if (ui.upgradeButton) {
@@ -2339,28 +2377,44 @@ function showUpgradeOverlay(sourceItem, target, success, chance) {
   if (!ui.upgradeOverlay || !ui.upgradeOverlayStage) return;
   const source = sourceItem?.card || sourceItem;
   const keptPsa = psaLabel(sourceItem);
+  const arc = chance * 360;
+  // La roue s'arrete dans la zone verte si c'est reussi, dans la zone sombre sinon (marge pour ne pas tomber pile sur le bord).
+  const margin = Math.min(6, arc * 0.15, (360 - arc) * 0.15);
+  const end = success
+    ? margin + Math.random() * Math.max(0.5, arc - margin * 2)
+    : arc + margin + Math.random() * Math.max(0.5, 360 - arc - margin * 2);
   ui.upgradeOverlay.classList.remove("hidden", "is-success", "is-fail");
   ui.upgradeOverlay.classList.add(success ? "is-success" : "is-fail");
   ui.upgradeOverlayStage.innerHTML = `
-    <div class="upgrade-cinema ${success ? "is-success" : "is-fail"}">
-      <div class="upgrade-cinema-burst"></div>
-      <article class="upgrade-cinema-card source-card">
-        ${thumbImageTag(source)}
-        <span class="upgrade-cinema-label">Carte sacrifiée</span>
-        <strong>${source.name}</strong>
-      </article>
-      <article class="upgrade-cinema-card result-card">
-        ${thumbImageTag(success ? target : source)}
-        <span class="upgrade-cinema-label">${success ? "Nouvelle carte" : "Carte perdue"}</span>
-        <strong>${success ? target.name : source.name}</strong>
-        <em>${success ? keptPsa : "PSA perdu"}</em>
-      </article>
-      <div class="upgrade-cinema-status">
-        <b>${success ? "UPGRADE REUSSI" : "UPGRADE RATE"}</b>
-        <span>${formatPercent(chance)} • ${success ? `${target.name} conserve ${keptPsa}` : "la carte est perdue"}</span>
+    <div class="upg-cine ${success ? "is-success" : "is-fail"}" style="--p:${chance.toFixed(4)};--end:${(1440 + end).toFixed(1)}deg">
+      <div class="upg-cine-cards">
+        <article class="upg-cine-card is-source">
+          <div class="upg-cine-thumb ${psaVisualClass(sourceItem)}">${thumbImageTag(source)}</div>
+          <strong>${source.name}</strong>
+          <small>${keptPsa} • ${money(itemFinalValue(sourceItem), source.currency)}</small>
+        </article>
+        <div class="upg-cine-ring">
+          <div class="upg-cine-needle"><i></i></div>
+          <div class="upg-cine-center">
+            <b>${formatPercent(chance)}</b>
+            <span>de chance</span>
+          </div>
+        </div>
+        <article class="upg-cine-card is-target">
+          <div class="upg-cine-thumb">${thumbImageTag(target)}</div>
+          <strong>${target.name}</strong>
+          <small>${keptPsa} • ${money(upgradeTargetValue(sourceItem, target), target.currency)}</small>
+        </article>
+      </div>
+      <div class="upg-cine-result">
+        <b>${success ? "UPGRADE RÉUSSI" : "UPGRADE RATÉ"}</b>
+        <span>${success ? `${escapeAttr(target.name)} rejoint ta collection en ${keptPsa}` : `${escapeAttr(source.name)} est perdue`}</span>
       </div>
     </div>
   `;
+  if (success) {
+    nextFrame(() => nextFrame(() => window.setTimeout(() => packBurst(ui.upgradeOverlayStage.querySelector(".upg-cine-card.is-target")), 3100)));
+  }
 }
 
 function hideUpgradeOverlay() {
@@ -2389,7 +2443,9 @@ function runUpgrade() {
   removeItemsByUid(entry, new Set([sourceItem.uid]));
   if (success) addToBinder({ card: target, psa: sourceItem.psa, finish: sourceItem.finish });
   flushSave();
-  window.setTimeout(() => {
+  // Les minuteurs demarrent apres le premier affichage de l'animation: le rendu ci-dessus peut
+  // bloquer un moment, et sinon le resultat s'afficherait trop tard puis la fenetre se fermerait.
+  nextFrame(() => nextFrame(() => window.setTimeout(() => {
     if (success) {
       state.upgradeSourceUid = "";
       state.upgradeTargetId = "";
@@ -2404,8 +2460,8 @@ function runUpgrade() {
     refreshHeavyViews({ skipSelectedCollection: true });
     renderUpgrade();
     saveGame();
-    window.setTimeout(hideUpgradeOverlay, Math.max(480, UPGRADE_RESULT_HOLD_MS - 1500));
-  }, UPGRADE_ANIMATION_MS);
+    window.setTimeout(hideUpgradeOverlay, UPGRADE_RESULT_HOLD_MS);
+  }, UPGRADE_ANIMATION_MS)));
 }
 
 async function createTradeOffer() {
@@ -4676,6 +4732,49 @@ function unlockIncubator() {
   saveGame();
 }
 
+// Pose automatiquement les cartes qui rapportent le plus dans les incubateurs disponibles.
+function autoEquipIncubators() {
+  ensureSleeves();
+  accrueSleeveIncome(Date.now());
+  const candidates = [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => itemFinalValue(item) > 0)
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
+  const used = new Set();
+  const picked = [];
+  for (const item of candidates) {
+    const key = `${item.card.id}:${psaById(item.psa).id}`;
+    if (used.has(key)) continue;
+    used.add(key);
+    picked.push(item);
+    if (picked.length >= state.sleeves.length) break;
+  }
+  const before = state.sleeves.map((slot) => slot.itemUid).join("|");
+  // Les incubateurs gardent leur niveau: la meilleure carte va dans le meilleur niveau.
+  const order = state.sleeves.map((slot, index) => index).sort((a, b) => state.sleeves[b].level - state.sleeves[a].level || a - b);
+  order.forEach((slotIndex, rank) => {
+    const slot = state.sleeves[slotIndex];
+    const item = picked[rank];
+    slot.cardId = item ? item.card.id : "";
+    slot.itemUid = item ? item.uid : "";
+  });
+  const changed = before !== state.sleeves.map((slot) => slot.itemUid).join("|");
+  state.tradeSelected = state.tradeSelected.filter((uid) => !state.sleeves.some((slot) => slot.itemUid === uid));
+  touchBinder();
+  renderSleeves();
+  if (changed) {
+    ui.sleeveGrid?.querySelectorAll(".incubator.filled").forEach((box) => {
+      box.classList.remove("is-collected");
+      void box.offsetWidth;
+      box.classList.add("is-collected");
+    });
+    showToast(`<strong>Incubateurs optimisés</strong><span>Tes meilleures cartes produisent maintenant <b>${incubatorRate(totalSleeveHourlyGain())}</b>.</span>`, { kind: "income" });
+    saveGame();
+  } else {
+    showToast("<strong>Déjà optimal</strong><span>Tes meilleures cartes sont déjà posées.</span>");
+  }
+}
+
 function removeFromIncubator(index) {
   const slot = state.sleeves[index];
   if (!slot?.cardId) return;
@@ -4698,7 +4797,7 @@ function updateIncubatorCounters() {
   ui.sleeveGrid.querySelectorAll("[data-inc-stored]").forEach((el) => {
     const slot = state.sleeves[Number(el.dataset.incStored)];
     const stored = Number(slot?.stored) || 0;
-    el.textContent = `+${creditMoney(Math.floor(stored * 100) / 100)}`;
+    el.textContent = incubatorStoredLabel(stored);
     const box = el.closest(".incubator");
     if (box) {
       const full = stored >= incubatorCapacity(slot) - 0.005 && stored > 0;
@@ -4863,6 +4962,12 @@ function upgradeSleeve(slotIndex) {
   saveGame();
 }
 
+function incubatorStoredLabel(stored) {
+  const value = Math.max(0, Number(stored) || 0);
+  if (value < 1) return `+${value.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €`;
+  return `+${creditMoney(Math.floor(value * 100) / 100)}`;
+}
+
 function incubatorRate(hourly) {
   if (hourly / 60 >= 0.01) return `${creditMoney(hourly / 60)}/min`;
   return `${creditMoney(hourly)}/h`;
@@ -4897,7 +5002,7 @@ function renderSleeves() {
     const canUpgrade = card && slot.level < MAX_SLEEVE_LEVEL;
     return `
       <article class="incubator tier-${tier} ${card ? "filled" : "empty"} ${full ? "is-full" : ""}" data-incubator="${index}" style="--fill:${card ? Math.min(1, stored / Math.max(0.01, cap)).toFixed(3) : 0};--i:${index}">
-        <div class="inc-bubble" ${card || stored > 0 ? "" : "hidden"}><b data-inc-stored="${index}">+${creditMoney(Math.floor(stored * 100) / 100)}</b><span class="inc-full-tag">PLEIN</span></div>
+        <div class="inc-bubble" ${card || stored > 0 ? "" : "hidden"}><b data-inc-stored="${index}">${incubatorStoredLabel(stored)}</b><span class="inc-full-tag">PLEIN</span></div>
         <button type="button" class="inc-dome" data-inc-${card || stored >= 0.01 ? "collect" : "pick"}="${index}" aria-label="${card ? `Récupérer l'argent de ${escapeAttr(card.name)}` : "Poser une carte"}">
           <span class="inc-glow" aria-hidden="true"></span>
           <span class="inc-beam" aria-hidden="true"></span>
@@ -4911,10 +5016,12 @@ function renderSleeves() {
         </div>
         <div class="inc-actions">
           <button type="button" class="ghost-button" data-inc-pick="${index}">${card ? "Changer" : "Choisir"}</button>
-          ${card ? `<button type="button" class="ghost-button inc-remove" data-inc-remove="${index}" aria-label="Retirer la carte">${icon("cross")}</button>` : ""}
-          ${card ? `<button type="button" class="primary-button" data-inc-upgrade="${index}" title="Améliorer la production" ${!canUpgrade || state.coins < sleeveUpgradeCost(slot) ? "disabled" : ""}>
-            ${slot.level >= MAX_SLEEVE_LEVEL ? "Max" : `${icon("bolt")} ${money(sleeveUpgradeCost(slot))}`}
-          </button>` : ""}
+          ${card ? `<button type="button" class="ghost-button inc-remove" data-inc-remove="${index}" aria-label="Retirer la carte" title="Retirer">${icon("cross")}</button>` : ""}
+        </div>
+        ${card ? `<button type="button" class="inc-level-button" data-inc-upgrade="${index}" ${!canUpgrade || state.coins < sleeveUpgradeCost(slot) ? "disabled" : ""}>
+          ${icon("bolt")}<span>${slot.level >= MAX_SLEEVE_LEVEL ? "Niveau max" : `Niv. ${slot.level + 1} (x${(1 + slot.level * SLEEVE_LEVEL_STEP).toLocaleString("fr-FR")})`}</span>${slot.level >= MAX_SLEEVE_LEVEL ? "" : `<b>${money(sleeveUpgradeCost(slot))}</b>`}
+        </button>` : ""}
+        <div hidden>
         </div>
       </article>
     `;
@@ -5727,6 +5834,7 @@ async function applyAhMine(data) {
     const card = state.cardsById.get(mail.cardId);
     const name = card?.name || "Carte";
     const grade = psaById(mail.psa).label;
+    if (mail.kind === "sold" || mail.kind === "won") state.tradesCompleted += 1;
     if (mail.kind === "sold") {
       addCoins(mail.gold);
       notes.push(`<b>Vendu</b> ${escapeAttr(name)} ${grade} à ${escapeAttr(mail.to || "un joueur")} • +${creditMoney(mail.gold)}`);
@@ -6400,6 +6508,7 @@ ui.sleeveGrid?.addEventListener("click", (event) => {
 });
 
 ui.sleeveCollectAll?.addEventListener("click", collectAllIncubators);
+document.getElementById("sleeveAutoEquip")?.addEventListener("click", autoEquipIncubators);
 
 ui.sleevePickerGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-sleeve-card]");

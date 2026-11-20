@@ -7,8 +7,8 @@
     <meta name="theme-color" content="#1888ff" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=glass-20261120b" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261120b" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261120d" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261120d" />
   </head>
   <body>
     <main class="app-shell">
@@ -258,7 +258,10 @@
               <strong id="sleeveEarned">0,00 €</strong>
             </article>
           </div>
-          <button id="sleeveCollectAll" class="primary-button incubator-collect-all" type="button" disabled>Rien à récupérer</button>
+          <div class="incubator-buttons">
+            <button id="sleeveAutoEquip" class="ghost-button incubator-auto" type="button">Équiper les meilleures</button>
+            <button id="sleeveCollectAll" class="primary-button incubator-collect-all" type="button" disabled>Rien à récupérer</button>
+          </div>
         </div>
         <p id="sleeveOffline" class="sleeve-note">Pose une carte dans un incubateur : elle produit de l'argent en continu, même quand le jeu est fermé. Plus la carte vaut cher, plus elle produit. L'argent reste dans l'incubateur jusqu'à ce que tu le récupères (un incubateur se remplit en 24 h). Une carte posée est protégée.</p>
         <div id="sleeveGrid" class="incubator-grid"></div>
@@ -400,6 +403,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261120b" defer></script>
+    <script src="game.js?v=glass-20261120d" defer></script>
   </body>
 </html>
