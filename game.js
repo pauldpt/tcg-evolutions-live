@@ -54,7 +54,7 @@ const ECONOMY_UPGRADES = [
 ];
 const BASE_SLEEVE_SLOTS = 20;
 const MAX_SLEEVE_LEVEL = 10;
-const MAX_LEVEL_BEFORE_PRESTIGE = 50;
+const MAX_LEVEL_BEFORE_PRESTIGE = 100;
 const MAX_PRESTIGE = 100;
 const SLEEVE_GAIN_DIVISOR = 24;
 const PRESTIGE_REQUIRED_LEVEL = 50;
@@ -80,9 +80,6 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "money_1b", tier: "Argent", medal: "trophy", title: "Milliardaire", description: "Posséder 1B€" },
   { id: "first_sleeve", tier: "Sleeve", medal: "bronze", title: "Premier incubateur", description: "Poser une carte dans un incubateur" },
   { id: "sleeve_full_20", tier: "Sleeve", medal: "silver", title: "Salle d'exposition", description: "Remplir 20 incubateurs" },
-  { id: "prestige_1", tier: "Sleeve", medal: "gold", title: "Prestige I", description: "Premier prestige" },
-  { id: "prestige_10", tier: "Sleeve", medal: "gold", title: "Prestige X", description: "Prestige 10" },
-  { id: "prestige_100", tier: "Sleeve", medal: "trophy", title: "Prestige C", description: "Prestige 100" },
   { id: "lucky_500", tier: "Chance", medal: "luck", title: "Chanceux", description: "Ouvrir une carte à plus de 500€" },
   { id: "lucky_2000", tier: "Chance", medal: "luck", title: "Très Chanceux", description: "Ouvrir une carte à plus de 2 000€" },
   { id: "jackpot_10000", tier: "Chance", medal: "luck", title: "Jackpot", description: "Ouvrir une carte à plus de 10 000€" },
@@ -490,6 +487,7 @@ const ICON_PATHS = {
   moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
   chart: '<path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/><path d="M15 7h4v4"/>',
   crown: '<path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z"/><path d="M6 20h12"/>',
+  user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   bolt: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/>',
   tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.6"/>',
@@ -816,7 +814,7 @@ async function init() {
   preloadInitialAssets();
   preloadRemainingAssets();
   registerServiceWorker();
-  runWhenIdle(() => ensureP2PTrade().catch((error) => console.warn("Lobby indisponible", error)), 2500);
+  initAccount();
   runWhenIdle(() => refreshAh({ mine: true, browse: activeView() === "market" }), 1500);
 }
 
@@ -904,6 +902,7 @@ function renderActiveView(view = activeView()) {
   if (view === "prestige") renderPrestige();
   if (view === "achievements") renderAchievements({ force: true });
   if (view === "sets") renderCollections();
+  if (view === "casino") renderCasino();
 }
 
 function renderPlayer() {
@@ -3460,11 +3459,12 @@ function rememberBestPack(pack) {
 }
 
 function renderCasino() {
-  if (ui.casinoBalance) ui.casinoBalance.textContent = creditMoney(state.coins);
-  if (ui.casinoStake) ui.casinoStake.max = Math.max(1, Math.floor(state.coins));
-  state.activeMiniGame = "roulette";
-  ui.miniGameTabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.game === state.activeMiniGame));
-  ui.miniGamePanels.forEach((panel) => panel.classList.toggle("active", panel.dataset.gamePanel === state.activeMiniGame));
+  const balance = document.getElementById("casinoBalance");
+  if (balance) balance.textContent = creditMoney(state.coins);
+  document.querySelectorAll("[data-casino-game]").forEach((tab) => tab.classList.toggle("active", tab.dataset.casinoGame === state.casinoGame));
+  document.querySelectorAll("[data-casino-panel]").forEach((panel) => panel.classList.toggle("active", panel.dataset.casinoPanel === state.casinoGame));
+  renderBlackjack();
+  renderCrash();
 }
 
 function stakeAmount() {
@@ -4108,20 +4108,47 @@ function renderPackSummary(pack) {
   if (state.pendingPacks[0]) preloadRevealPack(state.pendingPacks[0]);
   ui.revealOverlay.classList.add("is-summary");
   ui.revealCounter.textContent = state.pendingPacks.length ? `Encore ${state.pendingPacks.length}` : "Résumé";
+  const sorted = [...pack].sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
+  const bestItem = sorted[0];
+  const set = collectionById(pack[0]?.card?.setId) || state.selectedSet;
+  const price = boosterCost(set) || 0;
+  const diff = value - price;
+  const sellable = summarySellableValue(pack);
   ui.revealStage.innerHTML = `
-    <div class="pack-summary">
-      <div class="summary-head">
-        <span>${money(value)}</span>
-        <strong>${best ? `Meilleur pull: ${best.name}` : "Booster terminé"}</strong>
+    <div class="pack-recap">
+      <header class="ps-head">
+        <div>
+          <span class="ps-kicker">${escapeAttr(set?.displayName || set?.name || "Booster")} • ${pack.length} cartes</span>
+          <strong>Résumé du booster</strong>
+        </div>
+        <div class="ps-total">
+          <b>${creditMoney(value)}</b>
+          ${price ? `<small class="${diff >= 0 ? "is-up" : "is-down"}">${diff >= 0 ? "+" : "−"}${creditMoney(Math.abs(diff))} vs prix du booster</small>` : ""}
+        </div>
+      </header>
+      <div class="ps-body">
+        ${bestItem ? `
+          <article class="ps-best">
+            <span class="ps-tag">Meilleur pull</span>
+            <button type="button" class="ps-best-card ${psaVisualClass(bestItem)}" data-card="${bestItem.card.id}">${thumbImageTag(bestItem.card, "loading=\"eager\" decoding=\"async\"")}</button>
+            <strong>${escapeAttr(bestItem.card.name)}</strong>
+            <small>${psaLabel(bestItem)} • ${creditMoney(itemFinalValue(bestItem))}</small>
+          </article>
+        ` : ""}
+        <div class="ps-grid">
+          ${pack.map((item, index) => `
+            <button class="ps-card ${item === bestItem ? "is-best" : ""}" type="button" data-card="${item.card.id}" style="--i:${index}">
+              ${thumbImageTag(item.card, "loading=\"eager\" decoding=\"async\"")}
+              ${item.isNew ? `<i class="ps-new">NEW</i>` : ""}
+              <span>${item.autoSold ? "Vendu" : psaLabel(item)} • ${creditMoney(itemFinalValue(item))}</span>
+            </button>
+          `).join("")}
+        </div>
       </div>
-      ${summarySellableValue(pack) > 0 ? `<button class="summary-sell" type="button" data-sell-summary>Vendre les doublons • +${money(summarySellableValue(pack))}</button>` : ""}
-      <div class="summary-grid">
-        ${pack.map((item) => `
-          <button class="summary-card" type="button" data-card="${item.card.id}">
-            ${thumbImageTag(item.card, "loading=\"eager\" decoding=\"async\"")}
-          </button>
-        `).join("")}
-      </div>
+      <footer class="ps-actions">
+        ${sellable > 0 ? `<button class="ps-sell" type="button" data-sell-summary>Vendre les doublons <b>+${creditMoney(sellable)}</b></button>` : ""}
+        <button class="ps-next" type="button">${state.pendingPacks.length ? `Booster suivant (${state.pendingPacks.length})` : "Continuer"}</button>
+      </footer>
     </div>
   `;
 }
@@ -4990,7 +5017,7 @@ function renderSleeves() {
   if (ui.sleeveStatus) ui.sleeveStatus.textContent = `${state.sleeves.filter((slot) => slot.cardId).length}/${sleeveSlotCount()} occupés`;
   if (ui.sleeveIncome) ui.sleeveIncome.textContent = incubatorRate(hourly);
   if (ui.sleevePrestige) {
-    ui.sleevePrestige.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })} prestige`;
+    ui.sleevePrestige.textContent = `${sleeveSlotCount()}/${MAX_INCUBATORS}`;
   }
   const slots = state.sleeves.map((slot, index) => {
     const item = sleeveItem(slot);
@@ -5325,6 +5352,7 @@ function flushSave() {
     console.warn("Sauvegarde impossible", error);
   }
   queueCloudSync();
+  scheduleAccountSave();
 }
 
 function queueCloudSync() {
@@ -5561,7 +5589,7 @@ function goDormant() {
 const TILT_TARGETS = [
   { selector: ".detail-card-frame, .big-card-frame", strength: 24, glare: true, glareMax: 0.75, scale: 1.04, perspective: 1100 },
   { selector: ".pack-card, .open-pack", strength: 16, glare: false, scale: 1.04 },
-  { selector: ".owned-card, .possible-card, .summary-card, .upgrade-card, .inc-card, .market-art, .market-sell-preview", strength: 14, glare: true, glareMax: 0.45, scale: 1.06 },
+  { selector: ".owned-card, .possible-card, .summary-card, .ps-card, .ps-best-card, .upgrade-card, .inc-card, .market-art, .market-sell-preview", strength: 14, glare: true, glareMax: 0.45, scale: 1.06 },
   { selector: ".market-card, .achievement-card, .collection-card", strength: 4, glare: false, scale: 1.01 }
 ];
 const TILT_SELECTOR = TILT_TARGETS.map((target) => target.selector).join(", ");
@@ -5673,6 +5701,771 @@ function setupTilt() {
   document.addEventListener("scroll", () => {
     tilts.forEach((entry) => { entry.rect = null; });
   }, { passive: true, capture: true });
+}
+
+/* ===================== Casino: Blackjack + Crash (credits du jeu uniquement) ===================== */
+
+state.casinoGame = "blackjack";
+state.bj = { shoe: [], player: [], dealer: [], bet: 0, phase: "idle", result: "", payout: 0 };
+state.crash = { running: false, start: 0, point: 1, bet: 0, auto: 0, cashedAt: 0, history: [], raf: 0, current: 1 };
+
+function readBet(inputId) {
+  const input = document.getElementById(inputId);
+  const value = Math.round((Number(String(input?.value || "").replace(",", ".")) || 0) * 100) / 100;
+  return value;
+}
+
+function adjustBet(inputId, action) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  let value = readBet(inputId) || 0;
+  if (action === "half") value /= 2;
+  else if (action === "double") value *= 2;
+  else if (action === "max") value = state.coins;
+  else if (action === "min") value = 1;
+  else value += Number(action) || 0;
+  value = Math.max(0, Math.min(state.coins, Math.round(value * 100) / 100));
+  input.value = value ? String(value).replace(".", ",") : "";
+}
+
+function takeBet(inputId) {
+  const bet = readBet(inputId);
+  if (!(bet >= 0.1)) {
+    showToast("<strong>Mise invalide</strong><span>Mise au moins 0,10 €.</span>");
+    return 0;
+  }
+  if (bet > state.coins) {
+    pulseNoMoney();
+    showToast("<strong>Pas assez d'argent</strong><span>Baisse ta mise.</span>");
+    return 0;
+  }
+  state.coins = Math.round((state.coins - bet) * 100) / 100;
+  queueCoinBurst(-bet);
+  flushSave();
+  return bet;
+}
+
+function payCasino(amount) {
+  if (amount <= 0) return;
+  addCoins(amount);
+  renderPlayer();
+  saveGame();
+}
+
+/* ---------- Blackjack ---------- */
+const BJ_SUITS = [
+  { id: "s", glyph: "\u2660\uFE0E", red: false },
+  { id: "h", glyph: "\u2665\uFE0E", red: true },
+  { id: "d", glyph: "\u2666\uFE0E", red: true },
+  { id: "c", glyph: "\u2663\uFE0E", red: false }
+];
+const BJ_RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+
+function bjNewShoe() {
+  const shoe = [];
+  for (let deck = 0; deck < 6; deck += 1) {
+    BJ_SUITS.forEach((suit) => BJ_RANKS.forEach((rank) => shoe.push({ rank, suit: suit.id })));
+  }
+  for (let i = shoe.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
+  }
+  return shoe;
+}
+
+function bjDraw() {
+  if (state.bj.shoe.length < 60) state.bj.shoe = bjNewShoe();
+  return state.bj.shoe.pop();
+}
+
+function bjTotal(cards) {
+  let total = 0;
+  let aces = 0;
+  cards.forEach((card) => {
+    if (card.hidden) return;
+    if (card.rank === "A") {
+      aces += 1;
+      total += 11;
+    } else total += ["J", "Q", "K"].includes(card.rank) ? 10 : Number(card.rank);
+  });
+  while (total > 21 && aces > 0) {
+    total -= 10;
+    aces -= 1;
+  }
+  return { total, soft: aces > 0 };
+}
+
+function bjIsBlackjack(cards) {
+  return cards.length === 2 && bjTotal(cards.map((card) => ({ ...card, hidden: false }))).total === 21;
+}
+
+function bjCardHtml(card, index) {
+  if (card.hidden) return `<div class="pcard is-back" style="--d:${index}"><i></i></div>`;
+  const suit = BJ_SUITS.find((item) => item.id === card.suit);
+  return `
+    <div class="pcard ${suit.red ? "is-red" : ""} ${card.fresh ? "is-fresh" : ""}" style="--d:${index}">
+      <span class="pcard-corner">${card.rank}<small>${suit.glyph}</small></span>
+      <b class="pcard-suit">${suit.glyph}</b>
+      <span class="pcard-corner is-flip">${card.rank}<small>${suit.glyph}</small></span>
+    </div>
+  `;
+}
+
+function renderBlackjack() {
+  const bj = state.bj;
+  const dealerEl = document.getElementById("bjDealerCards");
+  if (!dealerEl) return;
+  dealerEl.innerHTML = bj.dealer.map(bjCardHtml).join("");
+  document.getElementById("bjPlayerCards").innerHTML = bj.player.map(bjCardHtml).join("");
+  bj.dealer.forEach((card) => { card.fresh = false; });
+  bj.player.forEach((card) => { card.fresh = false; });
+  const dealerTotal = bjTotal(bj.dealer);
+  const playerTotal = bjTotal(bj.player);
+  document.getElementById("bjDealerTotal").textContent = bj.dealer.length ? dealerTotal.total : "";
+  document.getElementById("bjPlayerTotal").textContent = bj.player.length ? `${playerTotal.soft && playerTotal.total < 21 ? `${playerTotal.total - 10}/` : ""}${playerTotal.total}` : "";
+  const message = document.getElementById("bjMessage");
+  const messages = {
+    idle: "Choisis ta mise puis distribue",
+    player: "Tirer ou rester ?",
+    dealer: "Le croupier joue...",
+    win: `Gagné ! +${creditMoney(bj.payout)}`,
+    blackjack: `BLACKJACK ! +${creditMoney(bj.payout)}`,
+    lose: bj.reason || "Perdu",
+    push: `Égalité, mise rendue (${creditMoney(bj.payout)})`
+  };
+  message.textContent = bj.phase === "done" ? messages[bj.result] : messages[bj.phase];
+  message.className = `bj-msg ${bj.phase === "done" ? `is-${bj.result}` : ""}`;
+  const table = document.querySelector(".bj-table");
+  table?.classList.toggle("is-live", bj.phase === "player" || bj.phase === "dealer");
+  const playing = bj.phase === "player";
+  document.getElementById("bjDeal").hidden = playing || bj.phase === "dealer";
+  document.getElementById("bjBetBox").classList.toggle("is-locked", playing || bj.phase === "dealer");
+  ["bjHit", "bjStand", "bjDouble"].forEach((id) => { document.getElementById(id).hidden = !playing; });
+  document.getElementById("bjDouble").disabled = !(playing && bj.player.length === 2 && state.coins >= bj.bet);
+  document.getElementById("bjBetShown").textContent = bj.bet ? creditMoney(bj.bet) : "";
+}
+
+function bjDeal() {
+  const bj = state.bj;
+  if (bj.phase === "player" || bj.phase === "dealer") return;
+  const bet = takeBet("bjBet");
+  if (!bet) return;
+  Object.assign(bj, { bet, player: [], dealer: [], phase: "player", result: "", payout: 0, reason: "" });
+  bj.player.push({ ...bjDraw(), fresh: true });
+  bj.dealer.push({ ...bjDraw(), fresh: true });
+  bj.player.push({ ...bjDraw(), fresh: true });
+  bj.dealer.push({ ...bjDraw(), hidden: true });
+  const dealerBj = bjIsBlackjack(bj.dealer);
+  if (bjIsBlackjack(bj.player) || dealerBj) {
+    bj.dealer[1].hidden = false;
+    if (bjIsBlackjack(bj.player) && dealerBj) bjFinish("push", bet);
+    else if (dealerBj) bjFinish("lose", 0, "Le croupier a un Blackjack");
+    else bjFinish("blackjack", bet * 2.5);
+    return;
+  }
+  renderBlackjack();
+}
+
+function bjHit() {
+  const bj = state.bj;
+  if (bj.phase !== "player") return;
+  bj.player.push({ ...bjDraw(), fresh: true });
+  const total = bjTotal(bj.player).total;
+  if (total > 21) return bjFinish("lose", 0, `Tu dépasses 21 (${total})`);
+  if (total === 21) return bjStand();
+  renderBlackjack();
+}
+
+function bjDouble() {
+  const bj = state.bj;
+  if (bj.phase !== "player" || bj.player.length !== 2 || state.coins < bj.bet) return;
+  state.coins = Math.round((state.coins - bj.bet) * 100) / 100;
+  queueCoinBurst(-bj.bet);
+  bj.bet *= 2;
+  flushSave();
+  bj.player.push({ ...bjDraw(), fresh: true });
+  const total = bjTotal(bj.player).total;
+  if (total > 21) return bjFinish("lose", 0, `Tu dépasses 21 (${total})`);
+  bjStand();
+}
+
+function bjStand() {
+  const bj = state.bj;
+  if (bj.phase !== "player") return;
+  bj.phase = "dealer";
+  bj.dealer[1].hidden = false;
+  bj.dealer[1].fresh = true;
+  renderBlackjack();
+  const step = () => {
+    const { total } = bjTotal(bj.dealer);
+    if (total < 17) {
+      bj.dealer.push({ ...bjDraw(), fresh: true });
+      renderBlackjack();
+      window.setTimeout(step, 650);
+      return;
+    }
+    const player = bjTotal(bj.player).total;
+    if (total > 21) bjFinish("win", bj.bet * 2, "");
+    else if (player > total) bjFinish("win", bj.bet * 2);
+    else if (player === total) bjFinish("push", bj.bet);
+    else bjFinish("lose", 0, `Le croupier gagne (${total} contre ${player})`);
+  };
+  window.setTimeout(step, 700);
+}
+
+function bjFinish(result, payout, reason = "") {
+  const bj = state.bj;
+  bj.phase = "done";
+  bj.result = result;
+  bj.payout = Math.round(payout * 100) / 100;
+  bj.reason = reason;
+  payCasino(bj.payout);
+  renderBlackjack();
+  renderCasinoBalance();
+  if (result === "blackjack" || result === "win") {
+    const table = document.querySelector(".bj-table");
+    table?.classList.remove("is-win");
+    void table?.offsetWidth;
+    table?.classList.add("is-win");
+  }
+}
+
+function renderCasinoBalance() {
+  const balance = document.getElementById("casinoBalance");
+  if (balance) balance.textContent = creditMoney(state.coins);
+}
+
+/* ---------- Crash ---------- */
+const CRASH_GROWTH = 0.12;
+
+function crashMultiplierAt(ms) {
+  return Math.floor(Math.exp(CRASH_GROWTH * ms / 1000) * 100) / 100;
+}
+
+function crashTimeFor(multiplier) {
+  return Math.log(multiplier) / CRASH_GROWTH * 1000;
+}
+
+function randomCrashPointFair() {
+  // 3 % d'avantage maison: esperance de gain = 0,97 x la mise.
+  const r = Math.random();
+  return Math.max(1, Math.min(1000, Math.floor(97 / (1 - r)) / 100));
+}
+
+function crashStart() {
+  const crash = state.crash;
+  if (crash.running) return;
+  const bet = takeBet("crashBet");
+  if (!bet) return;
+  const auto = readBet("crashAuto");
+  Object.assign(crash, {
+    running: true,
+    bet,
+    auto: auto >= 1.01 ? auto : 0,
+    cashedAt: 0,
+    point: randomCrashPointFair(),
+    start: performance.now(),
+    current: 1
+  });
+  document.querySelector(".crash-stage")?.classList.remove("is-crashed", "is-cashed");
+  renderCrash();
+  crashLoop();
+}
+
+function crashCashOut(at = 0) {
+  const crash = state.crash;
+  if (!crash.running || crash.cashedAt) return;
+  const multiplier = at || crashMultiplierAt(performance.now() - crash.start);
+  if (multiplier >= crash.point) return;
+  crash.cashedAt = multiplier;
+  const win = Math.round(crash.bet * multiplier * 100) / 100;
+  payCasino(win);
+  document.querySelector(".crash-stage")?.classList.add("is-cashed");
+  coinBurst(win, document.getElementById("crashButton"));
+  renderCrash();
+  renderCasinoBalance();
+}
+
+function crashLoop() {
+  const crash = state.crash;
+  window.cancelAnimationFrame(crash.raf);
+  const frame = () => {
+    if (!crash.running) return;
+    const elapsed = performance.now() - crash.start;
+    const multiplier = crashMultiplierAt(elapsed);
+    if (crash.auto && !crash.cashedAt && crash.auto < crash.point && multiplier >= crash.auto) crashCashOut(crash.auto);
+    if (multiplier >= crash.point) {
+      crash.current = crash.point;
+      crash.running = false;
+      crash.history.unshift(crash.point);
+      crash.history = crash.history.slice(0, 14);
+      document.querySelector(".crash-stage")?.classList.add("is-crashed");
+      drawCrash(crashTimeFor(crash.point), crash.point, true);
+      renderCrash();
+      saveGame();
+      return;
+    }
+    crash.current = multiplier;
+    drawCrash(elapsed, multiplier, false);
+    const value = document.getElementById("crashValue");
+    if (value) value.textContent = `${multiplier.toFixed(2).replace(".", ",")}x`;
+    const button = document.getElementById("crashButton");
+    if (button && !crash.cashedAt) button.textContent = `Encaisser ${creditMoney(Math.round(crash.bet * multiplier * 100) / 100)}`;
+    crash.raf = window.requestAnimationFrame(frame);
+  };
+  crash.raf = window.requestAnimationFrame(frame);
+}
+
+function drawCrash(elapsed, multiplier, crashed) {
+  const canvas = document.getElementById("crashCanvas");
+  if (!canvas || !canvas.offsetWidth) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const width = canvas.offsetWidth;
+  const height = canvas.offsetHeight;
+  if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const pad = 28;
+  const maxT = Math.max(8000, elapsed * 1.15);
+  const maxM = Math.max(2, multiplier * 1.2);
+  const x = (t) => pad + (t / maxT) * (width - pad * 2);
+  const y = (m) => height - pad - ((m - 1) / (maxM - 1)) * (height - pad * 2);
+  ctx.strokeStyle = "rgba(255,255,255,.07)";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "rgba(255,255,255,.35)";
+  ctx.font = "600 11px -apple-system, system-ui, sans-serif";
+  const step = maxM > 20 ? 10 : maxM > 6 ? 2 : maxM > 3 ? 1 : 0.5;
+  for (let m = 1; m <= maxM; m += step) {
+    ctx.beginPath();
+    ctx.moveTo(pad, y(m));
+    ctx.lineTo(width - pad, y(m));
+    ctx.stroke();
+    ctx.fillText(`${m.toFixed(m % 1 ? 1 : 0)}x`, 4, y(m) + 4);
+  }
+  const color = crashed ? "#ff453a" : state.crash.cashedAt ? "#30d158" : "#0a84ff";
+  ctx.beginPath();
+  const points = 60;
+  for (let i = 0; i <= points; i += 1) {
+    const t = (elapsed * i) / points;
+    const m = Math.exp(CRASH_GROWTH * t / 1000);
+    if (i === 0) ctx.moveTo(x(t), y(m));
+    else ctx.lineTo(x(t), y(m));
+  }
+  const endX = x(elapsed);
+  const endY = y(multiplier);
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 16;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineTo(endX, height - pad);
+  ctx.lineTo(pad, height - pad);
+  ctx.closePath();
+  const gradient = ctx.createLinearGradient(0, endY, 0, height - pad);
+  gradient.addColorStop(0, `${color}55`);
+  gradient.addColorStop(1, `${color}00`);
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(endX, endY, crashed ? 9 : 7, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff";
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 20;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function renderCrash() {
+  const crash = state.crash;
+  const button = document.getElementById("crashButton");
+  if (!button) return;
+  const value = document.getElementById("crashValue");
+  const info = document.getElementById("crashInfo");
+  if (crash.running) {
+    button.className = `primary-button crash-button ${crash.cashedAt ? "is-done" : "is-cashout"}`;
+    button.disabled = Boolean(crash.cashedAt);
+    if (crash.cashedAt) button.textContent = `Encaissé à ${crash.cashedAt.toFixed(2).replace(".", ",")}x`;
+    info.textContent = crash.cashedAt ? `+${creditMoney(Math.round(crash.bet * crash.cashedAt * 100) / 100)} • la courbe continue...` : `Mise ${creditMoney(crash.bet)}${crash.auto ? ` • auto à ${crash.auto.toFixed(2).replace(".", ",")}x` : ""}`;
+  } else {
+    button.className = "primary-button crash-button";
+    button.disabled = false;
+    button.textContent = "Lancer";
+    if (crash.history.length) {
+      value.textContent = `${crash.point.toFixed(2).replace(".", ",")}x`;
+      info.textContent = crash.cashedAt
+        ? `Encaissé à ${crash.cashedAt.toFixed(2).replace(".", ",")}x • +${creditMoney(Math.round(crash.bet * crash.cashedAt * 100) / 100)}`
+        : crash.bet ? `Crash ! Mise perdue (${creditMoney(crash.bet)})` : "Crash";
+    } else {
+      value.textContent = "1,00x";
+      info.textContent = "Encaisse avant que ça crash";
+      drawCrash(0, 1, false);
+    }
+  }
+  document.getElementById("crashBetBox")?.classList.toggle("is-locked", crash.running);
+  const history = document.getElementById("crashHistory");
+  if (history) {
+    history.innerHTML = crash.history.map((point) => `<span class="${point >= 10 ? "is-huge" : point >= 2 ? "is-good" : "is-low"}">${point.toFixed(2).replace(".", ",")}x</span>`).join("");
+  }
+}
+
+function setupCasino() {
+  document.querySelector(".casino-view")?.addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-casino-game]");
+    if (tab) {
+      state.casinoGame = tab.dataset.casinoGame;
+      renderCasino();
+      return;
+    }
+    const adjust = event.target.closest("[data-bet-adjust]");
+    if (adjust) return adjustBet(adjust.dataset.betTarget, adjust.dataset.betAdjust);
+    const id = event.target.closest("button")?.id;
+    if (id === "bjDeal") bjDeal();
+    if (id === "bjHit") bjHit();
+    if (id === "bjStand") bjStand();
+    if (id === "bjDouble") bjDouble();
+    if (id === "crashButton") {
+      if (state.crash.running) crashCashOut();
+      else crashStart();
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (!state.crash.running && activeView() === "casino") renderCrash();
+  });
+}
+
+setupCasino();
+
+/* ===================== Comptes joueurs + sauvegarde cloud ===================== */
+// Le compte stocke la sauvegarde complete (compressee) + l'identite Hotel des ventes,
+// pour retrouver sa partie sur n'importe quel appareil.
+
+const ACCOUNT_KEY = "tcg-evolutions-account";
+const ACCOUNT_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
+  ? "https://tcg-evolutions.vercel.app/api/account"
+  : "/api/account";
+const ACCOUNT_SAVE_DELAY_MS = 20000;
+
+function readAccount() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(ACCOUNT_KEY) || "null");
+    if (raw && typeof raw.token === "string" && typeof raw.name === "string") return raw;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function writeAccount() {
+  try {
+    if (state.account) window.localStorage.setItem(ACCOUNT_KEY, JSON.stringify(state.account));
+    else window.localStorage.removeItem(ACCOUNT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+async function accountRequest(action, { method = "GET", body } = {}) {
+  const headers = {};
+  if (state.account?.token) headers.Authorization = `Bearer ${state.account.token}`;
+  if (body) headers["Content-Type"] = "application/json";
+  let response;
+  try {
+    response = await fetch(`${ACCOUNT_API}?action=${action}`, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store", keepalive: Boolean(body) && JSON.stringify(body).length < 60000 });
+  } catch {
+    const failure = new Error("Serveur injoignable, vérifie ta connexion.");
+    failure.network = true;
+    throw failure;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const failure = new Error(data.error || `Erreur ${response.status}`);
+    failure.status = response.status;
+    throw failure;
+  }
+  return data;
+}
+
+async function gzipText(text) {
+  if (!window.CompressionStream) return `raw:${text}`;
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  const buffer = new Uint8Array(await new Response(stream).arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < buffer.length; i += 0x8000) binary += String.fromCharCode(...buffer.subarray(i, i + 0x8000));
+  return `gz:${btoa(binary)}`;
+}
+
+async function gunzipText(data) {
+  if (data.startsWith("raw:")) return data.slice(4);
+  if (!data.startsWith("gz:")) throw new Error("Format de sauvegarde inconnu.");
+  const binary = atob(data.slice(3));
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
+}
+
+async function accountPayload() {
+  const raw = window.localStorage.getItem(SAVE_KEY) || "";
+  return gzipText(JSON.stringify({ v: 1, save: raw, player: state.player }));
+}
+
+function scheduleAccountSave(delay = ACCOUNT_SAVE_DELAY_MS) {
+  if (!state.account || state.dormant) return;
+  state.account.dirty = true;
+  writeAccount();
+  if (state.accountSaveTimer) return;
+  state.accountSaveTimer = window.setTimeout(() => {
+    state.accountSaveTimer = null;
+    uploadAccountSave().catch(() => {});
+  }, delay);
+}
+
+async function uploadAccountSave({ force = false } = {}) {
+  if (!state.account || state.dormant || state.accountUploading) return;
+  window.clearTimeout(state.accountSaveTimer);
+  state.accountSaveTimer = null;
+  state.accountUploading = true;
+  setAccountStatus("saving");
+  try {
+    const data = await accountPayload();
+    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force } });
+    state.account.syncedAt = result.savedAt;
+    state.account.dirty = false;
+    writeAccount();
+    setAccountStatus("saved");
+  } catch (error) {
+    if (error.status === 401) return accountExpired();
+    if (error.status === 409) return promptAccountConflict();
+    setAccountStatus("error", error.message);
+    throw error;
+  } finally {
+    state.accountUploading = false;
+  }
+}
+
+async function downloadAccountSave() {
+  const result = await accountRequest("load");
+  if (!result.save?.data) throw new Error("Aucune sauvegarde sur ce compte.");
+  const decoded = JSON.parse(await gunzipText(result.save.data));
+  // On coupe toutes les sauvegardes locales avant d'ecrire la partie du compte, puis on recharge.
+  state.dormant = true;
+  window.clearTimeout(state.saveTimer);
+  window.clearTimeout(state.accountSaveTimer);
+  const previous = window.localStorage.getItem(SAVE_KEY);
+  if (previous) {
+    try {
+      window.localStorage.setItem(`${SAVE_KEY}-backup-${Date.now()}`, previous);
+    } catch {
+      // ignore
+    }
+  }
+  if (decoded.save) window.localStorage.setItem(SAVE_KEY, decoded.save);
+  if (decoded.player?.id && decoded.player?.key) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(decoded.player));
+  state.account.syncedAt = result.save.savedAt;
+  state.account.dirty = false;
+  writeAccount();
+  window.location.reload();
+}
+
+function setAccountStatus(status, message = "") {
+  state.accountStatus = status;
+  state.accountStatusMessage = message;
+  renderAccountChip();
+}
+
+function renderAccountChip() {
+  const chip = document.getElementById("accountButton");
+  if (!chip) return;
+  if (!state.account) {
+    chip.className = "account-chip is-guest";
+    chip.innerHTML = `${icon("user")}<span><b>Créer un compte</b><small>Sauvegarde ta partie en ligne</small></span>`;
+    return;
+  }
+  const labels = {
+    saving: "Sauvegarde...",
+    saved: "Partie sauvegardée",
+    error: "Sauvegarde en attente",
+    idle: state.account.dirty ? "Modifs à sauvegarder" : "Partie sauvegardée"
+  };
+  chip.className = `account-chip is-${state.accountStatus || "idle"}`;
+  chip.innerHTML = `${icon("user")}<span><b>${escapeAttr(state.account.name)}</b><small>${labels[state.accountStatus || "idle"]}</small></span><i class="account-dot"></i>`;
+}
+
+function accountExpired() {
+  state.account = null;
+  writeAccount();
+  renderAccountChip();
+  showToast("<strong>Session expirée</strong><span>Reconnecte-toi pour continuer à sauvegarder en ligne.</span>");
+}
+
+function openAccountModal(mode = "login") {
+  const modal = document.getElementById("accountModal");
+  if (!modal) return;
+  state.accountMode = mode;
+  renderAccountModal();
+  modal.classList.remove("hidden");
+  window.setTimeout(() => modal.querySelector("input")?.focus(), 60);
+}
+
+function closeAccountModal() {
+  document.getElementById("accountModal")?.classList.add("hidden");
+}
+
+function renderAccountModal(message = "") {
+  const body = document.getElementById("accountModalBody");
+  if (!body) return;
+  if (state.account) {
+    body.innerHTML = `
+      <div class="account-profile">
+        <span class="account-avatar">${escapeAttr(state.account.name.slice(0, 1).toUpperCase())}</span>
+        <div>
+          <strong>${escapeAttr(state.account.name)}</strong>
+          <small>${state.account.syncedAt ? `Dernière sauvegarde : ${new Date(state.account.syncedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}` : "Pas encore sauvegardé"}</small>
+        </div>
+      </div>
+      <p class="account-hint">Ta partie est envoyée automatiquement sur ton compte. Connecte-toi avec le même pseudo sur un autre appareil pour la retrouver.</p>
+      <div class="account-actions">
+        <button type="button" class="primary-button" data-account-action="save-now">Sauvegarder maintenant</button>
+        <button type="button" class="ghost-button" data-account-action="logout">Se déconnecter</button>
+      </div>
+      ${message ? `<p class="account-message">${escapeAttr(message)}</p>` : ""}
+    `;
+    return;
+  }
+  const register = state.accountMode === "register";
+  body.innerHTML = `
+    <div class="account-switch" role="tablist">
+      <button type="button" class="${register ? "" : "active"}" data-account-mode="login">Connexion</button>
+      <button type="button" class="${register ? "active" : ""}" data-account-mode="register">Créer un compte</button>
+    </div>
+    <form id="accountForm" class="account-form" autocomplete="on">
+      <label>Pseudo<input name="name" type="text" minlength="3" maxlength="20" autocomplete="username" required placeholder="ex. Sacha_42" /></label>
+      <label>Mot de passe<input name="password" type="password" minlength="6" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" required placeholder="6 caractères minimum" /></label>
+      <button type="submit" class="primary-button">${register ? "Créer mon compte" : "Se connecter"}</button>
+      <p class="account-hint">${register ? "Ta partie actuelle sera enregistrée sur ce compte." : "Ta partie sauvegardée sur le compte sera chargée."}</p>
+      ${message ? `<p class="account-message">${escapeAttr(message)}</p>` : ""}
+    </form>
+  `;
+}
+
+async function submitAccountForm(form) {
+  const name = form.elements.name.value.trim();
+  const password = form.elements.password.value;
+  const register = state.accountMode === "register";
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  button.textContent = "Patiente...";
+  try {
+    const result = await accountRequest(register ? "register" : "login", { method: "POST", body: { name, password } });
+    state.account = { name: result.name, token: result.token, syncedAt: 0, dirty: false };
+    writeAccount();
+    renderAccountChip();
+    if (result.hasSave) {
+      renderAccountChoice(result);
+    } else {
+      await uploadAccountSave({ force: true });
+      closeAccountModal();
+      showToast(`<strong>Compte prêt</strong><span>Bienvenue ${escapeAttr(result.name)} ! Ta partie est sauvegardée en ligne.</span>`, { kind: "income" });
+    }
+  } catch (error) {
+    renderAccountModal(error.message);
+    const again = document.getElementById("accountForm");
+    if (again) again.elements.name.value = name;
+  }
+}
+
+function renderAccountChoice(result) {
+  const body = document.getElementById("accountModalBody");
+  if (!body) return;
+  body.innerHTML = `
+    <div class="account-profile">
+      <span class="account-avatar">${escapeAttr(result.name.slice(0, 1).toUpperCase())}</span>
+      <div>
+        <strong>Connecté : ${escapeAttr(result.name)}</strong>
+        <small>Sauvegarde du ${new Date(result.savedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</small>
+      </div>
+    </div>
+    <p class="account-hint">Ce compte a déjà une partie. Laquelle veux-tu garder ?</p>
+    <div class="account-actions is-stacked">
+      <button type="button" class="primary-button" data-account-action="load">Charger la partie du compte</button>
+      <button type="button" class="ghost-button" data-account-action="overwrite">Garder ma partie actuelle (remplace celle du compte)</button>
+    </div>
+  `;
+}
+
+function promptAccountConflict() {
+  setAccountStatus("error", "Sauvegarde plus récente sur le compte");
+  openAccountModal();
+  renderAccountChoice({ name: state.account.name, savedAt: Date.now() });
+}
+
+async function initAccount() {
+  state.account = readAccount();
+  renderAccountChip();
+  document.getElementById("accountButton")?.addEventListener("click", () => openAccountModal(state.account ? "login" : "register"));
+  document.getElementById("closeAccountModal")?.addEventListener("click", closeAccountModal);
+  document.getElementById("accountModal")?.addEventListener("click", async (event) => {
+    if (event.target.id === "accountModal") return closeAccountModal();
+    const mode = event.target.closest("[data-account-mode]");
+    if (mode) {
+      state.accountMode = mode.dataset.accountMode;
+      renderAccountModal();
+      return;
+    }
+    const action = event.target.closest("[data-account-action]")?.dataset.accountAction;
+    if (!action) return;
+    try {
+      if (action === "load") await downloadAccountSave();
+      if (action === "overwrite" || action === "save-now") {
+        flushSave();
+        await uploadAccountSave({ force: action === "overwrite" });
+        renderAccountModal(action === "save-now" ? "Sauvegardé !" : "");
+        if (action === "overwrite") closeAccountModal();
+      }
+      if (action === "logout") {
+        if (state.account.dirty) await uploadAccountSave().catch(() => {});
+        await accountRequest("logout", { method: "POST", body: {} }).catch(() => {});
+        state.account = null;
+        writeAccount();
+        renderAccountChip();
+        renderAccountModal();
+        closeAccountModal();
+        showToast("<strong>Déconnecté</strong><span>Ta partie reste sur cet appareil.</span>");
+      }
+    } catch (error) {
+      renderAccountModal(error.message);
+    }
+  });
+  document.getElementById("accountModal")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitAccountForm(event.target);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && state.account?.dirty) {
+      flushSave();
+      uploadAccountSave().catch(() => {});
+    }
+  });
+  if (!state.account) return;
+  // Une partie plus recente existe sur le compte (autre appareil) ?
+  try {
+    const me = await accountRequest("me");
+    if (me.hasSave && me.savedAt > (state.account.syncedAt || 0) + 2000) {
+      if (!state.account.dirty) return downloadAccountSave();
+      openAccountModal();
+      renderAccountChoice({ name: me.name, savedAt: me.savedAt });
+    } else if (!me.hasSave || state.account.dirty) {
+      scheduleAccountSave(3000);
+    }
+    setAccountStatus("idle");
+  } catch (error) {
+    if (error.status === 401) accountExpired();
+  }
 }
 
 /* ===================== Hotel des ventes (facon WoW, serveur Vercel + Redis) ===================== */

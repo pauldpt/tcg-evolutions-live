@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import handler from "../api/ah.js";
+import accountHandler from "../api/account.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.argv[2]) || 4181;
@@ -12,14 +13,14 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  if (url.pathname === "/api/ah") {
+  if (url.pathname === "/api/ah" || url.pathname === "/api/account") {
     let body = "";
     for await (const chunk of req) body += chunk;
     req.query = Object.fromEntries(url.searchParams);
     req.body = body ? JSON.parse(body) : {};
     res.status = (code) => { res.statusCode = code; return res; };
     res.json = (data) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(data)); };
-    return handler(req, res);
+    return (url.pathname === "/api/account" ? accountHandler : handler)(req, res);
   }
   const file = path.join(root, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {

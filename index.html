@@ -7,8 +7,8 @@
     <meta name="theme-color" content="#1888ff" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=glass-20261120d" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261120d" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261120e" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261120e" />
   </head>
   <body>
     <main class="app-shell">
@@ -28,6 +28,8 @@
           </div>
         </div>
 
+        <button id="accountButton" class="account-chip is-guest" type="button"></button>
+
         <nav class="app-tabs" aria-label="Navigation">
           <button class="tab-button active" type="button" data-view="opener">Booster</button>
           <button class="tab-button" type="button" data-view="sets">Séries</button>
@@ -36,9 +38,9 @@
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
           <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
-          <button class="tab-button prestige-tab locked" type="button" data-view="prestige" disabled>Prestige</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
+          <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
           <button class="tab-button" type="button" data-view="history">Historique</button>
         </nav>
       </aside>
@@ -250,8 +252,8 @@
               <strong id="sleeveIncome">0,00 €/min</strong>
             </article>
             <article>
-              <span>Bonus</span>
-              <strong id="sleevePrestige">x1 prestige</strong>
+              <span>Emplacements</span>
+              <strong id="sleevePrestige">4/20</strong>
             </article>
             <article>
               <span>Total récupéré</span>
@@ -267,7 +269,81 @@
         <div id="sleeveGrid" class="incubator-grid"></div>
       </section>
 
-      <section class="prestige-view view-panel" data-panel="prestige">
+      <section class="casino-view view-panel" data-panel="casino">
+        <header class="view-header">
+          <span>Casino</span>
+          <strong id="casinoBalance">0,00 €</strong>
+        </header>
+        <div class="casino-switch" role="tablist" aria-label="Jeux">
+          <button type="button" class="active" data-casino-game="blackjack">Blackjack</button>
+          <button type="button" data-casino-game="crash">Crash</button>
+        </div>
+
+        <div class="casino-panel active" data-casino-panel="blackjack">
+          <div class="bj-table">
+            <div class="bj-hand">
+              <span class="bj-label">Croupier <b id="bjDealerTotal"></b></span>
+              <div id="bjDealerCards" class="bj-cards"></div>
+            </div>
+            <div class="bj-center">
+              <p id="bjMessage" class="bj-msg">Choisis ta mise puis distribue</p>
+              <span class="bj-rules">Le Blackjack paie 3:2 • le croupier reste à 17</span>
+            </div>
+            <div class="bj-hand">
+              <div id="bjPlayerCards" class="bj-cards"></div>
+              <span class="bj-label">Toi <b id="bjPlayerTotal"></b> <em id="bjBetShown"></em></span>
+            </div>
+          </div>
+          <div class="casino-controls">
+            <div id="bjBetBox" class="bet-box">
+              <label>Mise<input id="bjBet" type="text" inputmode="decimal" value="1" autocomplete="off" /></label>
+              <div class="bet-chips">
+                <button type="button" data-bet-target="bjBet" data-bet-adjust="half">½</button>
+                <button type="button" data-bet-target="bjBet" data-bet-adjust="double">x2</button>
+                <button type="button" data-bet-target="bjBet" data-bet-adjust="1">+1</button>
+                <button type="button" data-bet-target="bjBet" data-bet-adjust="10">+10</button>
+                <button type="button" data-bet-target="bjBet" data-bet-adjust="max">Max</button>
+              </div>
+            </div>
+            <div class="bj-actions">
+              <button id="bjDeal" class="primary-button casino-go" type="button">Distribuer</button>
+              <button id="bjHit" class="primary-button" type="button" hidden>Tirer</button>
+              <button id="bjStand" class="ghost-button" type="button" hidden>Rester</button>
+              <button id="bjDouble" class="ghost-button" type="button" hidden>Doubler</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="casino-panel" data-casino-panel="crash">
+          <div class="crash-stage">
+            <canvas id="crashCanvas" aria-hidden="true"></canvas>
+            <div class="crash-readout">
+              <b id="crashValue">1,00x</b>
+              <span id="crashInfo">Encaisse avant que ça crash</span>
+            </div>
+            <div id="crashHistory" class="crash-history"></div>
+          </div>
+          <div class="casino-controls">
+            <div id="crashBetBox" class="bet-box">
+              <label>Mise<input id="crashBet" type="text" inputmode="decimal" value="1" autocomplete="off" /></label>
+              <div class="bet-chips">
+                <button type="button" data-bet-target="crashBet" data-bet-adjust="half">½</button>
+                <button type="button" data-bet-target="crashBet" data-bet-adjust="double">x2</button>
+                <button type="button" data-bet-target="crashBet" data-bet-adjust="1">+1</button>
+                <button type="button" data-bet-target="crashBet" data-bet-adjust="10">+10</button>
+                <button type="button" data-bet-target="crashBet" data-bet-adjust="max">Max</button>
+              </div>
+              <label class="crash-auto">Encaisser auto à<input id="crashAuto" type="text" inputmode="decimal" placeholder="ex. 2" autocomplete="off" /><span>x</span></label>
+            </div>
+            <div class="bj-actions">
+              <button id="crashButton" class="primary-button crash-button" type="button">Lancer</button>
+            </div>
+          </div>
+        </div>
+        <p class="casino-note">Jeu avec la monnaie du jeu uniquement, sans argent réel.</p>
+      </section>
+
+      <section class="prestige-view view-panel" data-panel="prestige" hidden>
         <header class="view-header">
           <span>Prestige</span>
           <strong id="prestigeStatus">Niveau 50 requis</strong>
@@ -382,6 +458,14 @@
       </div>
     </div>
 
+    <div id="accountModal" class="card-modal account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+      <div class="modal-card account-card">
+        <button id="closeAccountModal" class="close-modal" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+        <h3 id="accountModalTitle">Mon compte</h3>
+        <div id="accountModalBody"></div>
+      </div>
+    </div>
+
     <div id="sleevePicker" class="card-modal hidden">
       <div class="modal-card sleeve-picker-card">
         <button id="closeSleevePicker" type="button" aria-label="Fermer"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
@@ -403,6 +487,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261120d" defer></script>
+    <script src="game.js?v=glass-20261120e" defer></script>
   </body>
 </html>
