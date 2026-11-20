@@ -20,7 +20,11 @@ const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
 const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
 const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
-const SLEEVE_HOURLY_RATE = 0.01;
+const SLEEVE_HOURLY_RATE = 0.03;
+const BASE_INCUBATORS = 4;
+const MAX_INCUBATORS = 20;
+const INCUBATOR_UNLOCK_BASE = 150;
+const INCUBATOR_UNLOCK_GROWTH = 1.6;
 const SLEEVE_LEVEL_STEP = 0.5;
 const SLEEVE_UPGRADE_COST_RATE = 0.15;
 const OFFLINE_CAP_HOURS = 24;
@@ -74,8 +78,8 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "money_100k", tier: "Argent", medal: "silver", title: "Investisseur", description: "Posséder 100 000€" },
   { id: "money_1m", tier: "Argent", medal: "gold", title: "Millionnaire", description: "Posséder 1M€" },
   { id: "money_1b", tier: "Argent", medal: "trophy", title: "Milliardaire", description: "Posséder 1B€" },
-  { id: "first_sleeve", tier: "Sleeve", medal: "bronze", title: "Première Sleeve", description: "Équiper une carte" },
-  { id: "sleeve_full_20", tier: "Sleeve", medal: "silver", title: "Salle d'exposition", description: "Remplir les 20 sleeves" },
+  { id: "first_sleeve", tier: "Sleeve", medal: "bronze", title: "Premier incubateur", description: "Poser une carte dans un incubateur" },
+  { id: "sleeve_full_20", tier: "Sleeve", medal: "silver", title: "Salle d'exposition", description: "Remplir 20 incubateurs" },
   { id: "prestige_1", tier: "Sleeve", medal: "gold", title: "Prestige I", description: "Premier prestige" },
   { id: "prestige_10", tier: "Sleeve", medal: "gold", title: "Prestige X", description: "Prestige 10" },
   { id: "prestige_100", tier: "Sleeve", medal: "trophy", title: "Prestige C", description: "Prestige 100" },
@@ -85,7 +89,7 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "miracle", tier: "Chance", medal: "diamond", title: "Miracle", description: "Drop inférieur à 0,001%" },
   { id: "addict_1000", tier: "Secrets", medal: "cards", title: "Addict", description: "Ouvrir 1000 boosters" },
   { id: "no_life_30", tier: "Secrets", medal: "moon", title: "No Life", description: "Se connecter 30 jours de suite" },
-  { id: "sleeve_1m", tier: "Secrets", medal: "chart", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux Sleeves" },
+  { id: "sleeve_1m", tier: "Secrets", medal: "chart", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux incubateurs" },
   { id: "tcg_king", tier: "Secrets", medal: "crown", title: "Roi du TCG", description: "Obtenir tous les autres succès" },
   { id: "ultimate_collector", tier: "Ultime", medal: "crown", title: "Le Collectionneur Ultime", description: "Toutes les cartes, toutes les séries, Prestige 100, 1000 PSA 10, 1000 victoires Booster Battle", reward: "Nom en or, cadre arc-en-ciel permanent, titre exclusif affiché partout" }
 ];
@@ -237,6 +241,7 @@ const ui = {
   sleevePickerTitle: document.getElementById("sleevePickerTitle"),
   sleevePickerGrid: document.getElementById("sleevePickerGrid"),
   closeSleevePicker: document.getElementById("closeSleevePicker"),
+  sleeveCollectAll: document.getElementById("sleeveCollectAll"),
   achievementsStatus: document.getElementById("achievementsStatus"),
   achievementsGrid: document.getElementById("achievementsGrid"),
   claimAllAchievements: document.getElementById("claimAllAchievements"),
@@ -301,6 +306,7 @@ const state = {
   variantUpgradeLevels: new Map(),
   economyUpgradeLevels: new Map(),
   sleeves: [],
+  incubatorSlots: 4,
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
   lastConnection: Date.now(),
@@ -484,6 +490,10 @@ const ICON_PATHS = {
   moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
   chart: '<path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/><path d="M15 7h4v4"/>',
   crown: '<path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z"/><path d="M6 20h12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  bolt: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/>',
+  tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.6"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/>'
 };
 const MEDAL_ICON = { bronze: "medal", silver: "medal", gold: "medal" };
@@ -1585,7 +1595,7 @@ function showCardInfo(card, options = {}) {
           <div class="sell-actions">
             <button type="button" data-add-trade-card="${escapeAttr(selectedUid)}" ${canTrade ? "" : "disabled"}>
               <b>${alreadyOffered ? "Déjà dans l'offre" : `Envoyer ${selectedPsa.label} en trade`}</b>
-              <em>${canTrade ? "Ajouter à l'offre" : isItemLocked(selectedUid) ? "Carte en Sleeve" : "Indisponible"}</em>
+              <em>${canTrade ? "Ajouter à l'offre" : isItemLocked(selectedUid) ? "Carte en incubateur" : "Indisponible"}</em>
             </button>
           </div>
         </div>
@@ -1830,8 +1840,8 @@ function renderRarityLab() {
     const nextBonus = level >= 10 ? bonus : (level / 9 * upgrade.maxBonus);
     return `
       <article class="lab-upgrade-card economy-card">
-        <div class="lab-rarity-preview economy-preview">
-          <span>${upgrade.unit}</span>
+        <div class="lab-rarity-preview economy-preview economy-${upgrade.id}">
+          ${icon(upgrade.id === "boosterDiscount" ? "tag" : "bolt")}
         </div>
         <div>
           <strong>${upgrade.label}</strong>
@@ -3681,7 +3691,12 @@ function startPackReveal(pack) {
 }
 
 function revealNextFullScreen() {
+  if (state.walkoutPlaying) {
+    skipWalkout();
+    return;
+  }
   if (state.packOpeningBusy) return;
+  ui.revealOverlay.classList.remove("is-walkout");
 
   if (!state.revealPack.length && !state.summaryMode) {
     closeRevealOverlay();
@@ -3696,6 +3711,7 @@ function revealNextFullScreen() {
     window.setTimeout(() => packBurst(ui.revealStage.querySelector(".open-pack")), PACK_CRACK_MS - 160);
     window.setTimeout(() => {
       state.packOpeningBusy = false;
+      prepareWalkout(state.revealPack);
       revealNextFullScreen();
     }, PACK_CRACK_MS);
     return;
@@ -3741,7 +3757,113 @@ function revealNextFullScreen() {
   resolvePulledItem(item);
   state.lastPack.push(item);
   ui.revealCounter.textContent = `${state.revealIndex + 1}/${state.revealPack.length}`;
+  if (state.walkout?.item === item) {
+    playWalkout(item, state.walkout.level);
+    state.walkout = null;
+    return;
+  }
   ui.revealStage.innerHTML = renderRevealCard(item, state.revealIndex === state.revealPack.length - 1);
+}
+
+/* ===================== Walkout facon FIFA: la grosse carte arrive en premier ===================== */
+
+function walkoutLevel(item) {
+  if (!item?.card) return "";
+  const value = itemFinalValue(item);
+  const cost = Math.max(1, boosterCost(collectionById(item.card.setId) || state.selectedSet) || 1);
+  const grade = psaById(item.psa).grade;
+  const hype = cardHypeScore(item.card);
+  if (value >= Math.max(cost * 25, 40) || (grade >= 10 && hype >= 10)) return "icon";
+  if (value >= Math.max(cost * 8, 12) || hype >= 12 || (grade >= 9 && hype >= 9)) return "gold";
+  return "";
+}
+
+function prepareWalkout(pack) {
+  state.walkout = null;
+  if (!Array.isArray(pack) || pack.length < 2) {
+    const level = walkoutLevel(pack?.[0]);
+    if (level) state.walkout = { item: pack[0], level };
+    return;
+  }
+  let best = null;
+  let bestValue = -1;
+  pack.forEach((item) => {
+    if (!walkoutLevel(item)) return;
+    const value = itemFinalValue(item);
+    if (value > bestValue) {
+      best = item;
+      bestValue = value;
+    }
+  });
+  if (!best) return;
+  const index = pack.indexOf(best);
+  if (index > 0) {
+    pack.splice(index, 1);
+    pack.unshift(best);
+  }
+  state.walkout = { item: best, level: walkoutLevel(best) };
+}
+
+function renderWalkout(item, level) {
+  const card = item.card;
+  const set = collectionById(card.setId) || state.selectedSet;
+  const logo = set?.logo || set?.symbol || "";
+  const psa = psaById(item.psa);
+  const stars = Math.max(1, Math.min(5, Math.ceil(effectiveRarityScore(card) / 3)));
+  return `
+    <div class="walkout walkout-${level}" style="--k:${level === "icon" ? 1.25 : 1}">
+      <div class="wo-bg" aria-hidden="true"></div>
+      <div class="wo-beams" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="wo-rays" aria-hidden="true"></div>
+      <div class="wo-flash" aria-hidden="true"></div>
+      <div class="wo-clues">
+        <div class="wo-clue wo-clue-1">
+          ${logo ? `<img src="${escapeAttr(logo)}" alt="" />` : `<b>${escapeAttr(set?.displayName || set?.name || "")}</b>`}
+          <small>Série</small>
+        </div>
+        <div class="wo-clue wo-clue-2 psa-${psa.color}">
+          <b>${psa.label}</b>
+          <small>Grade</small>
+        </div>
+        <div class="wo-clue wo-clue-3">
+          <span class="wo-stars">${icon("star").repeat(stars)}</span>
+          <small>${escapeAttr(card.rarity || "Rareté")}</small>
+        </div>
+      </div>
+      <div class="wo-title">${level === "icon" ? "CARTE LÉGENDAIRE" : "GROS PULL"}</div>
+      <div class="wo-card">${renderRevealCard(item, state.revealIndex === state.revealPack.length - 1)}</div>
+    </div>
+  `;
+}
+
+function playWalkout(item, level) {
+  ui.revealOverlay.classList.add("is-walkout");
+  ui.revealStage.innerHTML = renderWalkout(item, level);
+  state.walkoutPlaying = true;
+  const k = level === "icon" ? 1.25 : 1;
+  const landAt = Math.round(3200 * k);
+  window.clearTimeout(state.walkoutTimer);
+  window.clearTimeout(state.walkoutBurstTimer);
+  state.walkoutBurstTimer = window.setTimeout(() => {
+    const root = ui.revealStage.querySelector(".walkout");
+    if (root) root.dataset.burst = "1";
+    packBurst(root?.querySelector(".wo-card"));
+  }, landAt);
+  state.walkoutTimer = window.setTimeout(finishWalkout, landAt + 900);
+}
+
+function skipWalkout() {
+  const root = ui.revealStage.querySelector(".walkout");
+  root?.classList.add("skip");
+  window.clearTimeout(state.walkoutBurstTimer);
+  if (root && !root.dataset.burst) packBurst(root.querySelector(".wo-card"));
+  finishWalkout();
+}
+
+function finishWalkout() {
+  window.clearTimeout(state.walkoutTimer);
+  state.walkoutPlaying = false;
+  ui.revealStage.querySelector(".walkout")?.classList.add("landed");
 }
 
 function advanceSuspenseItem() {
@@ -3996,8 +4118,12 @@ function sellSummaryPack() {
 function closeRevealOverlay() {
   const settled = settleUnrevealedPacks();
   if (settled > 0) showToast(`<strong>Cartes ajoutées</strong><span>${settled} carte${settled > 1 ? "s" : ""} non révélée${settled > 1 ? "s" : ""} rangée${settled > 1 ? "s" : ""} dans ton inventaire.</span>`);
+  window.clearTimeout(state.walkoutTimer);
+  window.clearTimeout(state.walkoutBurstTimer);
+  state.walkoutPlaying = false;
+  state.walkout = null;
   ui.revealOverlay.classList.add("hidden");
-  ui.revealOverlay.classList.remove("is-summary");
+  ui.revealOverlay.classList.remove("is-summary", "is-walkout");
   state.summaryMode = false;
   state.revealPack = [];
   state.revealIndex = -1;
@@ -4393,14 +4519,15 @@ function normalizeSleeves(raw = []) {
     return {
       cardId: existing.cardId || "",
       itemUid: existing.itemUid || "",
-      level: Math.max(1, Math.min(MAX_SLEEVE_LEVEL, Number(existing.level) || 1))
+      level: Math.max(1, Math.min(MAX_SLEEVE_LEVEL, Number(existing.level) || 1)),
+      stored: Math.max(0, Number(existing.stored) || 0)
     };
   });
   return sleeves;
 }
 
 function sleeveSlotCount() {
-  let count = BASE_SLEEVE_SLOTS;
+  let count = clamp(Math.round(Number(state.incubatorSlots) || BASE_INCUBATORS), BASE_INCUBATORS, MAX_INCUBATORS);
   if (state.prestige >= 25) count += 1;
   if (state.prestige >= 50) count += 5;
   return count;
@@ -4468,22 +4595,123 @@ function accrueSleeveIncome(now = Date.now(), options = {}) {
     state.lastIncomeAt = now;
     return 0;
   }
-  const capMs = OFFLINE_CAP_HOURS * 36e5;
-  const elapsedMs = Math.min(capMs, now - last);
-  const hourly = totalSleeveHourlyGain();
-  const gain = Math.floor(hourly * elapsedMs / 36e5 * 100) / 100;
-  if (gain < 0.01 && !options.force) {
-    if (hourly <= 0) state.lastIncomeAt = now;
-    return 0;
-  }
+  const elapsedMs = now - last;
   state.lastIncomeAt = now;
-  if (gain <= 0) return 0;
-  addCoins(gain);
-  state.sleeveLifetimeEarned += gain;
-  if (options.report && elapsedMs >= 5 * 60 * 1000) {
-    state.offlineReport = { gain, hours: elapsedMs / 36e5, capped: now - last > capMs };
+  if (elapsedMs <= 0) return 0;
+  ensureSleeves();
+  let produced = 0;
+  let capped = false;
+  state.sleeves.forEach((slot) => {
+    const hourly = sleeveHourlyGain(slot);
+    if (hourly <= 0) return;
+    const cap = incubatorCapacity(slot, hourly);
+    const before = Number(slot.stored) || 0;
+    const next = Math.min(cap, before + hourly * elapsedMs / 36e5);
+    if (next >= cap && before + hourly * elapsedMs / 36e5 > cap) capped = true;
+    slot.stored = next;
+    produced += Math.max(0, next - before);
+  });
+  if (options.report && elapsedMs >= 5 * 60 * 1000 && produced >= 0.01) {
+    state.offlineReport = { gain: produced, hours: elapsedMs / 36e5, capped };
   }
-  return gain;
+  return produced;
+}
+
+function incubatorCapacity(slot, hourly = sleeveHourlyGain(slot)) {
+  return hourly * OFFLINE_CAP_HOURS;
+}
+
+function totalIncubatorStored() {
+  return (state.sleeves || []).reduce((sum, slot) => sum + (Number(slot?.stored) || 0), 0);
+}
+
+function collectIncubator(index, anchor = null) {
+  accrueSleeveIncome(Date.now());
+  const slot = state.sleeves[index];
+  const amount = Math.floor((Number(slot?.stored) || 0) * 100) / 100;
+  if (!slot || amount < 0.01) return 0;
+  slot.stored = Math.max(0, slot.stored - amount);
+  state.coins = Math.round((state.coins + amount) * 100) / 100;
+  state.sleeveLifetimeEarned += amount;
+  coinBurst(amount, anchor || ui.coins);
+  renderCoins();
+  return amount;
+}
+
+function collectAllIncubators() {
+  accrueSleeveIncome(Date.now());
+  let total = 0;
+  state.sleeves.forEach((slot, index) => {
+    const el = ui.sleeveGrid?.querySelector(`[data-incubator="${index}"] .inc-dome`);
+    const got = collectIncubator(index, el);
+    if (got > 0) {
+      total += got;
+      el?.closest(".incubator")?.classList.remove("is-collected");
+      void el?.offsetWidth;
+      el?.closest(".incubator")?.classList.add("is-collected");
+    }
+  });
+  if (total > 0) {
+    renderSleeves();
+    saveGame();
+  }
+}
+
+function incubatorUnlockCost() {
+  const extra = Math.max(0, sleeveSlotCount() - BASE_INCUBATORS);
+  return Math.round(INCUBATOR_UNLOCK_BASE * (INCUBATOR_UNLOCK_GROWTH ** extra));
+}
+
+function unlockIncubator() {
+  if (sleeveSlotCount() >= MAX_INCUBATORS) return;
+  const cost = incubatorUnlockCost();
+  if (state.coins < cost) return pulseNoMoney();
+  accrueSleeveIncome(Date.now());
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  queueCoinBurst(-cost);
+  state.incubatorSlots = sleeveSlotCount() + 1;
+  state.sleeves = normalizeSleeves(state.sleeves);
+  renderPlayer();
+  renderSleeves();
+  const fresh = ui.sleeveGrid?.querySelector(`[data-incubator="${state.sleeves.length - 1}"]`);
+  fresh?.classList.add("is-new");
+  saveGame();
+}
+
+function removeFromIncubator(index) {
+  const slot = state.sleeves[index];
+  if (!slot?.cardId) return;
+  accrueSleeveIncome(Date.now());
+  slot.cardId = "";
+  slot.itemUid = "";
+  touchBinder();
+  renderSleeves();
+  saveGame();
+}
+
+function updateIncubatorCounters() {
+  const total = totalIncubatorStored();
+  const badge = document.querySelector('.tab-button[data-view="sleeve"]');
+  if (badge) {
+    if (total >= 0.01) badge.dataset.badge = creditMoney(total);
+    else delete badge.dataset.badge;
+  }
+  if (activeView() !== "sleeve" || !ui.sleeveGrid) return;
+  ui.sleeveGrid.querySelectorAll("[data-inc-stored]").forEach((el) => {
+    const slot = state.sleeves[Number(el.dataset.incStored)];
+    const stored = Number(slot?.stored) || 0;
+    el.textContent = `+${creditMoney(Math.floor(stored * 100) / 100)}`;
+    const box = el.closest(".incubator");
+    if (box) {
+      const full = stored >= incubatorCapacity(slot) - 0.005 && stored > 0;
+      box.classList.toggle("is-full", full);
+      box.style.setProperty("--fill", Math.min(1, stored / Math.max(0.01, incubatorCapacity(slot))).toFixed(3));
+    }
+  });
+  if (ui.sleeveCollectAll) {
+    ui.sleeveCollectAll.disabled = total < 0.01;
+    ui.sleeveCollectAll.textContent = total >= 0.01 ? `Tout récupérer +${creditMoney(Math.floor(total * 100) / 100)}` : "Rien à récupérer";
+  }
 }
 
 function collectOfflineSleeveGains(lastIncomeAt) {
@@ -4503,16 +4731,16 @@ function startIncomeLoop() {
     }
     const gain = accrueSleeveIncome(Date.now(), { report: true });
     if (gain > 0) {
-      renderCoins();
+      updateIncubatorCounters();
       if (state.offlineReport) showOfflineReport();
-      scheduleSave(5000);
+      scheduleSave(15000);
     }
   }, INCOME_TICK_MS);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       const gain = accrueSleeveIncome(Date.now(), { report: true });
       if (gain > 0) {
-        renderCoins();
+        updateIncubatorCounters();
         showOfflineReport();
       }
     } else {
@@ -4552,7 +4780,7 @@ function showOfflineReport() {
   const hours = report.hours >= 1
     ? `${Math.floor(report.hours)} h ${String(Math.round((report.hours % 1) * 60)).padStart(2, "0")}`
     : `${Math.max(1, Math.round(report.hours * 60))} min`;
-  showToast(`<strong>Bon retour !</strong><span>Tes Sleeves ont rapporté <b>+${creditMoney(report.gain)}</b> en ${hours}${report.capped ? ` (max ${OFFLINE_CAP_HOURS} h)` : ""}.</span>`, { kind: "income", duration: 6500 });
+  showToast(`<strong>Bon retour !</strong><span>Tes incubateurs ont produit <b>+${creditMoney(report.gain)}</b> en ${hours}${report.capped ? " (certains sont pleins)" : ""}. Va les récupérer !</span>`, { kind: "income", duration: 6500 });
 }
 
 function sleeveUpgradeCost(slot) {
@@ -4582,6 +4810,13 @@ function payLevelGate() {
   state.xp = 0;
   state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
   state.binder = new Map();
+  {
+    const stored = Math.floor(totalIncubatorStored() * 100) / 100;
+    if (stored > 0) {
+      state.coins = Math.round((state.coins + stored) * 100) / 100;
+      state.sleeveLifetimeEarned += stored;
+    }
+  }
   state.sleeves = normalizeSleeves([]);
   state.historyBest = new Map();
   state.tradeSelected = [];
@@ -4630,37 +4865,76 @@ function upgradeSleeve(slotIndex) {
   saveGame();
 }
 
+function incubatorRate(hourly) {
+  if (hourly / 60 >= 0.01) return `${creditMoney(hourly / 60)}/min`;
+  return `${creditMoney(hourly)}/h`;
+}
+
+function incubatorTier(item) {
+  const score = cardHypeScore(item.card);
+  const grade = psaById(item.psa).grade;
+  if (score >= 12 || grade >= 10) return "legendary";
+  if (score >= 9 || grade >= 9) return "epic";
+  if (score >= 6 || grade >= 7) return "rare";
+  return "common";
+}
+
 function renderSleeves() {
   if (!ui.sleeveGrid) return;
   ensureSleeves();
+  accrueSleeveIncome(Date.now());
   const hourly = totalSleeveHourlyGain();
-  if (ui.sleeveStatus) ui.sleeveStatus.textContent = `Prestige ${state.prestige}/${MAX_PRESTIGE}`;
-  if (ui.sleeveIncome) ui.sleeveIncome.textContent = `${creditMoney(hourly)}/h`;
+  if (ui.sleeveStatus) ui.sleeveStatus.textContent = `${state.sleeves.filter((slot) => slot.cardId).length}/${sleeveSlotCount()} occupés`;
+  if (ui.sleeveIncome) ui.sleeveIncome.textContent = incubatorRate(hourly);
   if (ui.sleevePrestige) {
-    ui.sleevePrestige.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })} passif • ${sleeveSlotCount()} sleeves`;
+    ui.sleevePrestige.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })} prestige`;
   }
-  ui.sleeveGrid.innerHTML = state.sleeves.map((slot, index) => {
+  const slots = state.sleeves.map((slot, index) => {
     const item = sleeveItem(slot);
     const card = item?.card;
+    const stored = Number(slot.stored) || 0;
+    const cap = incubatorCapacity(slot);
+    const full = card && stored > 0 && stored >= cap - 0.005;
+    const tier = item ? incubatorTier(item) : "empty";
+    const canUpgrade = card && slot.level < MAX_SLEEVE_LEVEL;
     return `
-      <article class="sleeve-slot ${card ? "filled" : ""}">
-        <button type="button" class="sleeve-card" data-sleeve-${card ? "view" : "pick"}="${index}">
-          ${card ? thumbImageTag(card) : `<span>Sleeve ${index + 1}</span>`}
+      <article class="incubator tier-${tier} ${card ? "filled" : "empty"} ${full ? "is-full" : ""}" data-incubator="${index}" style="--fill:${card ? Math.min(1, stored / Math.max(0.01, cap)).toFixed(3) : 0};--i:${index}">
+        <div class="inc-bubble" ${card || stored > 0 ? "" : "hidden"}><b data-inc-stored="${index}">+${creditMoney(Math.floor(stored * 100) / 100)}</b><span class="inc-full-tag">PLEIN</span></div>
+        <button type="button" class="inc-dome" data-inc-${card || stored >= 0.01 ? "collect" : "pick"}="${index}" aria-label="${card ? `Récupérer l'argent de ${escapeAttr(card.name)}` : "Poser une carte"}">
+          <span class="inc-glow" aria-hidden="true"></span>
+          <span class="inc-beam" aria-hidden="true"></span>
+          ${card ? `<span class="inc-card ${psaVisualClass(item)}">${thumbImageTag(card)}</span>` : `<span class="inc-empty">${icon("plus")}<b>Poser une carte</b></span>`}
+          <span class="inc-pad" aria-hidden="true"><i></i></span>
         </button>
-        <div>
-          <strong>${card ? card.name : "Vide"}</strong>
-          <span>${card ? `${money(sleeveHourlyGain(slot))}/h` : "Sélectionne une carte"}</span>
-          <small>${card ? `${psaLabel(item)} • Niveau ${slot.level}/${MAX_SLEEVE_LEVEL}` : `Niveau ${slot.level}/${MAX_SLEEVE_LEVEL}`}</small>
+        <div class="inc-info">
+          <strong>${card ? card.name : `Incubateur ${index + 1}`}</strong>
+          <span>${card ? incubatorRate(sleeveHourlyGain(slot)) : "Vide"}</span>
+          <small>${card ? `${psaLabel(item)} • Niv. ${slot.level}/${MAX_SLEEVE_LEVEL}` : `Niv. ${slot.level}/${MAX_SLEEVE_LEVEL}`}</small>
         </div>
-        <div class="sleeve-slot-actions">
-          <button type="button" class="ghost-button sleeve-change-button" data-sleeve-pick="${index}">${card ? "Changer" : "Choisir"}</button>
-          <button type="button" class="primary-button sleeve-upgrade-button" data-sleeve-upgrade="${index}" ${slot.level >= MAX_SLEEVE_LEVEL || !card || state.coins < sleeveUpgradeCost(slot) ? "disabled" : ""}>
-            ${slot.level >= MAX_SLEEVE_LEVEL ? "Max" : `Upgrade ${money(sleeveUpgradeCost(slot))}`}
-          </button>
+        <div class="inc-actions">
+          <button type="button" class="ghost-button" data-inc-pick="${index}">${card ? "Changer" : "Choisir"}</button>
+          ${card ? `<button type="button" class="ghost-button inc-remove" data-inc-remove="${index}" aria-label="Retirer la carte">${icon("cross")}</button>` : ""}
+          ${card ? `<button type="button" class="primary-button" data-inc-upgrade="${index}" title="Améliorer la production" ${!canUpgrade || state.coins < sleeveUpgradeCost(slot) ? "disabled" : ""}>
+            ${slot.level >= MAX_SLEEVE_LEVEL ? "Max" : `${icon("bolt")} ${money(sleeveUpgradeCost(slot))}`}
+          </button>` : ""}
         </div>
       </article>
     `;
-  }).join("");
+  });
+  if (sleeveSlotCount() < MAX_INCUBATORS) {
+    const cost = incubatorUnlockCost();
+    slots.push(`
+      <article class="incubator locked">
+        <button type="button" class="inc-dome" data-inc-unlock ${state.coins < cost ? "disabled" : ""}>
+          <span class="inc-empty">${icon("lock")}<b>Nouvel incubateur</b><em>${money(cost)}</em></span>
+          <span class="inc-pad" aria-hidden="true"><i></i></span>
+        </button>
+        <div class="inc-info"><strong>${sleeveSlotCount()}/${MAX_INCUBATORS}</strong><span>Débloque un emplacement</span></div>
+      </article>
+    `);
+  }
+  ui.sleeveGrid.innerHTML = slots.join("");
+  updateIncubatorCounters();
 }
 
 function renderPrestige() {
@@ -4673,8 +4947,8 @@ function renderPrestige() {
   if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
   if (ui.prestigeDescription) {
     ui.prestigeDescription.textContent = ready
-      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et tes sleeves à zéro. En échange, tes Sleeves gagnent un bonus passif permanent."
-      : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur passif sur les Sleeves.`;
+      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs (l'argent dedans est encaissé). En échange, tes incubateurs produisent plus, pour toujours."
+      : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur permanent sur tes incubateurs.`;
   }
   if (ui.prestigeCurrent) ui.prestigeCurrent.textContent = state.prestige;
   if (ui.prestigeBonus) ui.prestigeBonus.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })}`;
@@ -4692,7 +4966,7 @@ function renderPrestige() {
 function renderSleevePicker() {
   if (!ui.sleevePickerGrid) return;
   const index = state.sleevePickerSlot;
-  if (ui.sleevePickerTitle) ui.sleevePickerTitle.textContent = `Choisir une carte pour Sleeve ${index + 1}`;
+  if (ui.sleevePickerTitle) ui.sleevePickerTitle.textContent = `Poser une carte dans l'incubateur ${index + 1}`;
   const slottedByCardAndPsa = new Set(
     state.sleeves
       .map((slot, slotIndex) => slotIndex === index ? null : sleeveItem(slot))
@@ -4915,6 +5189,7 @@ function flushSave() {
     })),
     economyUpgradeLevels: [...state.economyUpgradeLevels.entries()],
     sleeves: state.sleeves,
+    incubatorSlots: state.incubatorSlots,
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
     lastConnection: Date.now(),
     lastIncomeAt: state.lastIncomeAt,
@@ -4974,7 +5249,18 @@ function loadSave() {
     state.profileAvatar = ["letter", "brand", "set"].includes(save.profileAvatar) ? save.profileAvatar : "letter";
     state.liveTrade.applied = new Set(save.liveTradeApplied || []);
     state.economyUpgradeLevels = new Map(save.economyUpgradeLevels || []);
-    state.sleeves = normalizeSleeves(save.sleeves || []);
+    {
+      // Migration Sleeves -> Incubateurs: on garde les cartes posees, regroupees au debut.
+      const rawSlots = Array.isArray(save.sleeves) ? save.sleeves : [];
+      if (Number.isFinite(Number(save.incubatorSlots)) && save.incubatorSlots > 0) {
+        state.incubatorSlots = Number(save.incubatorSlots);
+        state.sleeves = normalizeSleeves(rawSlots);
+      } else {
+        const filled = rawSlots.filter((slot) => slot?.cardId);
+        state.incubatorSlots = Math.max(BASE_INCUBATORS, filled.length);
+        state.sleeves = normalizeSleeves(filled);
+      }
+    }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
     state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
     state.rewardedLevel = Math.max(Number(save.rewardedLevel) || 1, state.level);
@@ -5168,10 +5454,10 @@ function goDormant() {
 // Chaque element suit la souris avec un ressort (lissage), et les cartes recoivent un reflet holo.
 
 const TILT_TARGETS = [
-  { selector: ".detail-card-frame, .big-card-frame", strength: 26, glare: true, scale: 1.04 },
-  { selector: ".pack-card, .open-pack", strength: 18, glare: false, scale: 1.05 },
-  { selector: ".owned-card, .possible-card, .summary-card, .upgrade-card, .sleeve-card, .market-art, .market-sell-preview", strength: 16, glare: true, scale: 1.08 },
-  { selector: ".market-card, .sleeve-slot, .achievement-card, .collection-card", strength: 5, glare: false, scale: 1.01 }
+  { selector: ".detail-card-frame, .big-card-frame", strength: 24, glare: true, glareMax: 0.75, scale: 1.04, perspective: 1100 },
+  { selector: ".pack-card, .open-pack", strength: 16, glare: false, scale: 1.04 },
+  { selector: ".owned-card, .possible-card, .summary-card, .upgrade-card, .inc-card, .market-art, .market-sell-preview", strength: 14, glare: true, glareMax: 0.45, scale: 1.06 },
+  { selector: ".market-card, .achievement-card, .collection-card", strength: 4, glare: false, scale: 1.01 }
 ];
 const TILT_SELECTOR = TILT_TARGETS.map((target) => target.selector).join(", ");
 const tilts = new Map();
@@ -5193,23 +5479,29 @@ function tiltLoop() {
   tiltFrame = 0;
   let moving = false;
   tilts.forEach((entry, el) => {
-    entry.x += (entry.tx - entry.x) * 0.16;
-    entry.y += (entry.ty - entry.y) * 0.16;
-    entry.s += (entry.ts - entry.s) * 0.18;
-    const settled = Math.abs(entry.tx - entry.x) < 0.001 && Math.abs(entry.ty - entry.y) < 0.001 && Math.abs(entry.ts - entry.s) < 0.001;
-    const { strength } = entry.config;
-    el.style.setProperty("--rx", `${(-entry.y * strength).toFixed(2)}deg`);
-    el.style.setProperty("--ry", `${(entry.x * strength).toFixed(2)}deg`);
-    el.style.setProperty("--ts", entry.s.toFixed(4));
-    el.style.setProperty("--mx", `${((entry.x + 0.5) * 100).toFixed(1)}%`);
-    el.style.setProperty("--my", `${((entry.y + 0.5) * 100).toFixed(1)}%`);
-    el.style.setProperty("--hyp", Math.min(1, Math.hypot(entry.x, entry.y) * 2).toFixed(3));
+    entry.x += (entry.tx - entry.x) * 0.2;
+    entry.y += (entry.ty - entry.y) * 0.2;
+    entry.s += (entry.ts - entry.s) * 0.2;
+    const settled = Math.abs(entry.tx - entry.x) < 0.002 && Math.abs(entry.ty - entry.y) < 0.002 && Math.abs(entry.ts - entry.s) < 0.002;
     if (settled && !entry.active) {
       el.classList.remove("is-tilting");
-      ["--rx", "--ry", "--ts", "--mx", "--my", "--hyp"].forEach((name) => el.style.removeProperty(name));
+      el.style.removeProperty("transform");
       tilts.delete(el);
-    } else {
-      moving = true;
+      return;
+    }
+    moving = true;
+    const { strength, perspective } = entry.config;
+    // Une seule propriete inline (transform, compositee par le GPU) au lieu de variables CSS
+    // qui forcaient le recalcul de style de toute la carte a chaque image.
+    el.style.setProperty(
+      "transform",
+      `perspective(${perspective || 900}px) rotateX(${(-entry.y * strength).toFixed(2)}deg) rotateY(${(entry.x * strength).toFixed(2)}deg) scale(${entry.s.toFixed(4)})`,
+      "important"
+    );
+    if (entry.glare) {
+      entry.glare.style.setProperty("--mx", `${((entry.x + 0.5) * 100).toFixed(1)}%`);
+      entry.glare.style.setProperty("--my", `${((entry.y + 0.5) * 100).toFixed(1)}%`);
+      entry.glare.style.opacity = (Math.min(1, Math.hypot(entry.x, entry.y) * 2) * entry.config.glareMax + 0.15 * (entry.s > 1.001 ? 1 : 0)).toFixed(3);
     }
   });
   if (moving) tiltFrame = window.requestAnimationFrame(tiltLoop);
@@ -5220,6 +5512,7 @@ function kickTilt() {
 }
 
 function setupTilt() {
+  if (window.matchMedia?.("(hover: none)").matches) return;
   let current = null;
   const release = (el) => {
     const entry = el && tilts.get(el);
@@ -5228,9 +5521,11 @@ function setupTilt() {
     entry.tx = 0;
     entry.ty = 0;
     entry.ts = 1;
+    if (entry.glare) entry.glare.style.opacity = "0";
     kickTilt();
   };
   document.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
     const el = event.target.closest?.(TILT_SELECTOR) || null;
     if (el !== current) {
       release(current);
@@ -5238,14 +5533,24 @@ function setupTilt() {
     }
     if (!el) return;
     let entry = tilts.get(el);
+    const now = performance.now();
     if (!entry) {
       const config = tiltConfig(el);
-      entry = { x: 0, y: 0, s: 1, tx: 0, ty: 0, ts: 1, config, active: true };
+      entry = { x: 0, y: 0, s: 1, tx: 0, ty: 0, ts: 1, config, active: true, rect: null, rectAt: 0, glare: null };
       tilts.set(el, entry);
-      if (config.glare) ensureGlare(el);
+      if (config.glare) {
+        ensureGlare(el);
+        entry.glare = el.querySelector(":scope > .holo-glare");
+      }
       el.classList.add("is-tilting");
     }
-    const rect = el.getBoundingClientRect();
+    // Le rectangle est lu sans la transformation en cours (mis en cache), sinon la carte "tremble".
+    if (!entry.rect || now - entry.rectAt > 400) {
+      if (!entry.rect) entry.rect = el.getBoundingClientRect();
+      else if (!entry.active || entry.s < 1.0005) entry.rect = el.getBoundingClientRect();
+      entry.rectAt = now;
+    }
+    const rect = entry.rect;
     if (!rect.width || !rect.height) return;
     entry.active = true;
     entry.tx = clamp((event.clientX - rect.left) / rect.width, 0, 1) - 0.5;
@@ -5253,14 +5558,15 @@ function setupTilt() {
     entry.ts = entry.config.scale;
     kickTilt();
   }, { passive: true });
-  document.addEventListener("pointerleave", () => {
+  const releaseCurrent = () => {
     release(current);
     current = null;
-  });
-  document.addEventListener("pointercancel", () => {
-    release(current);
-    current = null;
-  });
+  };
+  document.addEventListener("pointerleave", releaseCurrent);
+  document.addEventListener("pointercancel", releaseCurrent);
+  document.addEventListener("scroll", () => {
+    tilts.forEach((entry) => { entry.rect = null; });
+  }, { passive: true, capture: true });
 }
 
 /* ===================== Hotel des ventes (facon WoW, serveur Vercel + Redis) ===================== */
@@ -5469,7 +5775,7 @@ function reconcilePendingPosts() {
 async function ahPost(uid) {
   const item = findInventoryItem(uid);
   if (!item) return setAhMessage("Carte introuvable.");
-  if (isItemLocked(uid)) return setAhMessage("Cette carte est dans une Sleeve.");
+  if (isItemLocked(uid)) return setAhMessage("Cette carte est dans un incubateur.");
   if (state.tradeSelected.includes(uid)) return setAhMessage("Cette carte est dans une offre de trade.");
   const form = ui.marketBody;
   const startBid = Math.round(Number(form.querySelector("[data-ah-start]")?.value) * 100) / 100;
@@ -6061,23 +6367,40 @@ ui.sleeveGate?.addEventListener("click", payLevelGate);
 ui.prestigeButton?.addEventListener("click", payLevelGate);
 
 ui.sleeveGrid?.addEventListener("click", (event) => {
-  const upgrade = event.target.closest("[data-sleeve-upgrade]");
-  if (upgrade) {
-    upgradeSleeve(Number(upgrade.dataset.sleeveUpgrade));
+  const target = event.target.closest("[data-inc-upgrade], [data-inc-remove], [data-inc-collect], [data-inc-pick], [data-inc-unlock]");
+  if (!target || target.disabled) return;
+  const ds = target.dataset;
+  if ("incUnlock" in ds) return unlockIncubator();
+  if (ds.incUpgrade !== undefined) return upgradeSleeve(Number(ds.incUpgrade));
+  if (ds.incRemove !== undefined) return removeFromIncubator(Number(ds.incRemove));
+  if (ds.incCollect !== undefined) {
+    const index = Number(ds.incCollect);
+    const box = target.closest(".incubator");
+    const got = collectIncubator(index, target);
+    if (got > 0) {
+      box?.classList.remove("is-collected");
+      void box?.offsetWidth;
+      box?.classList.add("is-collected");
+      updateIncubatorCounters();
+      renderPlayer();
+      saveGame();
+    } else {
+      const card = state.cardsById.get(state.sleeves[index]?.cardId);
+      if (card) showCardInfo(card, { allowSell: false });
+      else {
+        state.sleevePickerSlot = index;
+        renderSleevePicker();
+      }
+    }
     return;
   }
-  const view = event.target.closest("[data-sleeve-view]");
-  if (view) {
-    const slot = state.sleeves[Number(view.dataset.sleeveView)];
-    const card = state.cardsById.get(slot?.cardId);
-    if (card) showCardInfo(card, { allowSell: false });
-    return;
+  if (ds.incPick !== undefined) {
+    state.sleevePickerSlot = Number(ds.incPick);
+    renderSleevePicker();
   }
-  const pick = event.target.closest("[data-sleeve-pick]");
-  if (!pick) return;
-  state.sleevePickerSlot = Number(pick.dataset.sleevePick);
-  renderSleevePicker();
 });
+
+ui.sleeveCollectAll?.addEventListener("click", collectAllIncubators);
 
 ui.sleevePickerGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-sleeve-card]");
