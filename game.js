@@ -3691,10 +3691,8 @@ function startPackReveal(pack) {
 }
 
 function revealNextFullScreen() {
-  if (state.walkoutPlaying) {
-    skipWalkout();
-    return;
-  }
+  // Le walkout ne se saute pas: les clics sont ignores tant que la carte n'est pas arrivee.
+  if (state.walkoutPlaying) return;
   if (state.packOpeningBusy) return;
   ui.revealOverlay.classList.remove("is-walkout");
 
@@ -5526,7 +5524,8 @@ function setupTilt() {
   };
   document.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
-    const el = event.target.closest?.(TILT_SELECTOR) || null;
+    let el = event.target.closest?.(TILT_SELECTOR) || null;
+    if (el?.classList.contains("is-cracking")) el = null;
     if (el !== current) {
       release(current);
       current = el;
