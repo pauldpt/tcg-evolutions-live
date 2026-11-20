@@ -1223,9 +1223,15 @@ function freeBoosterReadyIn() {
   return Math.max(0, (Number(state.lastFreeBoosterAt) || 0) + FREE_BOOSTER_COOLDOWN_MS - Date.now());
 }
 
-// Booster gratuit de secours: 1 toutes les 10 min sur la serie la moins chere (plus de farm infini).
+// Booster gratuit de secours sur la serie la moins chere: toujours gratuit quand on n'a plus
+// de quoi le payer (on n'est jamais bloque), sinon 1 offert toutes les 10 min.
+function isBroke() {
+  const cheapest = cheapestCollection();
+  return Boolean(cheapest) && state.coins < boosterCost(cheapest);
+}
+
 function isEmergencyFreeBooster(set) {
-  return isCheapestCollection(set) && freeBoosterReadyIn() === 0;
+  return isCheapestCollection(set) && (isBroke() || freeBoosterReadyIn() === 0);
 }
 
 function formatCountdown(ms) {
@@ -5986,6 +5992,21 @@ function crashCashOut(at = 0) {
   renderCasinoBalance();
 }
 
+// Une fois encaisse, on peut sauter la fin de la courbe: on montre direct le point de crash.
+function crashSkip() {
+  const crash = state.crash;
+  if (!crash.running || !crash.cashedAt) return;
+  window.cancelAnimationFrame(crash.raf);
+  crash.running = false;
+  crash.current = crash.point;
+  crash.history.unshift(crash.point);
+  crash.history = crash.history.slice(0, 14);
+  document.querySelector(".crash-stage")?.classList.add("is-crashed");
+  drawCrash(crashTimeFor(crash.point), crash.point, true);
+  renderCrash();
+  saveGame();
+}
+
 function crashLoop() {
   const crash = state.crash;
   window.cancelAnimationFrame(crash.raf);
@@ -6089,8 +6110,12 @@ function renderCrash() {
   const info = document.getElementById("crashInfo");
   if (crash.running) {
     button.className = `primary-button crash-button ${crash.cashedAt ? "is-done" : "is-cashout"}`;
-    button.disabled = Boolean(crash.cashedAt);
-    if (crash.cashedAt) button.textContent = `Encaissé à ${crash.cashedAt.toFixed(2).replace(".", ",")}x`;
+    button.disabled = false;
+    if (crash.cashedAt) {
+      button.disabled = false;
+      button.className = "primary-button crash-button is-skip";
+      button.textContent = `Encaissé ${crash.cashedAt.toFixed(2).replace(".", ",")}x • Passer`;
+    }
     info.textContent = crash.cashedAt ? `+${creditMoney(Math.round(crash.bet * crash.cashedAt * 100) / 100)} • la courbe continue...` : `Mise ${creditMoney(crash.bet)}${crash.auto ? ` • auto à ${crash.auto.toFixed(2).replace(".", ",")}x` : ""}`;
   } else {
     button.className = "primary-button crash-button";
@@ -6130,7 +6155,8 @@ function setupCasino() {
     if (id === "bjStand") bjStand();
     if (id === "bjDouble") bjDouble();
     if (id === "crashButton") {
-      if (state.crash.running) crashCashOut();
+      if (state.crash.running && state.crash.cashedAt) crashSkip();
+      else if (state.crash.running) crashCashOut();
       else crashStart();
     }
   });
