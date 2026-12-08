@@ -1643,13 +1643,13 @@ function showCardInfo(card, options = {}) {
   const selectedUid = selectedItem.uid || "";
   const alreadyOffered = state.tradeSelected.includes(selectedUid);
   const canTrade = count > 0 && selectedUid && !alreadyOffered && state.tradeSelected.length < 3 && !isItemLocked(selectedUid);
-  // Chance de tirer CETTE carte dans CE grade, par booster (au millieme de %).
+  // Chance de tirer CETTE carte dans CE grade, par booster (5 decimales).
   const cardDrop = quickDropRate(card);
   const psaTotalWeight = PSA_GRADES.reduce((sum, grade) => sum + grade.dropRate, 0) || 1;
   const formatPsaDrop = (grade) => {
     const value = cardDrop * grade.dropRate / psaTotalWeight;
     if (!(value > 0)) return "--";
-    return value < 0.001 ? "<0,001 %" : `${value.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} %`;
+    return value < 0.00001 ? "<0,00001 %" : `${value.toLocaleString("fr-FR", { minimumFractionDigits: 5, maximumFractionDigits: 5 })} %`;
   };
   const psaRows = psaCompletionForCard(card.id).map((grade) => `
     <tr>
