@@ -6553,7 +6553,9 @@ function parisStatusCell(fixture) {
   if (["FT", "AET", "PEN", "AOT", "AP"].includes(fixture.status)) return `<span class="paris-state is-done">Terminé</span>`;
   if (["PST", "CANC", "ABD", "AWD", "WO", "POST"].includes(fixture.status)) return `<span class="paris-state is-void">${["PST", "POST"].includes(fixture.status) ? "Reporté" : "Annulé"}</span>`;
   if (fixture.status !== "NS" && fixture.status !== "TBD") {
-    const label = fixture.status === "HT" ? "Mi-temps" : fixture.sport === "football" && fixture.elapsed != null ? `${fixture.elapsed}'` : "En cours";
+    const label = fixture.status === "HT" ? "Mi-temps"
+      : typeof fixture.elapsed === "string" && fixture.elapsed ? fixture.elapsed
+      : fixture.elapsed != null ? `${fixture.elapsed}'` : "En cours";
     return `<span class="paris-state is-live">${label}</span>`;
   }
   return `<span class="paris-state">${parisTime(fixture.ts)}</span>`;
@@ -6569,13 +6571,13 @@ function parisMatchRow(fixture) {
   const oddsCell = (pick, label) => {
     const value = fixture.odds?.[pick];
     return `<button type="button" class="paris-odd ${selected?.pick === pick ? "is-picked" : ""} ${result?.outcome === pick ? "is-winner" : ""}" data-paris-fixture="${escapeAttr(fixture.id)}" data-paris-pick="${pick}" ${open ? "" : "disabled"}>
-      <span>${label}</span><b>${value ? parisOdd(value) : "—"}</b>
+      <span>${label}</span><b>${value ? `${fixture.estimated ? "≈" : ""}${parisOdd(value)}` : "—"}</b>
     </button>`;
   };
   return `
     <article class="paris-match ${open ? "" : "is-closed"} ${mine ? "has-bet" : ""}">
       <div class="paris-when">${parisStatusCell(fixture)}</div>
-      <div class="paris-teams">
+      <div class="paris-teams" ${fixture.estimated ? 'title="Pas de cote bookmaker pour ce match: cote estimée d\'après le bilan des équipes"' : ""}>
         <div class="paris-team">${parisCrest(fixture.home)}<b>${escapeAttr(fixture.home.name)}</b>${scored ? `<em>${fixture.goals.home}</em>` : ""}</div>
         <div class="paris-team">${parisCrest(fixture.away)}<b>${escapeAttr(fixture.away.name)}</b>${scored ? `<em>${fixture.goals.away}</em>` : ""}</div>
       </div>
@@ -6594,7 +6596,7 @@ function renderParis() {
   const status = document.getElementById("parisStatus");
   if (status) {
     status.innerHTML = data?.updatedAt
-      ? `<i class="paris-dot"></i>Cotes réelles • mis à jour ${parisAgo(data.updatedAt)} • prochaine mise à jour vers ${parisTime(data.nextUpdate)}`
+      ? `<i class="paris-dot"></i>Matchs ESPN • cotes DraftKings • mis à jour ${parisAgo(data.updatedAt)} • prochaine mise à jour vers ${parisTime(data.nextUpdate)}`
       : paris.loading ? "Chargement des matchs..." : "";
   }
   const sportFilter = (fixture) => paris.sport === "all" || fixture.sport === paris.sport;
@@ -6647,7 +6649,14 @@ function renderParis() {
       const errorText = failing.map((sport) => `${sport.label} : ${sport.error}`).join(" • ");
       list.innerHTML = `${notice}<div class="paris-empty"><strong>Aucun match ${paris.day === 2 ? "demain" : paris.day === 0 ? "hier" : "aujourd'hui"}${paris.sport !== "all" ? ` en ${PARIS_SPORT_LABELS[paris.sport]}` : ""}</strong><span>${escapeAttr(errorText || "Essaie un autre jour ou un autre sport.")}</span></div>`;
     } else {
-      list.innerHTML = notice + shown.sort((a, b) => Math.min(...a.fixtures.map((f) => f.ts)) - Math.min(...b.fixtures.map((f) => f.ts))).map((league) => `
+      // En direct d'abord, puis les matchs a venir, les matchs termines a la fin.
+      const rank = (fixture) => (fixture.status === "NS" || fixture.status === "TBD" ? 1 : ["FT", "AET", "PEN", "AOT", "AP", "PST", "CANC", "ABD", "AWD", "WO", "POST"].includes(fixture.status) ? 2 : 0);
+      const leagueKey = (league) => {
+        const best = Math.min(...league.fixtures.map(rank));
+        const first = Math.min(...league.fixtures.filter((fixture) => rank(fixture) === best).map((fixture) => fixture.ts));
+        return best * 1e13 + first;
+      };
+      list.innerHTML = notice + shown.sort((a, b) => leagueKey(a) - leagueKey(b)).map((league) => `
         <section class="paris-league">
           <header>
             ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : `<span class="paris-league-icon">${PARIS_SPORT_ICONS[league.sport]}</span>`}
@@ -6655,7 +6664,7 @@ function renderParis() {
             <small>${PARIS_SPORT_LABELS[league.sport]} • ${escapeAttr(league.country || "")}${league.round ? ` • ${escapeAttr(String(league.round).replace("Regular Season - ", "Journée "))}` : ""}</small>
             <span class="paris-cols"><i>1</i><i>${league.sport === "football" ? "N" : ""}</i><i>2</i></span>
           </header>
-          ${league.fixtures.sort((a, b) => a.ts - b.ts).map(parisMatchRow).join("")}
+          ${league.fixtures.sort((a, b) => rank(a) - rank(b) || a.ts - b.ts).map(parisMatchRow).join("")}
         </section>`).join("");
     }
   }
