@@ -6659,12 +6659,15 @@ function renderCoinflipGames() {
 }
 
 function flipPickerItems(query) {
-  const locked = lockedItemUids();
   const q = normalize(query || "");
-  // Toutes les cartes de l'inventaire sont misables (meme les exemplaires uniques): on peut tout perdre.
+  // Toutes les cartes acquises sont misables (exemplaires uniques et cartes en incubateur compris): on peut tout perdre.
   return [...state.binder.values()]
-    .flatMap((entry) => sortedInventoryItems(entry))
-    .filter((item) => itemFinalValue(item) > 0 && !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
+    .flatMap((entry) => {
+      // Vieilles sauvegardes: exemplaires sans uid stable -> on les fige pour pouvoir les selectionner.
+      if ((!Array.isArray(entry.items) || !entry.items.length) && entry.count > 0) entry.items = sortedInventoryItems(entry);
+      return sortedInventoryItems(entry);
+    })
+    .filter((item) => itemFinalValue(item) > 0 && !state.tradeSelected.includes(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 160);
@@ -6702,10 +6705,11 @@ function renderFlipPicker() {
           <div><strong>${title}</strong><small>${selected.length}/${picker.max} cartes • ${creditMoney(value)}</small></div>
           <button type="button" class="ghost-button" data-flip-close>Fermer</button>
         </header>
-        <p class="flip-rule">${rule}<br><small>Attention: toutes tes cartes sont misables, même tes exemplaires uniques. Si tu perds, elles partent.</small></p>
+        <p class="flip-rule">${rule}<br><small>Attention: toutes tes cartes sont misables, même tes exemplaires uniques et celles en incubateur (elles en sortent). Si tu perds, elles partent.</small></p>
         <input type="search" class="flip-search" data-flip-search placeholder="Chercher une carte..." value="${escapeAttr(picker.query || "")}" autocomplete="off" />
         <div class="flip-pick-grid">${items.map((item) => `
           <button type="button" class="flip-pick ${picker.uids.includes(item.uid) ? "is-on" : ""}" data-flip-pick="${item.uid}">
+            ${isItemLocked(item.uid) ? `<em class="flip-pick-tag">Incubateur</em>` : ""}
             ${thumbImageTag(item.card)}
             <span>${escapeAttr(item.card.name)}</span>
             <small>${psaById(item.psa).label} • ${creditMoney(itemFinalValue(item))}</small>
@@ -6824,9 +6828,20 @@ async function confirmFlipPicker() {
   const picker = flip.picker;
   if (!picker || flip.busy) return;
   const items = picker.uids.map((uid) => findInventoryItem(uid))
-    .filter((item) => item && !isItemLocked(item.uid) && !state.tradeSelected.includes(item.uid));
+    .filter((item) => item && !state.tradeSelected.includes(item.uid));
   if (!items.length) return;
   const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: Math.round(itemFinalValue(item) * 100) / 100 }));
+  // Une carte misee depuis un incubateur en sort (gains encaisses avant).
+  const stakedUids = new Set(items.map((item) => item.uid));
+  if ((state.sleeves || []).some((slot) => stakedUids.has(slot?.itemUid))) {
+    accrueSleeveIncome(Date.now());
+    state.sleeves.forEach((slot) => {
+      if (slot && stakedUids.has(slot.itemUid)) {
+        slot.cardId = "";
+        slot.itemUid = "";
+      }
+    });
+  }
   // Les cartes quittent l'inventaire tout de suite (elles sont "sur la table"); rendues si le serveur refuse.
   const byCard = new Map();
   items.forEach((item) => {

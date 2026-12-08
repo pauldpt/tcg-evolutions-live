@@ -3834,3 +3834,5 @@ html.low-perf .flip-picker, html.low-perf .flip-overlay { backdrop-filter: none;
 /* La roue du Combat tourne toujours, meme en low perf (un simple transform, ca ne lag pas). */
 .flip-rotor.is-spinning { transition: transform var(--spin-ms, 6000ms) cubic-bezier(.12,.72,.08,1); }
 html.low-perf:not(#lp) .flip-wheel .flip-rotor.is-spinning { transition: transform var(--spin-ms, 5000ms) cubic-bezier(.12,.72,.08,1) !important; will-change: transform !important; }
+.flip-pick { position: relative; }
+.flip-pick-tag { position: absolute; z-index: 1; top: 10px; left: 10px; padding: 2px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 800; color: #062; background: #2ee08a; }
