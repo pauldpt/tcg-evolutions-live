@@ -6739,7 +6739,8 @@ function flipPickerItems(query) {
     .flatMap((entry) => {
       // Vieilles sauvegardes: exemplaires sans uid stable -> on les fige pour pouvoir les selectionner.
       if ((!Array.isArray(entry.items) || !entry.items.length) && entry.count > 0) entry.items = sortedInventoryItems(entry);
-      return sortedInventoryItems(entry);
+      // Onglet "Doublons": meme carte + meme PSA, on laisse de cote l'exemplaire garde.
+      return flip.picker?.filter === "dupes" ? sellableInventoryItems(entry) : sortedInventoryItems(entry);
     })
     .filter((item) => !state.tradeSelected.includes(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
@@ -6793,6 +6794,10 @@ function renderFlipPicker() {
           <button type="button" class="ghost-button" data-flip-close>Fermer</button>
         </header>
         <p class="flip-rule">${rule}<br><small>Attention: toutes tes cartes sont misables, même tes exemplaires uniques et celles en incubateur (elles en sortent). Si tu perds, elles partent.</small></p>
+        <div class="flip-picker-tabs">
+          <button type="button" class="${picker.filter === "dupes" ? "" : "active"}" data-flip-filter="all">Toutes mes cartes</button>
+          <button type="button" class="${picker.filter === "dupes" ? "active" : ""}" data-flip-filter="dupes">Doublons</button>
+        </div>
         <div class="flip-picker-tools">
           <input type="search" class="flip-search" data-flip-search placeholder="Chercher une carte de ton inventaire..." value="${escapeAttr(picker.query || "")}" autocomplete="off" />
           <select class="flip-sort" data-flip-sort aria-label="Trier">
@@ -6806,7 +6811,7 @@ function renderFlipPicker() {
             ${thumbImageTag(item.card)}
             <span>${escapeAttr(item.card.name)}</span>
             <small>${psaById(item.psa).label} • ${creditMoney(flipStakeValue(item))}</small>
-          </button>`).join("") || `<p class="flip-empty">Aucune carte trouvée.</p>`}
+          </button>`).join("") || `<p class="flip-empty">${picker.filter === "dupes" ? "Aucun doublon (même carte, même PSA)." : "Aucune carte trouvée."}</p>`}
           ${allItems.length > items.length ? `<button type="button" class="ghost-button flip-more-btn" data-flip-more>Afficher plus (${allItems.length - items.length} restantes)</button>` : ""}
         </div>
         <footer>
@@ -6958,7 +6963,7 @@ function openFlipPicker(mode, gameId = "") {
     input?.scrollIntoView({ block: "center", behavior: isLowPerf() ? "auto" : "smooth" });
     return;
   }
-  flip.picker = { mode, gameId, uids: [], query: "", sort: "rarity", limit: 240, max: mode === "jackpot" ? FLIP_JACKPOT_MAX - ((flip.data?.jackpot.entries || []).find((entry) => entry.pid === flipMe())?.cards.length || 0) : FLIP_MAX_CARDS, error: "" };
+  flip.picker = { mode, gameId, uids: [], query: "", sort: "rarity", filter: "all", limit: 240, max: mode === "jackpot" ? FLIP_JACKPOT_MAX - ((flip.data?.jackpot.entries || []).find((entry) => entry.pid === flipMe())?.cards.length || 0) : FLIP_MAX_CARDS, error: "" };
   flip.pickerDirty = true;
   renderFlip();
 }
@@ -7071,6 +7076,14 @@ function setupFlip() {
       const grid = slot?.querySelector(".flip-pick-grid");
       if (grid) grid.scrollTop = scroll;
       flip.picker.error = "";
+      return;
+    }
+    const filterTab = target.closest("[data-flip-filter]");
+    if (filterTab && flip.picker) {
+      flip.picker.filter = filterTab.dataset.flipFilter;
+      flip.picker.limit = 240;
+      const slot = view.querySelector(".flip-picker-slot");
+      if (slot) slot.innerHTML = renderFlipPicker();
       return;
     }
     if (target.closest("[data-flip-more]") && flip.picker) {

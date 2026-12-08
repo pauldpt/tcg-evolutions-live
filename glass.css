@@ -3808,7 +3808,7 @@ html body .flip-view.view-panel.active { overflow-y: auto !important; overscroll
 .flip-picker, .flip-overlay { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(4,4,10,.72); backdrop-filter: blur(6px); }
 html.low-perf .flip-picker, html.low-perf .flip-overlay { backdrop-filter: none; }
 .flip-picker-card, .flip-overlay-card { display: grid; gap: 12px; width: min(920px, 100%); max-height: min(88vh, 900px); padding: 18px; border-radius: 26px; background: #14141f; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.6); color: #fff; }
-.flip-picker-card { grid-template-rows: auto auto auto minmax(0,1fr) auto; }
+.flip-picker-card { grid-template-rows: auto auto auto auto minmax(0,1fr) auto; }
 .flip-picker-card header, .flip-picker-card footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .flip-picker-card header strong { display: block; font-size: 18px; }
 .flip-picker-card header small { font-size: 12px; opacity: .65; }
@@ -3867,3 +3867,6 @@ html.low-perf:not(#lp) .flip-wheel .flip-rotor.is-spinning { transition: transfo
 .flip-h-stake { font-size: 11px; opacity: .6; }
 .flip-h-list li.flip-empty { display: block; text-align: center; opacity: .6; border-left: 0; }
 @media (max-width: 640px) { .flip-h-list li { grid-template-columns: minmax(0,1fr) auto; } .flip-h-kind, .flip-h-stake { display: none; } }
+.flip-picker-tabs { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(0,0,0,.35); justify-self: start; }
+.flip-picker-tabs button { padding: 8px 16px; border: 0; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 700; font-size: 13px; color: rgba(255,255,255,.7); background: none; }
+.flip-picker-tabs button.active { color: #1d1000; background: linear-gradient(135deg, #ffc24d, #ff8a1a); }
