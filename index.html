@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261208g" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261208g" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261208h" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261208h" />
   </head>
   <body>
     <main class="app-shell">
@@ -42,6 +42,7 @@
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
           <button class="tab-button shop-tab-button" type="button" data-view="shop">Shop</button>
+          <button class="tab-button top-tab-button" type="button" data-view="top">Top 50</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
           <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
           <button class="tab-button paris-tab-button" type="button" data-view="paris">Paris</button>
@@ -357,6 +358,21 @@
         <p class="casino-note">Jeu avec la monnaie du jeu uniquement, sans argent réel.</p>
       </section>
 
+      <section class="top-view view-panel" data-panel="top">
+        <header class="top-hero">
+          <div>
+            <span class="top-kicker">Marché</span>
+            <strong>Les 50 cartes les plus chères</strong>
+            <p>Les cartes à avoir absolument. Appuie sur une carte pour la voir, sur le cœur pour l'ajouter à ta wishlist.</p>
+          </div>
+          <div class="top-tabs" role="tablist">
+            <button type="button" class="active" data-top-mode="top">Top 50</button>
+            <button type="button" data-top-mode="wish">Wishlist <b id="topWishCount">0</b></button>
+          </div>
+        </header>
+        <div id="topBody" class="top-grid"></div>
+      </section>
+
       <section class="shop-view view-panel" data-panel="shop">
         <header class="view-header">
           <span>Shop</span>
@@ -553,6 +569,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261208g" defer></script>
+    <script src="game.js?v=glass-20261208h" defer></script>
   </body>
 </html>

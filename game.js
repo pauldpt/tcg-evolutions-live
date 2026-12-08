@@ -312,6 +312,8 @@ const state = {
   sleeveLifetimeEarned: 0,
   parisBets: [],
   shop: null,
+  wishlist: [],
+  topMode: "top",
   shopPreview: "",
   shopQuery: "",
   lastConnection: Date.now(),
@@ -913,6 +915,7 @@ function renderActiveView(view = activeView()) {
   if (view === "sets") renderCollections();
   if (view === "casino") renderCasino();
   if (view === "shop") renderShop();
+  if (view === "top") renderTop();
   if (view === "paris") {
     renderParis();
     fetchParis();
@@ -1648,6 +1651,7 @@ function showCardInfo(card, options = {}) {
     <div class="modal-info">
       <h3>${card.name}</h3>
       <p>${card.rarity} • ${card.setName} #${card.localId || ""}</p>
+      ${wishButton(card.id, { big: true })}
       <strong>${money(itemFinalValue(selectedItem), card.currency)}</strong>
       <div class="card-modal-badges">
         <span>${selectedPsa.label}</span>
@@ -3873,6 +3877,7 @@ function startPackReveal(pack) {
 function revealNextFullScreen(options = {}) {
   // La grosse animation ne se saute jamais (ni clic, ni Espace maintenu): c'est le moment fort.
   if (state.walkoutPlaying) return;
+  if (Date.now() < (state.revealLockUntil || 0)) return;
   if (state.packOpeningBusy) return;
   ui.revealOverlay.classList.remove("is-walkout");
 
@@ -4051,6 +4056,8 @@ function skipWalkout() {
 function finishWalkout() {
   window.clearTimeout(state.walkoutTimer);
   state.walkoutPlaying = false;
+  // La carte reste a l'ecran au moins un moment avant de pouvoir passer.
+  state.revealLockUntil = Date.now() + 1400;
   ui.revealStage.querySelector(".walkout")?.classList.add("landed");
 }
 
@@ -5515,6 +5522,7 @@ function flushSave() {
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
     parisBets: state.parisBets,
     shop: state.shop,
+    wishlist: state.wishlist,
     lastConnection: Date.now(),
     lastIncomeAt: state.lastIncomeAt,
     lastFreeBoosterAt: state.lastFreeBoosterAt,
@@ -5587,6 +5595,7 @@ function loadSave() {
       }
     }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
+    state.wishlist = Array.isArray(save.wishlist) ? save.wishlist.map(String).slice(0, 300) : [];
     state.shop = save.shop && typeof save.shop === "object" && typeof save.shop.day === "string"
       ? { day: save.shop.day, setId: String(save.shop.setId || ""), bought: Array.isArray(save.shop.bought) ? save.shop.bought.map(String).slice(0, SHOP_MAX_BUYS) : [] }
       : null;
@@ -5686,6 +5695,7 @@ function clearSession() {
   state.sleeveLifetimeEarned = 0;
   state.parisBets = [];
   state.shop = null;
+  state.wishlist = [];
   state.profileAvatar = "letter";
   state.lastConnection = Date.now();
   state.lastIncomeAt = Date.now();
@@ -6365,6 +6375,106 @@ function setupCasino() {
 }
 
 setupCasino();
+
+/* ---------- Top marche + wishlist ---------- */
+const TOP_LIMIT = 50;
+let topCache = null;
+
+function isWished(cardId) {
+  return Array.isArray(state.wishlist) && state.wishlist.includes(cardId);
+}
+
+function toggleWish(cardId) {
+  if (!state.cardsById.get(cardId)) return false;
+  if (!Array.isArray(state.wishlist)) state.wishlist = [];
+  const wished = isWished(cardId);
+  state.wishlist = wished ? state.wishlist.filter((id) => id !== cardId) : [cardId, ...state.wishlist].slice(0, 300);
+  saveGame();
+  document.querySelectorAll(`[data-wish="${CSS.escape(cardId)}"]`).forEach((button) => {
+    button.classList.toggle("is-on", !wished);
+    button.setAttribute("aria-pressed", String(!wished));
+    const label = button.querySelector("em");
+    if (label) label.textContent = wished ? "Ajouter à ma wishlist" : "Dans ma wishlist";
+  });
+  const count = document.getElementById("topWishCount");
+  if (count) count.textContent = String(state.wishlist.length);
+  if (activeView() === "top") renderTop();
+  return !wished;
+}
+
+function wishButton(cardId, { big = false } = {}) {
+  const on = isWished(cardId);
+  return `<button type="button" class="wish-button ${big ? "is-big" : ""} ${on ? "is-on" : ""}" data-wish="${escapeAttr(cardId)}" aria-pressed="${on}" aria-label="Wishlist">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.8 1.3-1.7 2.9-2.8 4.9-2.8 3.5 0 5.7 3.4 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>
+    ${big ? `<em>${on ? "Dans ma wishlist" : "Ajouter à ma wishlist"}</em>` : ""}
+  </button>`;
+}
+
+function topMarketCards() {
+  if (!topCache || topCache.data !== state.data) {
+    const cards = playableCards().filter((card) => cardValue(card) > 0).sort((a, b) => cardValue(b) - cardValue(a));
+    topCache = { data: state.data, cards: cards.slice(0, TOP_LIMIT) };
+  }
+  return topCache.cards;
+}
+
+function renderTop() {
+  const body = document.getElementById("topBody");
+  if (!body || !state.data) return;
+  const mode = state.topMode === "wish" ? "wish" : "top";
+  const wishlist = (state.wishlist || []).map((id) => state.cardsById.get(id)).filter(Boolean);
+  const cards = mode === "wish" ? wishlist : topMarketCards();
+  document.querySelectorAll("[data-top-mode]").forEach((button) => button.classList.toggle("active", button.dataset.topMode === mode));
+  const count = document.getElementById("topWishCount");
+  if (count) count.textContent = String(wishlist.length);
+  if (!cards.length) {
+    body.innerHTML = `<div class="top-empty"><strong>Ta wishlist est vide</strong><span>Appuie sur le cœur d'une carte (ici ou en ouvrant une carte) pour l'ajouter.</span></div>`;
+    return;
+  }
+  body.innerHTML = cards.map((card, index) => {
+    const set = collectionById(card.setId);
+    const owned = ownedCount(card.id);
+    const rank = mode === "top" ? index + 1 : 0;
+    return `
+      <article class="top-card ${rank && rank <= 3 ? `is-podium rank-${rank}` : ""} ${owned ? "is-owned" : ""}">
+        ${rank ? `<span class="top-rank">#${rank}</span>` : ""}
+        ${wishButton(card.id)}
+        <button type="button" class="top-card-art" data-card="${card.id}">${thumbImageTag(card)}</button>
+        <div class="top-card-info">
+          <strong>${escapeAttr(card.name)}</strong>
+          <small>${escapeAttr(set?.displayName || set?.name || card.setName || "")}</small>
+          <div class="top-card-foot">
+            <b>${money(cardValue(card), card.currency)}</b>
+            ${owned ? `<span class="top-owned">x${owned}</span>` : ""}
+          </div>
+        </div>
+      </article>`;
+  }).join("");
+}
+
+function setupTop() {
+  const view = document.querySelector(".top-view");
+  if (!view) return;
+  view.addEventListener("click", (event) => {
+    const wish = event.target.closest("[data-wish]");
+    if (wish) {
+      event.stopPropagation();
+      toggleWish(wish.dataset.wish);
+      return;
+    }
+    const mode = event.target.closest("[data-top-mode]");
+    if (mode) {
+      state.topMode = mode.dataset.topMode;
+      renderTop();
+      return;
+    }
+    const art = event.target.closest("[data-card]");
+    if (art) {
+      const card = state.cardsById.get(art.dataset.card);
+      if (card) showCardInfo(card);
+    }
+  });
+}
 
 /* ---------- Shop: une serie par jour, cartes a leur vrai prix ---------- */
 // Chaque jour le joueur choisit UNE serie (n'importe laquelle) et peut y acheter quelques cartes
@@ -8378,6 +8488,11 @@ ui.liveTradeRoom?.addEventListener("click", (event) => {
 
 ui.closeModal?.addEventListener("click", () => ui.cardModal.classList.add("hidden"));
 ui.cardModal?.addEventListener("click", (event) => {
+  const wish = event.target.closest("[data-wish]");
+  if (wish) {
+    toggleWish(wish.dataset.wish);
+    return;
+  }
   const copyNav = event.target.closest("[data-card-copy-dir]");
   if (copyNav) {
     const card = state.cardsById.get(state.modalCardId);
@@ -8412,6 +8527,7 @@ ui.cardModal?.addEventListener("click", (event) => {
 
 ui.closeReveal?.addEventListener("click", (event) => {
   event.stopPropagation();
+  if (state.walkoutPlaying || Date.now() < (state.revealLockUntil || 0)) return;
   closeRevealOverlay();
 });
 
@@ -8431,8 +8547,10 @@ document.addEventListener("keydown", (event) => {
   const tag = document.activeElement?.tagName?.toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select") return;
   event.preventDefault();
+  if (event.repeat) return; // rester appuye ne fait jamais defiler les cartes
   revealNextFullScreen();
 });
+
 
 ui.crashButton?.addEventListener("click", () => {
   if (state.crashRunning) finishCrash(true);
@@ -8478,6 +8596,7 @@ setupTilt();
 setupPerfMode();
 setupParis();
 setupShop();
+setupTop();
 
 init().catch((error) => {
   console.error(error);
