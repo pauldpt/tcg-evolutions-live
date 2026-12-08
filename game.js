@@ -6521,16 +6521,18 @@ function wheelSvg(segments) {
 
 // Le pointeur est en haut: pour qu'il tombe sur la fraction "roll", la roue tourne de -roll tours (+ plusieurs tours).
 function wheelTarget(roll) {
-  return (isLowPerf() ? 2 : 7) * 360 + (360 - roll * 360);
+  return (isLowPerf() ? 4 : 7) * 360 + (360 - roll * 360);
 }
 
 function spinWheelTo(rotor, roll, ms) {
   const target = wheelTarget(roll);
   if (!rotor) return target;
-  rotor.style.transition = "none";
+  // Classe + variable CSS (et pas un style inline): le mode low perf coupe les transitions, sauf celle-ci.
+  rotor.classList.remove("is-spinning");
   rotor.style.transform = "rotate(0deg)";
   void rotor.offsetWidth;
-  rotor.style.transition = `transform ${ms}ms cubic-bezier(.12,.72,.08,1)`;
+  rotor.style.setProperty("--spin-ms", `${ms}ms`);
+  rotor.classList.add("is-spinning");
   rotor.style.transform = `rotate(${target}deg)`;
   return target;
 }
@@ -6540,7 +6542,7 @@ function jackpotColor(entry, index) {
 }
 
 function startJackpotSpin(result) {
-  const ms = isLowPerf() ? 2500 : 7000;
+  const ms = isLowPerf() ? 5000 : 7000;
   flip.spin = { result, until: Date.now() + ms + 3500, landed: false };
   if (activeView() === "flip") renderFlip();
   const rotor = document.querySelector(".flip-jackpot .flip-rotor");
@@ -6659,9 +6661,9 @@ function renderCoinflipGames() {
 function flipPickerItems(query) {
   const locked = lockedItemUids();
   const q = normalize(query || "");
-  // Seulement les doublons (meme carte, meme PSA): on garde toujours au moins un exemplaire de chaque.
+  // Toutes les cartes de l'inventaire sont misables (meme les exemplaires uniques): on peut tout perdre.
   return [...state.binder.values()]
-    .flatMap((entry) => sellableInventoryItems(entry))
+    .flatMap((entry) => sortedInventoryItems(entry))
     .filter((item) => itemFinalValue(item) > 0 && !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
@@ -6700,14 +6702,14 @@ function renderFlipPicker() {
           <div><strong>${title}</strong><small>${selected.length}/${picker.max} cartes • ${creditMoney(value)}</small></div>
           <button type="button" class="ghost-button" data-flip-close>Fermer</button>
         </header>
-        <p class="flip-rule">${rule}<br><small>Seuls tes doublons sont misables: tu gardes toujours un exemplaire de chaque carte.</small></p>
+        <p class="flip-rule">${rule}<br><small>Attention: toutes tes cartes sont misables, même tes exemplaires uniques. Si tu perds, elles partent.</small></p>
         <input type="search" class="flip-search" data-flip-search placeholder="Chercher une carte..." value="${escapeAttr(picker.query || "")}" autocomplete="off" />
         <div class="flip-pick-grid">${items.map((item) => `
           <button type="button" class="flip-pick ${picker.uids.includes(item.uid) ? "is-on" : ""}" data-flip-pick="${item.uid}">
             ${thumbImageTag(item.card)}
             <span>${escapeAttr(item.card.name)}</span>
             <small>${psaById(item.psa).label} • ${creditMoney(itemFinalValue(item))}</small>
-          </button>`).join("") || `<p class="flip-empty">Aucun doublon disponible. Seuls les doublons (même carte, même PSA) peuvent être misés.</p>`}
+          </button>`).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}
         </div>
         <footer>
           <span>${picker.error ? `<em class="flip-error">${escapeAttr(picker.error)}</em>` : ""}</span>
@@ -6752,7 +6754,7 @@ function renderFlipOverlay() {
 }
 
 function openFlipResult(game) {
-  const ms = isLowPerf() ? 2200 : 5500;
+  const ms = isLowPerf() ? 4500 : 5500;
   flip.overlay = { game, landed: false };
   if (activeView() !== "flip") {
     showToast(`<strong>Coinflip</strong><span>${escapeAttr(game.b.name)} a rejoint ta partie: ${game[game.winner].pid === flipMe() ? "tu as gagné !" : "perdu…"}</span>`);
@@ -6822,7 +6824,7 @@ async function confirmFlipPicker() {
   const picker = flip.picker;
   if (!picker || flip.busy) return;
   const items = picker.uids.map((uid) => findInventoryItem(uid))
-    .filter((item) => item && !isItemLocked(item.uid) && sellableInventoryItems(state.binder.get(item.card.id)).some((dup) => dup.uid === item.uid));
+    .filter((item) => item && !isItemLocked(item.uid) && !state.tradeSelected.includes(item.uid));
   if (!items.length) return;
   const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: Math.round(itemFinalValue(item) * 100) / 100 }));
   // Les cartes quittent l'inventaire tout de suite (elles sont "sur la table"); rendues si le serveur refuse.
