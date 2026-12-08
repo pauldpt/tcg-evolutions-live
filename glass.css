@@ -3836,3 +3836,8 @@ html.low-perf .flip-picker, html.low-perf .flip-overlay { backdrop-filter: none;
 html.low-perf:not(#lp) .flip-wheel .flip-rotor.is-spinning { transition: transform var(--spin-ms, 5000ms) cubic-bezier(.12,.72,.08,1) !important; will-change: transform !important; }
 .flip-pick { position: relative; }
 .flip-pick-tag { position: absolute; z-index: 1; top: 10px; left: 10px; padding: 2px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 800; color: #062; background: #2ee08a; }
+.flip-picker-tools { display: flex; gap: 8px; align-items: center; }
+.flip-picker-tools .flip-search { flex: 1; min-width: 0; }
+.flip-sort { padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.3); color: inherit; font: inherit; font-size: 13px; }
+.flip-inv-count { flex: none; font-size: 12px; opacity: .6; }
+.flip-more-btn { grid-column: 1 / -1; justify-self: center; padding: 10px 18px !important; }

@@ -6667,18 +6667,31 @@ function flipPickerItems(query) {
       if ((!Array.isArray(entry.items) || !entry.items.length) && entry.count > 0) entry.items = sortedInventoryItems(entry);
       return sortedInventoryItems(entry);
     })
-    .filter((item) => itemFinalValue(item) > 0 && !state.tradeSelected.includes(item.uid))
+    .filter((item) => !state.tradeSelected.includes(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
-    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
-    .slice(0, 160);
+    .sort(flipPickerCompare(flip.picker?.sort || "rarity"));
+}
+
+// Meme ordre que l'onglet Inventaire par defaut (rarete), plus prix / nom.
+function flipPickerCompare(sort) {
+  const value = (item) => itemFinalValue(item);
+  if (sort === "priceDesc") return (a, b) => value(b) - value(a) || a.card.name.localeCompare(b.card.name, "fr");
+  if (sort === "priceAsc") return (a, b) => value(a) - value(b) || a.card.name.localeCompare(b.card.name, "fr");
+  if (sort === "name") return (a, b) => a.card.name.localeCompare(b.card.name, "fr") || value(b) - value(a);
+  return (a, b) => effectiveRarityScore(b.card) - effectiveRarityScore(a.card) || value(b) - value(a);
+}
+
+function flipStakeValue(item) {
+  return Math.max(0.01, Math.round(itemFinalValue(item) * 100) / 100);
 }
 
 function renderFlipPicker() {
   const picker = flip.picker;
   if (!picker) return "";
-  const items = flipPickerItems(picker.query);
+  const allItems = flipPickerItems(picker.query);
+  const items = allItems.slice(0, picker.limit || 240);
   const selected = picker.uids.map((uid) => findInventoryItem(uid)).filter(Boolean);
-  const value = selected.reduce((sum, item) => sum + itemFinalValue(item), 0);
+  const value = selected.reduce((sum, item) => sum + flipStakeValue(item), 0);
   let rule = "";
   let ok = selected.length > 0;
   if (picker.mode === "join") {
@@ -6706,14 +6719,21 @@ function renderFlipPicker() {
           <button type="button" class="ghost-button" data-flip-close>Fermer</button>
         </header>
         <p class="flip-rule">${rule}<br><small>Attention: toutes tes cartes sont misables, même tes exemplaires uniques et celles en incubateur (elles en sortent). Si tu perds, elles partent.</small></p>
-        <input type="search" class="flip-search" data-flip-search placeholder="Chercher une carte..." value="${escapeAttr(picker.query || "")}" autocomplete="off" />
+        <div class="flip-picker-tools">
+          <input type="search" class="flip-search" data-flip-search placeholder="Chercher une carte de ton inventaire..." value="${escapeAttr(picker.query || "")}" autocomplete="off" />
+          <select class="flip-sort" data-flip-sort aria-label="Trier">
+            ${[["rarity", "Rareté"], ["priceDesc", "Prix ↓"], ["priceAsc", "Prix ↑"], ["name", "Nom"]].map(([id, label]) => `<option value="${id}" ${(picker.sort || "rarity") === id ? "selected" : ""}>${label}</option>`).join("")}
+          </select>
+          <span class="flip-inv-count">${allItems.length} carte${allItems.length > 1 ? "s" : ""}</span>
+        </div>
         <div class="flip-pick-grid">${items.map((item) => `
           <button type="button" class="flip-pick ${picker.uids.includes(item.uid) ? "is-on" : ""}" data-flip-pick="${item.uid}">
             ${isItemLocked(item.uid) ? `<em class="flip-pick-tag">Incubateur</em>` : ""}
             ${thumbImageTag(item.card)}
             <span>${escapeAttr(item.card.name)}</span>
-            <small>${psaById(item.psa).label} • ${creditMoney(itemFinalValue(item))}</small>
-          </button>`).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}
+            <small>${psaById(item.psa).label} • ${creditMoney(flipStakeValue(item))}</small>
+          </button>`).join("") || `<p class="flip-empty">Aucune carte trouvée.</p>`}
+          ${allItems.length > items.length ? `<button type="button" class="ghost-button flip-more-btn" data-flip-more>Afficher plus (${allItems.length - items.length} restantes)</button>` : ""}
         </div>
         <footer>
           <span>${picker.error ? `<em class="flip-error">${escapeAttr(picker.error)}</em>` : ""}</span>
@@ -6801,7 +6821,13 @@ function renderFlip() {
     if (listSlot) listSlot.innerHTML = fresh.querySelector(".flip-players")?.innerHTML || "";
   }
   root.querySelector(".flip-coinflip-slot").innerHTML = html.coinflip;
-  if (!searchFocused) root.querySelector(".flip-picker-slot").innerHTML = renderFlipPicker();
+  // Le choix de cartes n'est redessine que s'il change (sinon le polling le ramenait en haut toutes les 2,5 s).
+  const pickerSlot = root.querySelector(".flip-picker-slot");
+  if (!flip.picker) pickerSlot.innerHTML = "";
+  else if (flip.pickerDirty && !searchFocused) {
+    pickerSlot.innerHTML = renderFlipPicker();
+    flip.pickerDirty = false;
+  }
   if (!spinningOverlay) root.querySelector(".flip-overlay-slot").innerHTML = renderFlipOverlay();
 }
 
@@ -6820,7 +6846,8 @@ function tickFlip() {
 }
 
 function openFlipPicker(mode, gameId = "") {
-  flip.picker = { mode, gameId, uids: [], query: "", max: mode === "jackpot" ? FLIP_JACKPOT_MAX - ((flip.data?.jackpot.entries || []).find((entry) => entry.pid === flipMe())?.cards.length || 0) : FLIP_MAX_CARDS, error: "" };
+  flip.picker = { mode, gameId, uids: [], query: "", sort: "rarity", limit: 240, max: mode === "jackpot" ? FLIP_JACKPOT_MAX - ((flip.data?.jackpot.entries || []).find((entry) => entry.pid === flipMe())?.cards.length || 0) : FLIP_MAX_CARDS, error: "" };
+  flip.pickerDirty = true;
   renderFlip();
 }
 
@@ -6830,7 +6857,7 @@ async function confirmFlipPicker() {
   const items = picker.uids.map((uid) => findInventoryItem(uid))
     .filter((item) => item && !state.tradeSelected.includes(item.uid));
   if (!items.length) return;
-  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: Math.round(itemFinalValue(item) * 100) / 100 }));
+  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: flipStakeValue(item) }));
   // Une carte misee depuis un incubateur en sort (gains encaisses avant).
   const stakedUids = new Set(items.map((item) => item.uid));
   if ((state.sleeves || []).some((slot) => stakedUids.has(slot?.itemUid))) {
@@ -6851,6 +6878,7 @@ async function confirmFlipPicker() {
   byCard.forEach((uids, cardId) => removeItemsByUid(state.binder.get(cardId), uids));
   flushSave();
   flip.busy = true;
+  flip.pickerDirty = true;
   renderFlip();
   const action = picker.mode === "jackpot" ? "jackpot" : picker.mode === "join" ? "join" : "create";
   try {
@@ -6872,6 +6900,7 @@ async function confirmFlipPicker() {
     flip.busy = false;
     picker.error = error.message;
     picker.uids = [];
+    flip.pickerDirty = true;
     renderFlip();
     refreshFlip();
   }
@@ -6932,7 +6961,24 @@ function setupFlip() {
       flip.picker.error = "";
       return;
     }
+    if (target.closest("[data-flip-more]") && flip.picker) {
+      const grid = view.querySelector(".flip-pick-grid");
+      const scroll = grid?.scrollTop || 0;
+      flip.picker.limit = (flip.picker.limit || 240) + 240;
+      const slot = view.querySelector(".flip-picker-slot");
+      if (slot) slot.innerHTML = renderFlipPicker();
+      const fresh = slot?.querySelector(".flip-pick-grid");
+      if (fresh) fresh.scrollTop = scroll;
+      return;
+    }
     if (target.closest("[data-flip-confirm]")) confirmFlipPicker();
+  });
+  view.addEventListener("change", (event) => {
+    if (!event.target.matches("[data-flip-sort]") || !flip.picker) return;
+    flip.picker.sort = event.target.value;
+    flip.picker.limit = 240;
+    const slot = view.querySelector(".flip-picker-slot");
+    if (slot) slot.innerHTML = renderFlipPicker();
   });
   let timer = 0;
   view.addEventListener("input", (event) => {
