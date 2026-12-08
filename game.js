@@ -636,6 +636,7 @@ function ensureInventoryItem(item, fallbackCard = null) {
     card,
     psa: legacyItemToPsa(item),
     finish: item?.finish === "reverse" ? "reverse" : "normal",
+    mutation: validMutation(item?.mutation),
     uid: item?.uid || generateItemUid()
   };
 }
@@ -2493,12 +2494,13 @@ function serializeTradeItem(itemOrCardId) {
     const entry = state.binder.get(itemOrCardId);
     const item = bestInventoryItem(entry);
     if (!item) return itemOrCardId;
-    return { id: item.card.id, psa: item.psa, finish: item.finish || "normal" };
+    return { id: item.card.id, psa: item.psa, finish: item.finish || "normal", ...(item.mutation ? { mutation: item.mutation } : {}) };
   }
   return {
     id: itemOrCardId?.card?.id || itemOrCardId?.id,
     psa: legacyItemToPsa(itemOrCardId),
-    finish: itemOrCardId?.finish || "normal"
+    finish: itemOrCardId?.finish || "normal",
+    ...(itemOrCardId?.mutation ? { mutation: itemOrCardId.mutation } : {})
   };
 }
 
@@ -2527,6 +2529,7 @@ function sanitizeWireItems(list, max = 3) {
       id,
       psa: psaById(typeof raw === "string" ? "psa6" : raw.psa).id,
       finish: raw?.finish === "reverse" ? "reverse" : "normal",
+      mutation: validMutation(raw?.mutation),
       uid: typeof raw?.uid === "string" ? raw.uid.slice(0, 64) : ""
     };
   }).filter(Boolean);
@@ -2710,7 +2713,7 @@ function withdrawTradeItems(coins) {
 function refundTradeItems(cardIds, coins) {
   cardIds.forEach((item) => {
     const card = state.cardsById.get(tradeWireCardId(item));
-    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish });
+    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish, mutation: typeof item === "string" ? undefined : item.mutation });
   });
   state.coins += coins;
 }
@@ -2752,7 +2755,7 @@ function acceptTradeOffer() {
   if (state.redeemedTrades.has(offer.id)) return setTradeMessage("Offre déjà récupérée sur cette sauvegarde.");
   offer.cards.forEach((item) => {
     const card = state.cardsById.get(tradeWireCardId(item));
-    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish });
+    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish, mutation: typeof item === "string" ? undefined : item.mutation });
   });
   state.coins += Math.max(0, Number(offer.coins) || 0);
   state.redeemedTrades.add(offer.id);
@@ -2767,7 +2770,7 @@ async function acceptCloudTradeOffer(offerId) {
   if (!offer || offer.status !== "pending") return;
   offer.cards.forEach((item) => {
     const card = state.cardsById.get(tradeWireCardId(item));
-    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish });
+    if (card) addToBinder({ card, psa: typeof item === "string" ? "psa6" : item.psa, finish: typeof item === "string" ? "normal" : item.finish, mutation: typeof item === "string" ? undefined : item.mutation });
   });
   state.coins += Math.max(0, Number(offer.coins) || 0);
   state.tradesCompleted += 1;
@@ -3547,7 +3550,7 @@ async function applyCompletedLiveTrade(session) {
   });
   sanitizeWireItems(theirCards).forEach((wire) => {
     const card = state.cardsById.get(wire.id);
-    if (card) addToBinder({ card, psa: wire.psa, finish: wire.finish });
+    if (card) addToBinder({ card, psa: wire.psa, finish: wire.finish, mutation: wire.mutation });
   });
   state.coins = Math.max(0, Math.round((state.coins - myCoins + theirCoins) * 100) / 100);
   state.tradeSelected = [];
@@ -5317,7 +5320,7 @@ function renderPrestige() {
   if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
   if (ui.prestigeDescription) {
     ui.prestigeDescription.textContent = ready
-      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs (l'argent dedans est encaissé). En échange, tes incubateurs produisent plus, pour toujours."
+      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs et ton argent. En échange, tes incubateurs produisent plus, pour toujours."
       : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur permanent sur tes incubateurs.`;
   }
   if (ui.prestigeCurrent) ui.prestigeCurrent.textContent = state.prestige;
@@ -7038,7 +7041,7 @@ function flipPickerItems(query) {
       // Onglet "Doublons": meme carte + meme PSA, on laisse de cote l'exemplaire garde.
       return flip.picker?.filter === "dupes" ? sellableInventoryItems(entry) : sortedInventoryItems(entry);
     })
-    .filter((item) => !state.tradeSelected.includes(item.uid) && !item.mutation && !mutationLabUids().has(item.uid))
+    .filter((item) => !state.tradeSelected.includes(item.uid) && !mutationLabUids().has(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
     .sort(flipPickerCompare(flip.picker?.sort || "rarity"));
 }
@@ -7273,7 +7276,7 @@ async function confirmFlipPicker() {
   const items = picker.uids.map((uid) => findInventoryItem(uid))
     .filter((item) => item && !state.tradeSelected.includes(item.uid));
   if (!items.length) return;
-  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: flipStakeValue(item) }));
+  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: flipStakeValue(item), ...(item.mutation ? { mutation: item.mutation } : {}) }));
   // Une carte misee depuis un incubateur en sort (gains encaisses avant).
   const stakedUids = new Set(items.map((item) => item.uid));
   if ((state.sleeves || []).some((slot) => stakedUids.has(slot?.itemUid))) {
@@ -7894,8 +7897,9 @@ function mutationMultiplier(id) {
   return mutationById(id)?.mult || 1;
 }
 
+// Liste en dur (fonction hoistee): utilisable meme avant l'initialisation des constantes de mutation.
 function validMutation(id) {
-  return MUTATION_INDEX.has(id) ? id : undefined;
+  return ["gold", "diamond", "bloodrot", "candy", "lava", "galaxy", "yinyang", "radioactive", "cursed", "rainbow", "divine", "cyber", "phantom", "crystal", "eclipse", "hacker"].includes(id) ? id : undefined;
 }
 
 function unlockedMutationCount() {
@@ -8180,7 +8184,7 @@ function renderPrestigeView() {
         <strong>${maxed ? "Prestige maximum atteint" : ready ? `Prestige ${p + 1} disponible !` : `Niveau ${PRESTIGE_LEVEL} requis (tu es niveau ${state.level})`}</strong>
         <p>${maxed
           ? "Toutes les mutations sont débloquées."
-          : `Le Prestige te remet <b>niveau 1</b> et <b>vide ta collection</b> et tes incubateurs (l'argent dedans est encaissé, ton argent est gardé). Tu gardes <b>${keep} carte${keep > 1 ? "s" : ""}</b> de ton choix et tu débloques les mutations <b>${nextMutations.map((m) => m.label).join(" et ")}</b>.`}</p>
+          : `Le Prestige te remet <b>niveau 1</b> et <b>vide ta collection</b> et tes incubateurs et <b>tout ton argent est perdu</b> (portefeuille + incubateurs). Tu gardes <b>${keep} carte${keep > 1 ? "s" : ""}</b> de ton choix et tu débloques les mutations <b>${nextMutations.map((m) => m.label).join(" et ")}</b>.`}</p>
       </div>
       <div class="prestige-big">${p}</div>
     </section>
@@ -8207,12 +8211,8 @@ function doPrestige() {
   const keep = state.prestigeKeep.map(findInventoryItem).filter(Boolean).slice(0, prestigeKeepCount());
   const names = keep.map((item) => item.card.name).join(", ") || "aucune carte";
   if (!window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}.\nContinuer ?`)) return;
-  accrueSleeveIncome(Date.now(), { force: true });
-  const stored = Math.floor(totalIncubatorStored() * 100) / 100;
-  if (stored > 0) {
-    state.coins = Math.round((state.coins + stored) * 100) / 100;
-    state.sleeveLifetimeEarned += stored;
-  }
+  // Prestige = tout l'argent est perdu (portefeuille + argent stocke dans les incubateurs).
+  state.coins = STARTING_CREDITS;
   state.prestige = (state.prestige || 0) + 1;
   state.level = 1;
   state.rewardedLevel = 1;
@@ -9399,7 +9399,7 @@ async function applyAhMine(data) {
       addCoins(mail.gold);
       notes.push(`<b>Vendu</b> ${escapeAttr(name)} ${grade} à ${escapeAttr(mail.to || "un joueur")} • +${creditMoney(mail.gold)}`);
     } else if (mail.kind === "won") {
-      if (card) addToBinder({ card, psa: psaById(mail.psa).id, finish: mail.finish });
+      if (card) addToBinder({ card, psa: psaById(mail.psa).id, finish: mail.finish, mutation: mail.mutation });
       // Securite: si le paiement local n'a pas ete enregistre (coupure reseau), on le prend maintenant.
       if (mail.listing && ah.paid[mail.listing] !== undefined) delete ah.paid[mail.listing];
       else addCoins(-mail.price);
@@ -9414,7 +9414,7 @@ async function applyAhMine(data) {
     } else if (mail.kind === "flip") {
       (Array.isArray(mail.cards) ? mail.cards : []).forEach((entry) => {
         const won = state.cardsById.get(entry?.cardId);
-        if (won) addToBinder({ card: won, psa: psaById(entry.psa).id, finish: entry.finish === "reverse" ? "reverse" : "normal" });
+        if (won) addToBinder({ card: won, psa: psaById(entry.psa).id, finish: entry.finish === "reverse" ? "reverse" : "normal", mutation: entry.mutation });
       });
       notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "Cartes reçues")}`);
     } else if (mail.kind === "duel") {
@@ -9422,7 +9422,7 @@ async function applyAhMine(data) {
     } else if (mail.kind === "flipinfo") {
       notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "")}`);
     } else if (mail.kind === "expired" || mail.kind === "cancelled") {
-      if (card) addToBinder({ card, psa: psaById(mail.psa).id, finish: mail.finish });
+      if (card) addToBinder({ card, psa: psaById(mail.psa).id, finish: mail.finish, mutation: mail.mutation });
       notes.push(`<b>${mail.kind === "expired" ? "Invendu" : "Annulé"}</b> ${escapeAttr(name)} ${grade} • rendu dans ton inventaire`);
     }
     applied.add(mail.id);
@@ -9443,7 +9443,7 @@ function reconcilePendingPosts() {
     if (nonces.has(pending.nonce)) return false;
     if (Date.now() - pending.at < 30000) return true;
     const card = state.cardsById.get(pending.cardId);
-    if (card) addToBinder({ card, psa: pending.psa, finish: pending.finish });
+    if (card) addToBinder({ card, psa: pending.psa, finish: pending.finish, mutation: pending.mutation });
     addCoins(pending.deposit);
     return false;
   });
@@ -9454,7 +9454,6 @@ async function ahPost(uid) {
   if (!item) return setAhMessage("Carte introuvable.");
   if (isItemLocked(uid)) return setAhMessage("Cette carte est dans un incubateur.");
   if (state.tradeSelected.includes(uid)) return setAhMessage("Cette carte est dans une offre de trade.");
-  if (item.mutation) return setAhMessage("Les cartes mutées ne peuvent pas être vendues à l'hôtel des ventes.");
   const form = ui.marketBody;
   const startBid = Math.round(Number(form.querySelector("[data-ah-start]")?.value) * 100) / 100;
   const buyout = Math.round(Number(form.querySelector("[data-ah-buyout]")?.value || 0) * 100) / 100;
@@ -9464,7 +9463,7 @@ async function ahPost(uid) {
   if (buyout && buyout < startBid) return setAhMessage("L'achat immédiat doit être au moins égal à la mise à prix.");
   if (state.coins < deposit) return setAhMessage(`Il faut ${creditMoney(deposit)} de dépôt.`);
   const nonce = randomId("n-");
-  const pending = { nonce, cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish, deposit, at: Date.now() };
+  const pending = { nonce, cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish, mutation: item.mutation || "", deposit, at: Date.now() };
   removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
   addCoins(-deposit);
   state.ah.pendingPosts.push(pending);
@@ -9474,14 +9473,14 @@ async function ahPost(uid) {
   setAhMessage("Mise en vente...");
   renderAh();
   try {
-    await ahRequest("post", { method: "POST", body: { cardId: item.card.id, psa: pending.psa, finish: item.finish, startBid, buyout, hours, deposit, nonce, name: playerName() } });
+    await ahRequest("post", { method: "POST", body: { cardId: item.card.id, psa: pending.psa, finish: item.finish, mutation: item.mutation || "", startBid, buyout, hours, deposit, nonce, name: playerName() } });
     state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
     setAhMessage(`${item.card.name} mis aux enchères pour ${hours} h.`);
     showToast(`<strong>Mis en vente</strong><span>${escapeAttr(item.card.name)} ${psaLabel(item)} • dépôt ${creditMoney(deposit)}</span>`);
   } catch (error) {
     if (!error.network) {
       state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
-      addToBinder({ card: item.card, psa: pending.psa, finish: item.finish });
+      addToBinder({ card: item.card, psa: pending.psa, finish: item.finish, mutation: item.mutation });
       addCoins(deposit);
     }
     setAhMessage(error.network ? "Connexion perdue: la vente sera vérifiée automatiquement." : error.message);
@@ -9577,7 +9576,7 @@ function renderAhBadge() {
 
 function ahListingItem(listing) {
   const card = state.cardsById.get(listing.c);
-  return card ? { card, psa: psaById(listing.p).id, finish: listing.f } : null;
+  return card ? { card, psa: psaById(listing.p).id, finish: listing.f, mutation: validMutation(listing.m) } : null;
 }
 
 function renderAh() {
@@ -9602,10 +9601,10 @@ function renderAh() {
 function ahCardHtml(item, body, extraClass = "") {
   return `
     <article class="market-card ${extraClass} ${psaVisualClass(item)}">
-      <button class="market-art" type="button" data-card="${item.card.id}">${thumbImageTag(item.card)}<i class="psa-chip">${psaLabel(item)}</i></button>
+      <button class="market-art${mutationClass(item)}" type="button" data-card="${item.card.id}">${thumbImageTag(item.card)}${mutationFx(item)}<i class="psa-chip">${psaLabel(item)}</i></button>
       <div class="market-info">
         <strong>${escapeAttr(item.card.name)}</strong>
-        <small>${escapeAttr(item.card.setName)}</small>
+        <small>${escapeAttr(item.card.setName)}${item.mutation ? ` ${mutationBadge(item)}` : ""}</small>
         ${body}
       </div>
     </article>
@@ -10281,7 +10280,6 @@ ui.cardModal?.addEventListener("click", (event) => {
   if (tradeButton) {
     if (localLiveConfirmed()) return setTradeMessage("Annule ta confirmation pour modifier l'offre.");
     const uid = tradeButton.dataset.addTradeCard;
-    if (findInventoryItem(uid)?.mutation) return setTradeMessage("Les cartes mutées ne peuvent pas être échangées.");
     if (findInventoryItem(uid) && !isItemLocked(uid) && !state.tradeSelected.includes(uid) && state.tradeSelected.length < 3) {
       state.tradeSelected.push(uid);
       setTradeMessage("Carte ajoutée à l'offre.");
