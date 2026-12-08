@@ -823,6 +823,7 @@ async function init() {
   state.selectedSet = pickDefaultCollection();
   renderInitialView();
   ui.loading.classList.add("hidden");
+  window.requestAnimationFrame(() => renderBoosterRing());
   ui.openPack.disabled = false;
   ui.openTen.disabled = false;
   startIncomeLoop();
@@ -850,6 +851,7 @@ function pickDefaultCollection() {
 
 function renderAll() {
   renderPlayer();
+  if (activeView() === "opener") window.requestAnimationFrame(() => renderBoosterRing());
   renderCollections();
   renderSelectedCollection();
   renderPack();
@@ -910,6 +912,7 @@ function refreshHeavyViews(options = {}) {
 }
 
 function renderActiveView(view = activeView()) {
+  if (view === "opener") renderBoosterRing();
   if (view === "history") renderHistory();
   if (view === "inventory") renderBinder();
   if (view === "collection") renderFullCollection();
@@ -1010,6 +1013,7 @@ function renderCollections() {
 }
 
 function renderSelectedCollection(options = {}) {
+  ringRefreshSoon();
   const set = state.selectedSet;
   const cards = state.cardsBySet.get(set.id) || [];
   const pullable = state.pullableCardsBySet.get(set.id) || [];
@@ -6460,7 +6464,7 @@ function renderCrash() {
   } else {
     drawCrash(0, 1, false);
     value.textContent = "1,00x";
-    info.textContent = crashMp.error && !crashMp.data ? crashMp.error : "En attente de mises. La première mise lance un compte à rebours d'1 min.";
+    info.textContent = crashMp.error && !crashMp.data ? crashMp.error : "En attente de mises. La première mise lance un compte à rebours de 30 s.";
     button.textContent = "Miser";
   }
   document.getElementById("crashBetBox")?.classList.toggle("is-locked", Boolean(mine) && round.phase !== "ended");
@@ -6656,7 +6660,13 @@ function setupCasino() {
     if (id === "bjHit") bjHit();
     if (id === "bjStand") bjStand();
     if (id === "bjDouble") bjDouble();
-    if (id === "slotSpin") slotSpin();
+    if (id === "slotSpin" || id === "slotLever") {
+      const lever = document.getElementById("slotLever");
+      lever?.classList.remove("is-pulled");
+      void lever?.offsetWidth;
+      lever?.classList.add("is-pulled");
+      slotSpin();
+    }
     if (id === "slotAuto") {
       if (slotUi.auto) slotUi.auto = 0;
       else {
@@ -9925,6 +9935,383 @@ function packBurst(element) {
 }
 
 
+/* ===================== Carrousel de boosters 3D (anneaux / spirale) ===================== */
+const boosterRing = {
+  pos: 0, target: 0, mode: "rings", list: [], raf: 0, drag: null, nodes: { main: [], top: [], bottom: [] },
+  built: false, settleTimer: 0, lastSelected: "", gridSize: ""
+};
+const RING_SLOTS = 14; // emplacements sur un tour complet
+const RING_VISIBLE = 6;
+const SPIRAL_VISIBLE = 9;
+
+function ringRefreshSoon() {
+  try {
+    if (boosterRing.built) window.requestAnimationFrame(() => buildBoosterRing());
+  } catch {
+    // module pas encore initialise
+  }
+}
+
+function ringCollections() {
+  return pricedCollections().slice().sort((a, b) => unlockLevel(a) - unlockLevel(b) || a.name.localeCompare(b.name, "fr"));
+}
+
+function ringWrap(index) {
+  const n = boosterRing.list.length || 1;
+  return ((index % n) + n) % n;
+}
+
+function ringPackHtml(set) {
+  if (!set) return "";
+  const locked = unlockLevel(set) > state.level;
+  return `<span class="ring-pack-shine"></span>${set.logo ? `<img src="${escapeAttr(set.logo)}" alt="" decoding="async" draggable="false" />` : ""}<b>${escapeAttr(set.name)}</b><small>${locked ? `🔒 Niv. ${unlockLevel(set)}` : boosterPriceLabel(set)}</small>`;
+}
+
+function buildBoosterRing() {
+  const root = document.getElementById("boosterRing");
+  if (!root || !state.data) return false;
+  boosterRing.list = ringCollections();
+  if (!boosterRing.list.length) return false;
+  if (!boosterRing.built) {
+    const stage = root.querySelector(".ring-stage");
+    const make = (ring, count, cls) => {
+      boosterRing.nodes[ring] = Array.from({ length: count }, (_, slot) => {
+        const node = document.createElement("button");
+        node.type = "button";
+        node.className = `ring-pack ${cls}`;
+        node.dataset.ringSlot = String(slot);
+        node.dataset.ringRow = ring;
+        node.tabIndex = -1;
+        stage.appendChild(node);
+        return node;
+      });
+    };
+    make("top", RING_SLOTS, "is-deco");
+    make("bottom", RING_SLOTS, "is-deco");
+    make("main", SPIRAL_VISIBLE * 2 + 1, "is-main");
+    boosterRing.built = true;
+    setupBoosterRingInput(root);
+  }
+  const current = boosterRing.list.findIndex((set) => set.id === state.selectedSet?.id);
+  if (current >= 0 && !boosterRing.drag && Math.abs(boosterRing.target - boosterRing.pos) < 0.01) {
+    const base = Math.round(boosterRing.pos);
+    const delta = ((current - ringWrap(base)) + boosterRing.list.length * 1.5) % boosterRing.list.length - boosterRing.list.length / 2;
+    boosterRing.pos = boosterRing.target = base + Math.round(delta);
+  }
+  boosterRing.lastSelected = state.selectedSet?.id || "";
+  root.classList.toggle("is-spiral", boosterRing.mode === "spiral");
+  root.querySelectorAll("[data-ring-mode]").forEach((button) => button.classList.toggle("active", button.dataset.ringMode === boosterRing.mode));
+  drawBoosterRing(true);
+  return true;
+}
+
+function renderBoosterRing() {
+  if (!buildBoosterRing()) return;
+}
+
+function ringFill(node, index, force) {
+  const id = boosterRing.list[index]?.id || "";
+  const key = `${id}:${state.level}`;
+  if (force || node.dataset.key !== key) {
+    node.dataset.key = key;
+    node.dataset.ringIndex = String(index);
+    node.innerHTML = ringPackHtml(boosterRing.list[index]);
+    node.classList.toggle("is-locked", unlockLevel(boosterRing.list[index]) > state.level);
+  }
+}
+
+function drawBoosterRing(force = false) {
+  const root = document.getElementById("boosterRing");
+  if (!root || !boosterRing.built) return;
+  const stage = root.querySelector(".ring-stage");
+  const width = stage.clientWidth || 800;
+  const height = stage.clientHeight || 420;
+  const mobile = width < 560;
+  const step = (Math.PI * 2) / RING_SLOTS;
+  const pos = boosterRing.pos;
+  const base = Math.floor(pos);
+  const spiral = boosterRing.mode === "spiral";
+  const radius = Math.min(width * 0.46, 560);
+  // Anneau principal (ou spirale)
+  boosterRing.nodes.main.forEach((node, slot) => {
+    const k = slot - SPIRAL_VISIBLE;
+    const index = base + k;
+    const d = index - pos;
+    const limit = spiral ? SPIRAL_VISIBLE : RING_VISIBLE;
+    if (Math.abs(d) > limit) {
+      node.style.visibility = "hidden";
+      return;
+    }
+    ringFill(node, ringWrap(index), force);
+    const theta = d * step * (spiral ? 0.9 : 1);
+    const x = Math.sin(theta) * radius;
+    const z = (Math.cos(theta) - 1) * radius;
+    const y = spiral ? d * (mobile ? 34 : 46) : 0;
+    const focus = Math.max(0, 1 - Math.abs(d));
+    const scale = (mobile ? 0.82 : 0.9) * (1 + focus * (mobile ? 0.7 : 0.5));
+    node.style.visibility = "visible";
+    node.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
+    node.style.opacity = String(Math.max(0, Math.min(1, 1.25 - Math.abs(d) / limit)));
+    node.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(theta * 57.2958).toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    node.classList.toggle("is-center", Math.abs(d) < 0.5);
+  });
+  // Anneaux decoratifs (haut / bas), vus de l'interieur du cylindre, tournent moins vite.
+  ["top", "bottom"].forEach((ring, ringIndex) => {
+    const nodes = boosterRing.nodes[ring];
+    nodes.forEach((node, slot) => {
+      if (spiral) {
+        node.style.visibility = "hidden";
+        return;
+      }
+      const offset = ringIndex ? Math.round(boosterRing.list.length * 0.62) : Math.round(boosterRing.list.length * 0.31);
+      const rot = pos * (ringIndex ? -0.55 : 0.55);
+      const d = slot - (rot % RING_SLOTS);
+      const theta = (((d * step) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+      if (Math.abs(theta) > Math.PI * 0.62) {
+        node.style.visibility = "hidden";
+        return;
+      }
+      ringFill(node, ringWrap(offset + slot), force);
+      const decoRadius = radius * 1.05;
+      const x = Math.sin(theta) * decoRadius;
+      const z = (1 - Math.cos(theta)) * decoRadius * 0.35;
+      const y = (ringIndex ? 1 : -1) * height * (mobile ? 0.4 : 0.4);
+      node.style.visibility = "visible";
+      node.style.opacity = String(0.85 - Math.abs(theta) * 0.25);
+      node.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-theta * 57.2958).toFixed(2)}deg) scale(${mobile ? 0.42 : 0.5})`;
+    });
+  });
+  drawRingGrid(root, pos * step);
+  const index = ringWrap(Math.round(pos));
+  const set = boosterRing.list[index];
+  const counter = root.querySelector("[data-ring-count]");
+  if (counter) counter.textContent = `${index + 1} / ${boosterRing.list.length}`;
+  const name = root.querySelector("[data-ring-name]");
+  if (name && set && name.dataset.id !== set.id) {
+    name.dataset.id = set.id;
+    const locked = unlockLevel(set) > state.level;
+    name.innerHTML = `<strong>${escapeAttr(set.name)}</strong><small>${locked ? `🔒 Débloqué au niveau ${unlockLevel(set)}` : `${ownedInSet(set.id)}/${(state.pullableCardsBySet.get(set.id) || []).length} cartes • ${boosterPriceLabel(set)}`}</small>`;
+  }
+}
+
+// Grille courbe facon cylindre en fond (canvas), qui tourne avec le carrousel.
+function drawRingGrid(root, angle) {
+  const canvas = root.querySelector(".ring-grid");
+  if (!canvas) return;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const size = `${width}x${height}x${dpr}`;
+  if (boosterRing.gridSize !== size) {
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    boosterRing.gridSize = size;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const cx = width / 2;
+  const cy = height / 2;
+  const radius = width * 0.62;
+  const focal = width * 0.9;
+  ctx.strokeStyle = "rgba(255,255,255,.13)";
+  ctx.lineWidth = 1;
+  const project = (theta, y) => {
+    const z = radius - Math.cos(theta) * radius; // interieur du cylindre: les bords se rapprochent
+    const k = focal / (focal - z * 0.55);
+    return [cx + Math.sin(theta) * radius * k, cy + y * k];
+  };
+  const cols = 36;
+  for (let i = 0; i < cols; i += 1) {
+    const theta = ((i / cols) * Math.PI * 2 + angle) % (Math.PI * 2) - Math.PI;
+    if (Math.abs(theta) > Math.PI / 2) continue;
+    const [x1, y1] = project(theta, -height * 0.6);
+    const [x2, y2] = project(theta, height * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  for (let row = -6; row <= 6; row += 1) {
+    const y = row * height * 0.09;
+    ctx.beginPath();
+    for (let s = 0; s <= 40; s += 1) {
+      const theta = -Math.PI / 2 + (s / 40) * Math.PI;
+      const [x, py] = project(theta, y);
+      if (s === 0) ctx.moveTo(x, py);
+      else ctx.lineTo(x, py);
+    }
+    ctx.stroke();
+  }
+}
+
+function ringAnimate() {
+  if (boosterRing.raf) return;
+  const frame = () => {
+    boosterRing.raf = 0;
+    const diff = boosterRing.target - boosterRing.pos;
+    if (Math.abs(diff) < 0.002 && !boosterRing.drag) {
+      boosterRing.pos = boosterRing.target;
+      drawBoosterRing();
+      ringScheduleSelect();
+      return;
+    }
+    boosterRing.pos += boosterRing.drag ? diff * 0.5 : diff * 0.14;
+    drawBoosterRing();
+    boosterRing.raf = window.requestAnimationFrame(frame);
+  };
+  boosterRing.raf = window.requestAnimationFrame(frame);
+}
+
+function ringGo(target) {
+  boosterRing.target = target;
+  ringAnimate();
+}
+
+// Quand le carrousel s'arrete sur un booster debloque, il devient le booster selectionne.
+function ringScheduleSelect() {
+  window.clearTimeout(boosterRing.settleTimer);
+  boosterRing.settleTimer = window.setTimeout(() => {
+    if (boosterRing.drag || Math.abs(boosterRing.target - boosterRing.pos) > 0.01) return;
+    const set = boosterRing.list[ringWrap(Math.round(boosterRing.pos))];
+    if (!set || set.id === state.selectedSet?.id || unlockLevel(set) > state.level) return;
+    if (state.packOpeningBusy || state.awaitingPackOpen || state.revealPack?.length) return;
+    selectBoosterSet(set, { stay: true });
+  }, 260);
+}
+
+function setupBoosterRingInput(root) {
+  const stage = root.querySelector(".ring-stage");
+  stage.addEventListener("wheel", (event) => {
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!delta) return;
+    event.preventDefault();
+    boosterRing.target += Math.max(-1.2, Math.min(1.2, delta / 90));
+    boosterRing.wheelTimer && window.clearTimeout(boosterRing.wheelTimer);
+    boosterRing.wheelTimer = window.setTimeout(() => ringGo(Math.round(boosterRing.target)), 140);
+    ringAnimate();
+  }, { passive: false });
+  stage.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    boosterRing.drag = { x: event.clientX, start: boosterRing.target, moved: false, id: event.pointerId, lastX: event.clientX, lastT: performance.now(), v: 0 };
+  });
+  window.addEventListener("pointermove", (event) => {
+    const drag = boosterRing.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    if (Math.abs(dx) > 6) drag.moved = true;
+    const now = performance.now();
+    drag.v = (event.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
+    drag.lastX = event.clientX;
+    drag.lastT = now;
+    const unit = Math.max(90, stage.clientWidth / 6);
+    boosterRing.target = drag.start - dx / unit;
+    ringAnimate();
+  });
+  const end = (event) => {
+    const drag = boosterRing.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    boosterRing.drag = null;
+    if (drag.moved) {
+      const unit = Math.max(90, stage.clientWidth / 6);
+      boosterRing.justDragged = Date.now();
+      ringGo(Math.round(boosterRing.target - drag.v * 220 / unit));
+    }
+  };
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+  root.addEventListener("click", (event) => {
+    const mode = event.target.closest("[data-ring-mode]");
+    if (mode) {
+      boosterRing.mode = mode.dataset.ringMode;
+      buildBoosterRing();
+      return;
+    }
+    const nav = event.target.closest("[data-ring-nav]");
+    if (nav) return ringGo(Math.round(boosterRing.target) + Number(nav.dataset.ringNav));
+    const pack = event.target.closest(".ring-pack");
+    if (!pack || Date.now() - (boosterRing.justDragged || 0) < 250) return;
+    const slotIndex = Number(pack.dataset.ringIndex);
+    const set = boosterRing.list[slotIndex];
+    if (pack.dataset.ringRow !== "main") {
+      // un booster des anneaux du haut/bas: on tourne jusqu'a lui
+      const base = Math.round(boosterRing.target);
+      const n = boosterRing.list.length;
+      const delta = ((slotIndex - ringWrap(base)) + n * 1.5) % n - n / 2;
+      return ringGo(base + Math.round(delta));
+    }
+    if (!pack.classList.contains("is-center")) {
+      const base = Math.round(boosterRing.target);
+      const n = boosterRing.list.length;
+      const delta = ((slotIndex - ringWrap(base)) + n * 1.5) % n - n / 2;
+      return ringGo(base + Math.round(delta));
+    }
+    if (set && unlockLevel(set) > state.level) return showToast(`<strong>${escapeAttr(set.name)}</strong><span>Débloqué au niveau ${unlockLevel(set)}.</span>`);
+    if (set) {
+      selectBoosterSet(set, { stay: true });
+      document.getElementById("openPack")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight") ringGo(Math.round(boosterRing.target) + 1);
+    if (event.key === "ArrowLeft") ringGo(Math.round(boosterRing.target) - 1);
+  });
+  window.addEventListener("resize", () => {
+    if (activeView() === "opener") drawBoosterRing(true);
+  });
+}
+
+/* ----- Neige (decoration de Noel) ----- */
+function setupSnow() {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const canvas = document.createElement("canvas");
+  canvas.className = "snow-canvas";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext("2d");
+  let flakes = [];
+  let width = 0;
+  let height = 0;
+  const resize = () => {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    const count = Math.round(Math.min(90, width * height / 16000));
+    flakes = Array.from({ length: count }, () => ({ x: Math.random() * width, y: Math.random() * height, r: 0.8 + Math.random() * 2.4, s: 0.3 + Math.random() * 0.9, w: Math.random() * Math.PI * 2 }));
+  };
+  resize();
+  window.addEventListener("resize", resize);
+  let last = 0;
+  const frame = (time) => {
+    window.requestAnimationFrame(frame);
+    if (document.hidden || isLowPerf()) {
+      if (canvas.style.display !== "none") canvas.style.display = "none";
+      return;
+    }
+    if (time - last < 33) return; // ~30 i/s suffisent pour la neige
+    last = time;
+    canvas.style.display = "";
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.beginPath();
+    flakes.forEach((flake) => {
+      flake.y += flake.s * 1.6;
+      flake.w += 0.02;
+      flake.x += Math.sin(flake.w) * 0.5;
+      if (flake.y > height + 4) {
+        flake.y = -4;
+        flake.x = Math.random() * width;
+      }
+      ctx.moveTo(flake.x + flake.r, flake.y);
+      ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+    });
+    ctx.fill();
+  };
+  window.requestAnimationFrame(frame);
+}
+
+setupSnow();
+
 function switchView(view) {
   ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === view));
   ui.panels.forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
@@ -9938,6 +10325,10 @@ ui.collectionList?.addEventListener("click", (event) => {
   if (!button) return;
   const collection = state.data.collections.find((item) => item.id === button.dataset.set);
   if (!collection || unlockLevel(collection) > state.level) return;
+  selectBoosterSet(collection);
+});
+
+function selectBoosterSet(collection, { stay = false } = {}) {
   state.selectedSet = collection;
   state.lastPack = [];
   state.revealPack = [];
@@ -9948,7 +10339,7 @@ ui.collectionList?.addEventListener("click", (event) => {
   state.revealReadyPromise = null;
   state.pendingPacks = [];
   state.summaryMode = false;
-  switchView("opener");
+  if (!stay) switchView("opener");
   renderPlayer();
   renderSelectedCollection({ skipPossibleCards: true });
   renderPack({ skipHidden: true });
@@ -9962,7 +10353,7 @@ ui.collectionList?.addEventListener("click", (event) => {
     renderFullCollection();
     renderHistory();
   });
-});
+}
 
 ui.collectionSearch?.addEventListener("input", (event) => {
   state.collectionFilter = event.target.value;

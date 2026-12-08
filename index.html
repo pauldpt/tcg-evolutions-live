@@ -4,12 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TCG Evolutions</title>
-    <meta name="theme-color" content="#1888ff" />
+    <meta name="theme-color" content="#0a14c8" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261208u" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261208u" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261208v" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261208v" />
+    <link rel="stylesheet" href="noel.css?v=noel-2" />
   </head>
   <body>
     <main class="app-shell">
@@ -53,6 +54,26 @@
       </aside>
 
       <section class="arena view-panel active" data-panel="opener">
+        <section id="boosterRing" class="booster-ring" tabindex="0" aria-label="Choix du booster">
+          <canvas class="ring-grid" aria-hidden="true"></canvas>
+          <div class="ring-head">
+            <span class="ring-kicker">🎄 Édition de Noël</span>
+            <strong>Choisis ton booster</strong>
+          </div>
+          <div class="ring-stage"></div>
+          <div class="ring-ui">
+            <div class="ring-modes" role="tablist">
+              <button type="button" class="active" data-ring-mode="rings">Anneaux</button>
+              <button type="button" data-ring-mode="spiral">Spirale</button>
+            </div>
+            <div class="ring-name" data-ring-name></div>
+            <div class="ring-nav">
+              <button type="button" data-ring-nav="-1" aria-label="Booster précédent">‹</button>
+              <span><b data-ring-count>1 / 1</b><small> boosters</small></span>
+              <button type="button" data-ring-nav="1" aria-label="Booster suivant">›</button>
+            </div>
+          </div>
+        </section>
         <header class="arena-header">
           <div>
             <span id="setMeta" class="kicker">Chargement</span>
@@ -364,6 +385,7 @@
           <div class="slot-layout">
             <div class="slot-main">
               <div class="slot-machine">
+                <button id="slotLever" class="slot-lever" type="button" aria-label="Tirer le levier"><i></i></button>
                 <div class="slot-top"><span>Poké</span><b>Slots</b></div>
                 <div class="slot-window">
                   <div class="slot-reel"></div>
@@ -596,6 +618,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261208u" defer></script>
+    <script src="game.js?v=glass-20261208v" defer></script>
   </body>
 </html>

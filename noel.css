@@ -1,0 +1,581 @@
+/* =====================================================================
+   TCG Evolutions — thème « Noël × K95 »
+   Bleu électrique, grille courbe, pilules en verre, accents rouge/or, neige.
+   Chargé en dernier: ne change que l'habillage (+ mise en page mobile).
+   ===================================================================== */
+
+:root {
+  --lg-font: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --lg-ink: #ffffff;
+  --lg-ink-2: rgba(255, 255, 255, .86);
+  --lg-muted: rgba(220, 226, 255, .62);
+  --lg-accent: #ffffff;
+  --lg-accent-2: #ff3b4f;
+  --lg-red: #ff3b4f;
+  --lg-gold: #ffd84d;
+  --lg-green: #2bd67b;
+  --lg-green-ink: #59f0a0;
+  --lg-bg: #0717b8;
+  --x-blue: #0a1fd6;
+  --x-blue-deep: #050d7a;
+  --x-red: #e8213a;
+  --x-gold: #ffd84d;
+  --x-pine: #0f7a4a;
+  --x-yellow-dot: #f4e722;
+  --lg-glass: linear-gradient(160deg, rgba(40, 60, 255, .42), rgba(8, 16, 140, .58));
+  --lg-glass-soft: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .04));
+  --lg-edge: rgba(255, 255, 255, .2);
+  --lg-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    inset 0 0 0 1px rgba(255, 255, 255, .04),
+    0 24px 60px rgba(2, 6, 70, .45);
+  --lg-shadow-soft:
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    0 8px 22px rgba(2, 6, 70, .3);
+  --lg-radius: 28px;
+}
+
+/* ---------- Fond: bleu électrique + grille (style K95) + lueurs de Noël ---------- */
+html { background: var(--x-blue-deep) !important; }
+
+html body::before {
+  background-image:
+    radial-gradient(50% 40% at 50% 0%, rgba(80, 110, 255, .55), transparent 70%),
+    radial-gradient(35% 30% at 0% 100%, rgba(232, 33, 58, .28), transparent 70%),
+    radial-gradient(35% 30% at 100% 100%, rgba(255, 216, 77, .16), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .07) 1px, transparent 1px),
+    linear-gradient(180deg, #0b20e0 0%, #0717b8 45%, #050d7a 100%) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 64px 64px, 64px 64px, 100% 100% !important;
+  inset: 0 !important;
+}
+
+html body::after { opacity: 0 !important; }
+
+.snow-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: none;
+  opacity: .8;
+}
+
+/* ---------- Typo: gros, serré, en capitales pour les titres ---------- */
+html body h1, html body h2, html body .arena-header h2, html body .view-header strong {
+  font-weight: 900 !important;
+  letter-spacing: -.035em !important;
+}
+html body .kicker, html body .view-header > span, html body .flip-kicker, html body .ring-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, .78) !important;
+  text-transform: uppercase;
+  letter-spacing: .14em !important;
+  font-weight: 800 !important;
+}
+html body .view-header > span::before, html body .ring-kicker::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--x-yellow-dot);
+  box-shadow: 0 0 12px var(--x-yellow-dot);
+}
+
+/* ---------- Surfaces en verre bleu ---------- */
+html body .sidebar,
+html body .arena-header,
+html body .view-header,
+html body .pack-zone,
+html body .results-section,
+html body .rules-panel,
+html body .modal-card,
+html body .toast {
+  border-color: rgba(255, 255, 255, .2) !important;
+}
+html body .sidebar { background: linear-gradient(170deg, rgba(20, 40, 255, .55), rgba(5, 12, 120, .75)) !important; }
+
+/* Guirlande lumineuse en haut de la barre laterale */
+html body .sidebar::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 6px;
+  height: 10px;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 6px 5px, #ff3b4f 0 3px, transparent 4px) 0 0 / 48px 10px,
+    radial-gradient(circle at 18px 5px, #ffd84d 0 3px, transparent 4px) 0 0 / 48px 10px,
+    radial-gradient(circle at 30px 5px, #2bd67b 0 3px, transparent 4px) 0 0 / 48px 10px,
+    radial-gradient(circle at 42px 5px, #7fd3ff 0 3px, transparent 4px) 0 0 / 48px 10px;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, .6));
+  animation: xmasTwinkle 1.6s steps(2) infinite;
+}
+@keyframes xmasTwinkle { 50% { filter: drop-shadow(0 0 7px rgba(255, 220, 120, .95)) brightness(1.35); } }
+html.low-perf:not(#lp) body .sidebar::before { animation: none !important; }
+
+/* Bonnet de Pere Noel sur le logo */
+html body .brand-mark { position: relative; overflow: visible !important; }
+html body .brand-mark::after {
+  content: "";
+  position: absolute;
+  top: -15px;
+  left: 8px;
+  width: 30px;
+  height: 22px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 27px 5px, #fff 0 5px, transparent 6px),
+    linear-gradient(#fff, #fff) 0 16px / 30px 6px no-repeat,
+    conic-gradient(from 200deg at 4px 18px, #e8213a 0 55deg, transparent 0);
+  border-radius: 0 12px 2px 2px;
+  transform: rotate(-14deg);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
+}
+
+/* ---------- Pilules (boutons) facon K95 ---------- */
+html body .primary-button,
+html body .flip-cta,
+html body .casino-go {
+  border-radius: 999px !important;
+  background: #fff !important;
+  background-image: none !important;
+  color: var(--x-blue) !important;
+  border: 0 !important;
+  font-weight: 900 !important;
+  letter-spacing: -.01em !important;
+  box-shadow: 0 10px 30px rgba(2, 6, 70, .35), inset 0 -2px 0 rgba(10, 31, 214, .12) !important;
+  transition: transform .18s var(--lg-spring), background .2s, color .2s !important;
+}
+html body .primary-button:hover:not(:disabled),
+html body .flip-cta:hover:not(:disabled),
+html body .casino-go:hover:not(:disabled) {
+  background: var(--x-red) !important;
+  color: #fff !important;
+  transform: translateY(-1px) scale(1.02);
+}
+html body .primary-button:disabled, html body .flip-cta:disabled { opacity: .5 !important; }
+html body .ghost-button {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, .08) !important;
+  border: 1.5px solid rgba(255, 255, 255, .7) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+}
+html body .ghost-button:hover:not(:disabled) { background: rgba(255, 255, 255, .18) !important; }
+
+/* Onglets de navigation */
+html body .tab-button {
+  border-radius: 999px !important;
+  color: rgba(255, 255, 255, .82) !important;
+  font-weight: 800 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body .tab-button:hover { background: rgba(255, 255, 255, .1) !important; color: #fff !important; }
+html body .tab-button.active {
+  background: #fff !important;
+  background-image: none !important;
+  color: var(--x-blue) !important;
+  box-shadow: 0 8px 22px rgba(2, 6, 70, .35) !important;
+}
+html body .casino-switch button.active, html body .flip-picker-tabs button.active { background: #fff !important; color: var(--x-blue) !important; }
+
+html body input, html body select, html body textarea {
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, .3) !important;
+  background: rgba(3, 10, 110, .45) !important;
+  color: #fff !important;
+}
+html body textarea { border-radius: 18px; }
+
+/* Prix / argent en or */
+html body #coins, html body #casinoBalance { color: var(--x-gold) !important; }
+
+/* =====================================================================
+   Carrousel de boosters 3D
+   ===================================================================== */
+.booster-ring {
+  position: relative;
+  overflow: hidden;
+  min-height: 580px;
+  margin-bottom: 16px;
+  border-radius: 34px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background:
+    radial-gradient(60% 55% at 50% 50%, rgba(70, 100, 255, .55), transparent 75%),
+    linear-gradient(180deg, #0c22f0, #0717b8 60%, #06109a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 30px 70px rgba(2, 6, 70, .5);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ring-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ring-head {
+  position: absolute;
+  z-index: 200;
+  top: 22px;
+  left: 26px;
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+}
+.ring-head strong { font-size: clamp(22px, 3.4vw, 34px); font-weight: 900; letter-spacing: -.04em; line-height: 1; text-transform: uppercase; }
+.ring-stage {
+  position: absolute;
+  inset: 76px 0 84px;
+  perspective: 1100px;
+  perspective-origin: 50% 50%;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.ring-stage:active { cursor: grabbing; }
+.ring-pack {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  width: 132px;
+  height: 196px;
+  padding: 14px 10px;
+  border: 0;
+  border-radius: 14px;
+  color: #fff;
+  font: inherit;
+  text-align: center;
+  overflow: hidden;
+  cursor: pointer;
+  backface-visibility: hidden;
+  will-change: transform;
+  /* allure de booster: alu brillant + bandes sertie */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .5) 0 8px, transparent 8px calc(100% - 8px), rgba(255, 255, 255, .5) calc(100% - 8px)),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .12) 0 2px, transparent 2px 5px) top / 100% 8px no-repeat,
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .12) 0 2px, transparent 2px 5px) bottom / 100% 8px no-repeat,
+    linear-gradient(160deg, #ff4258, #c2122c 55%, #8a0a1e);
+  box-shadow: 0 18px 36px rgba(2, 6, 70, .45), inset 0 0 0 1px rgba(255, 255, 255, .25);
+}
+.ring-pack:nth-child(3n) { background:
+    linear-gradient(180deg, rgba(255, 255, 255, .5) 0 8px, transparent 8px calc(100% - 8px), rgba(255, 255, 255, .5) calc(100% - 8px)),
+    linear-gradient(160deg, #20b46a, #0f7a4a 55%, #064a2c); }
+.ring-pack:nth-child(3n+1) { background:
+    linear-gradient(180deg, rgba(255, 255, 255, .5) 0 8px, transparent 8px calc(100% - 8px), rgba(255, 255, 255, .5) calc(100% - 8px)),
+    linear-gradient(160deg, #ffe27a, #e0a915 55%, #9c6d00); color: #2a1a00; }
+.ring-pack img { width: 100%; height: 70px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); pointer-events: none; }
+.ring-pack b { font-size: 12px; font-weight: 900; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ring-pack small { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .28); color: #fff; }
+.ring-pack-shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .45) 45%, transparent 60%); background-size: 250% 100%; opacity: 0; }
+.ring-pack.is-center { box-shadow: 0 0 0 3px #fff, 0 0 40px rgba(255, 255, 255, .45), 0 24px 50px rgba(2, 6, 70, .55); }
+.ring-pack.is-center .ring-pack-shine { opacity: 1; animation: ringShine 2.6s linear infinite; }
+@keyframes ringShine { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+.ring-pack.is-locked { filter: grayscale(.85) brightness(.75); }
+.ring-pack.is-deco { pointer-events: auto; }
+html.low-perf:not(#lp) .ring-pack.is-center .ring-pack-shine { animation: none !important; opacity: 0; }
+
+.ring-ui {
+  position: absolute;
+  z-index: 200;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: end;
+  pointer-events: none;
+}
+.ring-ui > * { pointer-events: auto; }
+.ring-modes, .ring-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .3);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.ring-modes button, .ring-nav button {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  background: transparent;
+  color: rgba(255, 255, 255, .7);
+  font: 800 13px/1 var(--lg-font);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.ring-modes button.active { background: rgba(255, 255, 255, .22); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+.ring-nav button { width: 38px; height: 38px; padding: 0; font-size: 22px; color: #fff; }
+.ring-nav button:hover { background: rgba(255, 255, 255, .2); }
+.ring-nav span { padding: 0 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ring-nav b { font-weight: 900; }
+.ring-name { justify-self: center; display: grid; gap: 3px; text-align: center; min-width: 0; }
+.ring-name strong { font-size: 18px; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ring-name small { font-size: 12px; opacity: .8; }
+.booster-ring.is-spiral .ring-pack.is-main { width: 118px; height: 176px; }
+
+@media (max-width: 760px) {
+  .booster-ring { min-height: 500px; border-radius: 26px; margin-bottom: 12px; }
+  .ring-head { top: 16px; left: 18px; }
+  .ring-stage { inset: 58px 0 104px; }
+  .ring-pack { width: 104px; height: 156px; padding: 10px 8px; gap: 6px; }
+  .ring-pack img { height: 52px; }
+  .ring-pack b { font-size: 11px; }
+  .ring-ui { grid-template-columns: 1fr auto; grid-template-areas: "name name" "modes nav"; left: 12px; right: 12px; bottom: 12px; gap: 8px; }
+  .ring-name { grid-area: name; }
+  .ring-modes { grid-area: modes; justify-self: start; }
+  .ring-nav { grid-area: nav; }
+  .ring-modes button { padding: 9px 12px; font-size: 11px; }
+  .ring-nav button { width: 34px; height: 34px; }
+  .ring-nav span { font-size: 12px; padding: 0 2px; }
+  .ring-nav span small { display: none; }
+  .ring-head strong { font-size: 20px; }
+  .ring-name strong { font-size: 16px; }
+}
+
+/* =====================================================================
+   Machine a sous: borne de Noel
+   ===================================================================== */
+html body .slot-machine {
+  padding: 22px 22px 18px;
+  border-radius: 36px 36px 28px 28px;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, .25), transparent 60%),
+    linear-gradient(180deg, #e8213a 0%, #b30f24 48%, #7d0718 100%);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 216, 77, .9),
+    inset 0 0 0 9px #7d0718,
+    inset 0 0 0 11px rgba(255, 216, 77, .7),
+    0 30px 70px rgba(2, 6, 70, .6);
+}
+/* ampoules qui clignotent tout autour */
+html body .slot-machine::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 32px 32px 24px 24px;
+  pointer-events: none;
+  padding: 3px;
+  background: repeating-linear-gradient(90deg, #fff6c2 0 6px, transparent 6px 22px), repeating-linear-gradient(0deg, #fff6c2 0 6px, transparent 6px 22px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 4px #ffd84d);
+  animation: slotBulbs .8s steps(2) infinite;
+}
+@keyframes slotBulbs { 50% { background-position: 11px 0, 0 11px; filter: drop-shadow(0 0 7px #fff); } }
+html.low-perf:not(#lp) body .slot-machine::before { animation: none !important; }
+html body .slot-top { position: relative; margin-bottom: 14px; padding: 10px 16px; border-radius: 18px; background: linear-gradient(180deg, #2a0710, #12030a); box-shadow: inset 0 2px 10px rgba(0, 0, 0, .7), 0 0 0 2px rgba(255, 216, 77, .6); }
+html body .slot-top span { color: #fff; letter-spacing: .3em; }
+html body .slot-top b { font-size: 34px; color: var(--x-gold); text-shadow: 0 0 12px rgba(255, 216, 77, .8), 0 0 30px rgba(255, 120, 40, .6); }
+html body .slot-top::before, html body .slot-top::after { content: "❄"; position: absolute; top: 50%; transform: translateY(-50%); color: #bfe6ff; font-size: 20px; text-shadow: 0 0 8px #7fd3ff; }
+html body .slot-top::before { left: 16px; }
+html body .slot-top::after { right: 16px; }
+html body .slot-window {
+  --cell: 96px;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #1a0308, #3a0a14);
+  border: 0;
+  box-shadow: inset 0 4px 18px rgba(0, 0, 0, .8), 0 0 0 3px rgba(255, 216, 77, .75);
+}
+html body .slot-reel {
+  border-radius: 14px;
+  background: linear-gradient(180deg, #cfd8ff 0%, #ffffff 30% 70%, #cfd8ff 100%);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .25);
+}
+html body .slot-reel::after {
+  background:
+    linear-gradient(180deg, rgba(10, 20, 80, .55), transparent 30% 70%, rgba(10, 20, 80, .55)),
+    linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .55) 32%, transparent 42%);
+}
+html body .slot-sym { font-size: 52px; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .25)); }
+html body .slot-line { height: 4px; background: rgba(255, 216, 77, .9); box-shadow: 0 0 12px #ffd84d, 0 0 24px #ff9a2e; }
+html body .slot-line::before, html body .slot-line::after { content: ""; position: absolute; top: 50%; width: 0; height: 0; border: 10px solid transparent; transform: translateY(-50%); }
+html body .slot-line::before { left: -14px; border-left-color: #ffd84d; }
+html body .slot-line::after { right: -14px; border-right-color: #ffd84d; }
+html body .slot-msg {
+  margin: 14px auto 0;
+  padding: 10px 16px;
+  max-width: 420px;
+  border-radius: 999px;
+  font: 800 15px/1.2 ui-monospace, "SF Mono", Menlo, monospace;
+  color: #ffd84d;
+  background: #12030a;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .8), 0 0 0 2px rgba(255, 216, 77, .45);
+  text-shadow: 0 0 8px rgba(255, 216, 77, .7);
+}
+html body .slot-machine.is-win .slot-line { background: #59f0a0; box-shadow: 0 0 16px #59f0a0, 0 0 30px #2bd67b; }
+html body .slot-machine.is-win .slot-msg { color: #59f0a0; text-shadow: 0 0 10px #59f0a0; }
+html body .slot-machine.is-jackpot { animation: slotJackpot .35s ease 8; }
+@keyframes slotJackpot { 50% { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 9px #7b3fe4, 0 0 90px #ffd84d, 0 0 160px #7b3fe4; } }
+html body .slot-paytable {
+  background: linear-gradient(170deg, rgba(20, 40, 255, .5), rgba(5, 12, 120, .75));
+  border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: var(--lg-shadow);
+}
+html body .slot-pay li { background: rgba(255, 255, 255, .08); }
+html body .slot-jackpot { background: radial-gradient(circle at 50% 0, rgba(123, 63, 228, .6), transparent 70%), linear-gradient(180deg, #2a0710, #12030a); border: 2px solid rgba(255, 216, 77, .75); }
+html body .slot-jackpot b { font-size: 30px; }
+
+/* =====================================================================
+   Mobile: barre du haut compacte + onglets qui defilent
+   ===================================================================== */
+@media (max-width: 760px) {
+  html body .app-shell { width: 100vw !important; border-inline: 0 !important; }
+  html body .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 500;
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto auto !important;
+    grid-template-rows: auto auto !important;
+    align-items: center;
+    gap: 8px !important;
+    padding: 14px 10px 8px !important;
+    border-radius: 0 0 24px 24px !important;
+  }
+  html body .brand-lockup { grid-column: 1; grid-row: 1; gap: 0 !important; }
+  html body .brand-lockup > div { display: none !important; }
+  html body .brand-mark, html body .brand-mark img { width: 40px !important; height: 40px !important; }
+  html body .profile-strip { grid-column: 2; grid-row: 1; min-width: 0; padding: 6px 10px !important; gap: 8px !important; }
+  html body .profile-strip .avatar { width: 34px !important; height: 34px !important; font-size: 14px !important; }
+  html body .profile-strip strong { font-size: 13px !important; }
+  html body .profile-strip span { font-size: 11px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html body #accountButton, html body #perfButton {
+    grid-row: 1;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    overflow: hidden;
+  }
+  html body #accountButton { grid-column: 3; }
+  html body #perfButton { grid-column: 4; }
+  html body #accountButton > *:not(:first-child), html body #accountButton span, html body #accountButton small,
+  html body #perfButton span { display: none !important; }
+  html body .app-tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 4px !important;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  html body .app-tabs::-webkit-scrollbar { display: none; }
+  html body .app-tabs .tab-button { flex: none !important; width: auto !important; padding: 10px 14px !important; font-size: 13px !important; scroll-snap-align: start; }
+  html body .view-panel { padding-inline: 10px !important; }
+  html body .arena-header h2 { font-size: 24px !important; }
+  html body .score-strip { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; }
+  html body .score-strip > div { padding: 8px 10px !important; min-width: 0; }
+  html body .score-strip strong { font-size: 13px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html body .score-strip span { font-size: 9px !important; }
+  html body .modal-card { max-height: calc(100dvh - 24px) !important; overflow: auto !important; }
+  html body .slot-window { --cell: 74px; gap: 6px; padding: 8px; }
+  html body .slot-sym { font-size: 40px; }
+  html body .slot-ball b { width: 46px; height: 46px; }
+  html body .slot-top b { font-size: 26px; }
+  html body .slot-machine { padding: 16px 14px 14px; }
+  html body .casino-switch { overflow-x: auto; flex-wrap: nowrap !important; }
+  html body .casino-switch button { flex: none; }
+  html body .bet-chips { flex-wrap: wrap; }
+  html body .duel-overlay { padding: 8px; }
+  html body .duel-overlay-card { padding: 10px; border-radius: 20px; }
+  html body .duel-stage { min-height: 150px; }
+  html body .duel-big .duel-tile { width: 100px; }
+  html body .duel-recap { grid-template-columns: 1fr; }
+  html body .duel-strip { min-height: 70px; }
+  html body .duel-strip .duel-tile { width: 48px; }
+  html body .crash-stage { min-height: 240px !important; }
+  html body .toast { left: 10px !important; right: 10px !important; width: auto !important; }
+}
+@media (max-width: 760px) {
+  /* le split du duel reste cote a cote sur mobile (plus lisible qu'empile) */
+  html body .duel-split { grid-template-columns: 1fr auto 1fr; gap: 6px; }
+  html body .duel-vs { font-size: 16px; }
+  html body .duel-side { padding: 8px; gap: 6px; }
+  html body .duel-side header { flex-direction: column; align-items: flex-start; gap: 2px; }
+  html body .duel-side header b { font-size: 16px; }
+  html body .duel-side header strong { font-size: 12px; }
+}
+
+/* Levier de la machine a sous */
+html body .slot-machine { margin-right: 34px; }
+.slot-lever {
+  position: absolute;
+  right: -34px;
+  top: 34%;
+  width: 30px;
+  height: 120px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.slot-lever::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  bottom: 0;
+  width: 18px;
+  height: 34px;
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, #8a8f9e, #e7ebf5, #8a8f9e);
+  box-shadow: 0 0 0 2px rgba(255, 216, 77, .7);
+}
+.slot-lever i {
+  position: absolute;
+  left: 9px;
+  bottom: 18px;
+  width: 8px;
+  height: 92px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #9aa0b0, #ffffff, #9aa0b0);
+  transform-origin: 50% 100%;
+}
+.slot-lever i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  width: 28px;
+  height: 28px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff9aa6, #e8213a 45%, #8a0a1e);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .4);
+}
+.slot-lever.is-pulled i { animation: leverPull .6s ease; }
+@keyframes leverPull { 35% { transform: scaleY(-.55); } 100% { transform: none; } }
+html.low-perf:not(#lp) .slot-lever.is-pulled i { animation: leverPull .6s ease !important; }
+@media (max-width: 760px) {
+  html body .slot-machine { margin-right: 28px; }
+  .slot-lever { right: -30px; height: 96px; }
+  .slot-lever i { height: 72px; }
+}
+
+html body .casino-view .casino-switch button { white-space: nowrap !important; border-radius: 999px !important; color: rgba(255, 255, 255, .8) !important; background: transparent !important; }
+html body .casino-view .casino-switch button.active { background: #fff !important; color: var(--x-blue) !important; box-shadow: 0 8px 22px rgba(2, 6, 70, .35) !important; }
+@media (max-width: 760px) {
+  html body .slot-machine { margin-right: 0; }
+  .slot-lever { display: none; }
+  html body .casino-view .casino-switch button { padding: 10px 14px !important; font-size: 13px !important; }
+}
+
+html body .owned-grid > .empty, html body .card-grid > .empty { grid-column: 1 / -1; text-align: center; padding: 24px 12px; }

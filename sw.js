@@ -1,6 +1,6 @@
 // Cache versionne: les fichiers du jeu sont servis depuis le cache (instantane),
 // puis mis a jour en arriere-plan. Les donnees (5 Mo) ne sont plus retelechargees a chaque visite.
-const CACHE_VERSION = "tcg-evolutions-v47";
+const CACHE_VERSION = "tcg-evolutions-v48";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const IMAGE_CACHE = "tcg-evolutions-images-v1";
 const IMAGE_CACHE_LIMIT = 1500;
@@ -9,6 +9,7 @@ const APP_ASSETS = [
   "./index.html",
   "./styles.css",
   "./glass.css",
+  "./noel.css",
   "./game.js",
   "./brand-logo.png",
   "./pokemon fond filli.png"
