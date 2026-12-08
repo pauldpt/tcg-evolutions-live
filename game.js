@@ -1643,9 +1643,18 @@ function showCardInfo(card, options = {}) {
   const selectedUid = selectedItem.uid || "";
   const alreadyOffered = state.tradeSelected.includes(selectedUid);
   const canTrade = count > 0 && selectedUid && !alreadyOffered && state.tradeSelected.length < 3 && !isItemLocked(selectedUid);
+  // Chance de tirer CETTE carte dans CE grade, par booster (au millieme de %).
+  const cardDrop = quickDropRate(card);
+  const psaTotalWeight = PSA_GRADES.reduce((sum, grade) => sum + grade.dropRate, 0) || 1;
+  const formatPsaDrop = (grade) => {
+    const value = cardDrop * grade.dropRate / psaTotalWeight;
+    if (!(value > 0)) return "--";
+    return value < 0.001 ? "<0,001 %" : `${value.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} %`;
+  };
   const psaRows = psaCompletionForCard(card.id).map((grade) => `
     <tr>
       <td>${grade.label}</td>
+      <td class="psa-drop-cell" title="${grade.dropRate} % des cartes sortent en ${grade.label}">${formatPsaDrop(grade)}</td>
       <td><span class="psa-owned ${grade.owned ? "yes" : "no"}">${icon(grade.owned ? "check" : "cross")}</span></td>
     </tr>
   `).join("");
@@ -1706,7 +1715,7 @@ function showCardInfo(card, options = {}) {
         <span class="psa-wordmark" aria-hidden="true">PSA</span>
       </div>
       <table>
-        <thead><tr><th>PSA</th><th>Possédé</th></tr></thead>
+        <thead><tr><th>PSA</th><th>Drop / booster</th><th>Possédé</th></tr></thead>
         <tbody>${psaRows}</tbody>
       </table>
       <small>Collection ${psaOwned}/${psaTotal} PSA</small>
