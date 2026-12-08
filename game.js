@@ -314,6 +314,10 @@ const state = {
   shop: null,
   wishlist: [],
   flipHistory: [],
+  favorites: [],
+  favMode: "all",
+  favSort: "recent",
+  favQuery: "",
   topMode: "top",
   shopPreview: "",
   shopQuery: "",
@@ -918,6 +922,7 @@ function renderActiveView(view = activeView()) {
   if (view === "casino") renderCasino();
   if (view === "shop") renderShop();
   if (view === "top") renderTop();
+  if (view === "favorites") renderFavorites();
   if (view === "flip") {
     renderFlip();
     refreshFlip();
@@ -1512,7 +1517,7 @@ function cardTypeLabel(card) {
 function renderOwnedCard(card, count) {
   const entry = state.binder.get(card.id);
   return `
-    <button class="owned-card" type="button" data-card="${card.id}">
+    <button class="owned-card ${isFav(card.id) ? "is-fav" : ""}" type="button" data-card="${card.id}">
       ${thumbImageTag(card)}
       <b>x${count}</b>
     </button>
@@ -1522,7 +1527,7 @@ function renderOwnedCard(card, count) {
 function renderDexCard(card) {
   const count = ownedCount(card.id);
   return `
-    <button class="owned-card dex-card ${count ? "owned" : "missing"}" type="button" data-card="${card.id}">
+    <button class="owned-card dex-card ${count ? "owned" : "missing"} ${isFav(card.id) ? "is-fav" : ""}" type="button" data-card="${card.id}">
       ${thumbImageTag(card)}
       <b>${count ? `x${count}` : ""}</b>
     </button>
@@ -1657,7 +1662,7 @@ function showCardInfo(card, options = {}) {
     <div class="modal-info">
       <h3>${card.name}</h3>
       <p>${card.rarity} • ${card.setName} #${card.localId || ""}</p>
-      ${wishButton(card.id, { big: true })}
+      <div class="card-like-row">${favButton(card.id, { big: true })}${wishButton(card.id, { big: true })}</div>
       <strong>${money(itemFinalValue(selectedItem), card.currency)}</strong>
       <div class="card-modal-badges">
         <span>${selectedPsa.label}</span>
@@ -5531,6 +5536,7 @@ function flushSave() {
     shop: state.shop,
     wishlist: state.wishlist,
     flipHistory: state.flipHistory,
+    favorites: state.favorites,
     lastConnection: Date.now(),
     lastIncomeAt: state.lastIncomeAt,
     lastFreeBoosterAt: state.lastFreeBoosterAt,
@@ -5603,6 +5609,7 @@ function loadSave() {
       }
     }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
+    state.favorites = Array.isArray(save.favorites) ? save.favorites.map(String).slice(0, 2000) : [];
     state.flipHistory = Array.isArray(save.flipHistory) ? save.flipHistory.filter((entry) => entry && typeof entry.id === "string").slice(0, 60) : [];
     state.wishlist = Array.isArray(save.wishlist) ? save.wishlist.map(String).slice(0, 300) : [];
     state.shop = save.shop && typeof save.shop === "object" && typeof save.shop.day === "string"
@@ -5706,6 +5713,7 @@ function clearSession() {
   state.shop = null;
   state.wishlist = [];
   state.flipHistory = [];
+  state.favorites = [];
   state.profileAvatar = "letter";
   state.lastConnection = Date.now();
   state.lastIncomeAt = Date.now();
@@ -7141,6 +7149,120 @@ function setupFlip() {
   }, 20000);
 }
 
+/* ---------- Favoris: n'importe quelle carte, onglet dedie ---------- */
+function isFav(cardId) {
+  return Array.isArray(state.favorites) && state.favorites.includes(cardId);
+}
+
+function toggleFav(cardId) {
+  if (!state.cardsById.get(cardId)) return;
+  if (!Array.isArray(state.favorites)) state.favorites = [];
+  const on = !isFav(cardId);
+  state.favorites = on ? [cardId, ...state.favorites].slice(0, 2000) : state.favorites.filter((id) => id !== cardId);
+  saveGame();
+  document.querySelectorAll(`[data-fav="${CSS.escape(cardId)}"]`).forEach((button) => {
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", String(on));
+    const label = button.querySelector("em");
+    if (label) label.textContent = on ? "En favori" : "Ajouter aux favoris";
+  });
+  document.querySelectorAll(`.owned-card[data-card="${CSS.escape(cardId)}"]`).forEach((tile) => tile.classList.toggle("is-fav", on));
+  updateFavBadge();
+  if (activeView() === "favorites") renderFavorites();
+}
+
+function favButton(cardId, { big = false } = {}) {
+  const on = isFav(cardId);
+  return `<button type="button" class="fav-button ${big ? "is-big" : ""} ${on ? "is-on" : ""}" data-fav="${escapeAttr(cardId)}" aria-pressed="${on}" aria-label="Favori">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>
+    ${big ? `<em>${on ? "En favori" : "Ajouter aux favoris"}</em>` : ""}
+  </button>`;
+}
+
+function updateFavBadge() {
+  const count = document.getElementById("favCount");
+  if (count) count.textContent = String((state.favorites || []).length);
+}
+
+function renderFavorites() {
+  const body = document.getElementById("favBody");
+  if (!body || !state.data) return;
+  updateFavBadge();
+  const mode = state.favMode || "all";
+  const query = normalize(state.favQuery || "");
+  document.querySelectorAll("[data-fav-mode]").forEach((button) => button.classList.toggle("active", button.dataset.favMode === mode));
+  const cards = (state.favorites || [])
+    .map((id) => state.cardsById.get(id))
+    .filter(Boolean)
+    .filter((card) => mode === "all" || (mode === "owned" ? ownedCount(card.id) > 0 : ownedCount(card.id) === 0))
+    .filter((card) => !query || normalize(card.name).includes(query) || normalize(card.setName || "").includes(query))
+    .sort((a, b) => {
+      const sort = state.favSort || "recent";
+      if (sort === "price") return cardValue(b) - cardValue(a);
+      if (sort === "name") return a.name.localeCompare(b.name, "fr");
+      return 0;
+    });
+  if (!cards.length) {
+    body.innerHTML = `<div class="top-empty"><strong>${(state.favorites || []).length ? "Aucun favori ici" : "Pas encore de favoris"}</strong><span>Ouvre n'importe quelle carte (inventaire, séries, Top 50…) et appuie sur l'étoile pour l'ajouter.</span></div>`;
+    return;
+  }
+  body.innerHTML = cards.map((card) => {
+    const owned = ownedCount(card.id);
+    const set = collectionById(card.setId);
+    return `
+      <article class="top-card fav-card ${owned ? "is-owned" : "is-missing"}">
+        ${favButton(card.id)}
+        <button type="button" class="top-card-art" data-card="${card.id}">${thumbImageTag(card)}</button>
+        <div class="top-card-info">
+          <strong>${escapeAttr(card.name)}</strong>
+          <small>${escapeAttr(set?.displayName || set?.name || card.setName || "")}</small>
+          <div class="top-card-foot">
+            <b>${money(cardValue(card), card.currency)}</b>
+            ${owned ? `<span class="top-owned">x${owned}</span>` : `<span class="fav-missing">Pas à toi</span>`}
+          </div>
+        </div>
+      </article>`;
+  }).join("");
+}
+
+function setupFavorites() {
+  document.addEventListener("click", (event) => {
+    const fav = event.target.closest("[data-fav]");
+    if (!fav) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggleFav(fav.dataset.fav);
+  }, true);
+  const view = document.querySelector(".fav-view");
+  if (!view) return;
+  view.addEventListener("click", (event) => {
+    const mode = event.target.closest("[data-fav-mode]");
+    if (mode) {
+      state.favMode = mode.dataset.favMode;
+      renderFavorites();
+      return;
+    }
+    const art = event.target.closest("[data-card]");
+    if (art) {
+      const card = state.cardsById.get(art.dataset.card);
+      if (card) showCardInfo(card);
+    }
+  });
+  let timer = 0;
+  view.addEventListener("input", (event) => {
+    if (event.target.id !== "favSearch") return;
+    state.favQuery = event.target.value;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(renderFavorites, 160);
+  });
+  view.addEventListener("change", (event) => {
+    if (event.target.id !== "favSort") return;
+    state.favSort = event.target.value;
+    renderFavorites();
+  });
+  updateFavBadge();
+}
+
 /* ---------- Top marche + wishlist ---------- */
 const TOP_LIMIT = 50;
 let topCache = null;
@@ -7218,7 +7340,7 @@ function renderTop() {
 }
 
 function setupTop() {
-  const view = document.querySelector(".top-view");
+  const view = document.querySelector(".top-view:not(.fav-view)");
   if (!view) return;
   view.addEventListener("click", (event) => {
     const wish = event.target.closest("[data-wish]");
@@ -9377,6 +9499,7 @@ setupPerfMode();
 setupParis();
 setupShop();
 setupTop();
+setupFavorites();
 setupFlip();
 
 init().catch((error) => {

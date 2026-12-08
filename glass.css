@@ -3870,3 +3870,31 @@ html.low-perf:not(#lp) .flip-wheel .flip-rotor.is-spinning { transition: transfo
 .flip-picker-tabs { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(0,0,0,.35); justify-self: start; }
 .flip-picker-tabs button { padding: 8px 16px; border: 0; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 700; font-size: 13px; color: rgba(255,255,255,.7); background: none; }
 .flip-picker-tabs button.active { color: #1d1000; background: linear-gradient(135deg, #ffc24d, #ff8a1a); }
+
+/* ---------- Favoris ---------- */
+.card-like-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.card-like-row .wish-button.is-big { margin: 0; }
+.fav-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font: inherit;
+  border: 1px solid rgba(255,255,255,.2); border-radius: 999px; color: #fff; background: rgba(0,0,0,.55);
+}
+.fav-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.fav-button.is-on { color: #ffc400; border-color: rgba(255,196,0,.6); background: rgba(255,196,0,.15); }
+.fav-button.is-on svg { fill: currentColor; }
+.fav-button.is-big em { font-style: normal; }
+html body .modal-card .fav-button.is-big { position: static !important; top: auto !important; right: auto !important; width: auto !important; height: auto !important; display: inline-flex !important; padding: 9px 16px !important; border-radius: 999px !important; font-weight: 700; font-size: 13px; }
+.top-card .fav-button { position: absolute; z-index: 2; top: 4px; right: 4px; width: 34px; height: 34px; padding: 0; }
+.fav-count { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: rgba(255,196,0,.2); color: #ffc400; }
+.fav-hero { border-color: rgba(255,196,0,.3) !important; background: radial-gradient(120% 140% at 0% 0%, rgba(255,196,0,.2), transparent 60%), radial-gradient(120% 140% at 100% 100%, rgba(255,120,40,.16), transparent 55%), rgba(10,10,20,.55) !important; }
+.fav-kicker { color: #ffc400 !important; }
+.fav-view .top-tabs button.active { background: linear-gradient(135deg, #ffc400, #ff8a1a) !important; color: #1d1000 !important; }
+.fav-tools { display: flex; gap: 8px; }
+.fav-tools input { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.28); color: inherit; font: inherit; }
+.fav-tools select { padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.28); color: inherit; font: inherit; }
+.fav-card.is-missing .top-card-art img { filter: grayscale(.6) brightness(.75); }
+.fav-missing { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.1); opacity: .8; }
+.owned-card { position: relative; }
+.owned-card.is-fav::after {
+  content: "★"; position: absolute; z-index: 2; top: 4px; right: 6px; font-size: 16px; line-height: 1; color: #ffc400;
+  text-shadow: 0 1px 3px rgba(0,0,0,.8);
+}
