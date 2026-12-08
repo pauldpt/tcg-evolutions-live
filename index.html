@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261208r" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261208r" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261208t" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261208t" />
   </head>
   <body>
     <main class="app-shell">
@@ -41,7 +41,8 @@
           <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
-          <button class="tab-button shop-tab-button" type="button" data-view="shop">Shop</button>
+          <button class="tab-button prestige-tab-button" type="button" data-view="prestige">Prestige</button>
+          <button class="tab-button mutation-tab-button" type="button" data-view="mutation" hidden>Mutations</button>
           <button class="tab-button top-tab-button" type="button" data-view="top">Top 50</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
           <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
@@ -293,6 +294,7 @@
         <div class="casino-switch" role="tablist" aria-label="Jeux">
           <button type="button" class="active" data-casino-game="blackjack">Blackjack</button>
           <button type="button" data-casino-game="crash">Crash</button>
+          <button type="button" data-casino-game="slots">Machine à sous</button>
         </div>
 
         <div class="casino-panel active" data-casino-panel="blackjack">
@@ -352,8 +354,43 @@
               <label class="crash-auto">Encaisser auto à<input id="crashAuto" type="text" inputmode="decimal" placeholder="ex. 2" autocomplete="off" /><span>x</span></label>
             </div>
             <div class="bj-actions">
-              <button id="crashButton" class="primary-button crash-button" type="button">Lancer</button>
+              <button id="crashButton" class="primary-button crash-button" type="button">Miser</button>
             </div>
+          </div>
+          <div id="crashPlayers" class="crash-players"></div>
+        </div>
+
+        <div class="casino-panel" data-casino-panel="slots">
+          <div class="slot-layout">
+            <div class="slot-main">
+              <div class="slot-machine">
+                <div class="slot-top"><span>Poké</span><b>Slots</b></div>
+                <div class="slot-window">
+                  <div class="slot-reel"></div>
+                  <div class="slot-reel"></div>
+                  <div class="slot-reel"></div>
+                  <span class="slot-line" aria-hidden="true"></span>
+                </div>
+                <p id="slotMessage" class="slot-msg">Aligne 3 symboles sur la ligne du milieu</p>
+              </div>
+              <div class="casino-controls">
+                <div id="slotBetBox" class="bet-box">
+                  <label>Mise<input id="slotBet" type="text" inputmode="decimal" value="1" autocomplete="off" /></label>
+                  <div class="bet-chips">
+                    <button type="button" data-bet-target="slotBet" data-bet-adjust="half">½</button>
+                    <button type="button" data-bet-target="slotBet" data-bet-adjust="double">x2</button>
+                    <button type="button" data-bet-target="slotBet" data-bet-adjust="1">+1</button>
+                    <button type="button" data-bet-target="slotBet" data-bet-adjust="10">+10</button>
+                    <button type="button" data-bet-target="slotBet" data-bet-adjust="max">Max</button>
+                  </div>
+                </div>
+                <div class="bj-actions">
+                  <button id="slotSpin" class="primary-button casino-go" type="button">Lancer</button>
+                  <button id="slotAuto" class="ghost-button" type="button">Auto x10</button>
+                </div>
+              </div>
+            </div>
+            <aside id="slotPaytable" class="slot-paytable"></aside>
           </div>
         </div>
         <p class="casino-note">Jeu avec la monnaie du jeu uniquement, sans argent réel.</p>
@@ -374,20 +411,12 @@
         <div id="topBody" class="top-grid"></div>
       </section>
 
-      <section class="shop-view view-panel" data-panel="shop">
-        <header class="view-header">
-          <span>Shop</span>
-          <strong id="shopBalance">0,00 €</strong>
-        </header>
-        <div id="shopBody" class="shop-body"></div>
-      </section>
-
       <section class="flip-view view-panel" data-panel="flip">
         <header class="flip-hero">
           <div>
             <span class="flip-kicker">Multijoueur</span>
-            <strong>Combat de cartes</strong>
-            <p>Mise tes cartes contre les autres joueurs. Plus tes cartes valent cher (prix, PSA, rareté), plus ta part de la roue est grande. Le gagnant rafle tout.</p>
+            <strong>Combat</strong>
+            <p>Jackpot: mise tes cartes sur la roue, plus elles valent cher plus ta part est grande. Duel de boosters: ouvrez les mêmes boosters en face à face, le plus gros total rafle toutes les cartes.</p>
           </div>
         </header>
         <div id="flipBody" class="flip-body"></div>
@@ -426,33 +455,19 @@
         </div>
       </section>
 
-      <section class="prestige-view view-panel" data-panel="prestige" hidden>
-        <header class="view-header">
-          <span>Prestige</span>
-          <strong id="prestigeStatus">Niveau 50 requis</strong>
+      <section class="top-view prestige2-view view-panel" data-panel="prestige">
+        <div id="prestigeBody" class="prestige-body"></div>
+      </section>
+
+      <section class="top-view mutation-view view-panel" data-panel="mutation">
+        <header class="top-hero mutation-hero">
+          <div>
+            <span class="top-kicker">Après prestige</span>
+            <strong>Mutations</strong>
+            <p>Fais muter tes cartes pour multiplier leur valeur. Chaque prestige débloque 2 nouvelles mutations.</p>
+          </div>
         </header>
-        <div class="prestige-layout">
-          <section class="prestige-card">
-            <span class="prestige-lock" id="prestigeLock"></span>
-            <h3 id="prestigeTitle">Prestige disponible au niveau 50</h3>
-            <p id="prestigeDescription">Le Prestige remet ton niveau, ton XP, ta collection et tes incubateurs à zéro, puis augmente définitivement leur production.</p>
-            <div class="prestige-stats">
-              <article>
-                <span>Prestige actuel</span>
-                <strong id="prestigeCurrent">0</strong>
-              </article>
-              <article>
-                <span>Bonus passif</span>
-                <strong id="prestigeBonus">x1</strong>
-              </article>
-              <article>
-                <span>Prochain bonus</span>
-                <strong id="prestigeNextBonus">x1.25</strong>
-              </article>
-            </div>
-            <button id="prestigeButton" class="primary-button" type="button" disabled>Niveau 50 requis</button>
-          </section>
-        </div>
+        <div id="mutationBody" class="mutation-body"></div>
       </section>
 
       <section class="achievements-view view-panel" data-panel="achievements">
@@ -581,6 +596,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261208r" defer></script>
+    <script src="game.js?v=glass-20261208t" defer></script>
   </body>
 </html>

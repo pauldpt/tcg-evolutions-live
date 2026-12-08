@@ -20,7 +20,7 @@ const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
 const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
 const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
-const SLEEVE_HOURLY_RATE = 0.03;
+const SLEEVE_HOURLY_RATE = 0.15; // x5 (avant 0.03)
 const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
@@ -37,16 +37,16 @@ const PLAYER_KEY = "tcg-evolutions-player";
 const TAB_CHANNEL = "tcg-evolutions-tabs";
 const BATTLE_PACKS_PER_PLAYER = 10;
 const PSA_GRADES = [
-  { id: "psa1", grade: 1, label: "PSA 1", multiplier: 0.5, dropRate: 3, color: "slate", animation: "Carte terne, petites rayures visibles" },
-  { id: "psa2", grade: 2, label: "PSA 2", multiplier: 0.6, dropRate: 4, color: "white", animation: "Léger reflet quand on bouge la carte" },
-  { id: "psa3", grade: 3, label: "PSA 3", multiplier: 0.7, dropRate: 6, color: "blue", animation: "Petit scintillement occasionnel" },
-  { id: "psa4", grade: 4, label: "PSA 4", multiplier: 0.8, dropRate: 9, color: "cyan", animation: "Reflet brillant qui traverse lentement" },
-  { id: "psa5", grade: 5, label: "PSA 5", multiplier: 0.9, dropRate: 14, color: "green", animation: "Particules lumineuses discretes" },
+  { id: "psa1", grade: 1, label: "PSA 1", multiplier: 0.3, dropRate: 1.5, color: "slate", animation: "Carte terne, petites rayures visibles" },
+  { id: "psa2", grade: 2, label: "PSA 2", multiplier: 0.4, dropRate: 4, color: "white", animation: "Léger reflet quand on bouge la carte" },
+  { id: "psa3", grade: 3, label: "PSA 3", multiplier: 0.5, dropRate: 8, color: "blue", animation: "Petit scintillement occasionnel" },
+  { id: "psa4", grade: 4, label: "PSA 4", multiplier: 0.65, dropRate: 13, color: "cyan", animation: "Reflet brillant qui traverse lentement" },
+  { id: "psa5", grade: 5, label: "PSA 5", multiplier: 0.8, dropRate: 19, color: "green", animation: "Particules lumineuses discretes" },
   { id: "psa6", grade: 6, label: "PSA 6", multiplier: 1, dropRate: 24, color: "yellow", animation: "Halo leger autour de la carte" },
-  { id: "psa7", grade: 7, label: "PSA 7", multiplier: 1.1, dropRate: 18, color: "purple", animation: "Effet holographique dynamique par zones" },
-  { id: "psa8", grade: 8, label: "PSA 8", multiplier: 1.2, dropRate: 12, color: "pink", animation: "Particules + contour lumineux anime" },
-  { id: "psa9", grade: 9, label: "PSA 9", multiplier: 1.3, dropRate: 7, color: "rainbow", animation: "Holo complet + eclairs au reveal" },
-  { id: "psa10", grade: 10, label: "PSA 10", multiplier: 1.4, dropRate: 3, color: "gold", animation: "Contour dore anime, particules premium, holo permanent" }
+  { id: "psa7", grade: 7, label: "PSA 7", multiplier: 2, dropRate: 16, color: "purple", animation: "Effet holographique dynamique par zones" },
+  { id: "psa8", grade: 8, label: "PSA 8", multiplier: 2.5, dropRate: 9, color: "pink", animation: "Particules + contour lumineux anime" },
+  { id: "psa9", grade: 9, label: "PSA 9", multiplier: 3.5, dropRate: 4, color: "rainbow", animation: "Holo complet + eclairs au reveal" },
+  { id: "psa10", grade: 10, label: "PSA 10", multiplier: 5, dropRate: 1.5, color: "gold", animation: "Contour dore anime, particules premium, holo permanent" }
 ];
 const ECONOMY_UPGRADES = [
   { id: "boosterDiscount", label: "Réduction boosters", unit: "%", maxBonus: 12, baseCost: 60 },
@@ -57,7 +57,7 @@ const MAX_SLEEVE_LEVEL = 10;
 const MAX_LEVEL_BEFORE_PRESTIGE = 100;
 const MAX_PRESTIGE = 100;
 const SLEEVE_GAIN_DIVISOR = 24;
-const PRESTIGE_REQUIRED_LEVEL = 50;
+const PRESTIGE_REQUIRED_LEVEL = 100;
 const ACHIEVEMENT_DEFINITIONS = [
   { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "500€" },
   { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
@@ -311,13 +311,13 @@ const state = {
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
   parisBets: [],
-  shop: null,
   wishlist: [],
   flipHistory: [],
+  duelDone: [],
+  crashPaid: [],
+  slotJackpot: 1000,
   favorites: [],
   topMode: "top",
-  shopPreview: "",
-  shopQuery: "",
   lastConnection: Date.now(),
   lastIncomeAt: Date.now(),
   lastFreeBoosterAt: 0,
@@ -352,6 +352,12 @@ const state = {
   },
   levelCap: MAX_LEVEL_BEFORE_PRESTIGE,
   prestige: 0,
+  mutationLabs: [],
+  mutationLabCount: 1,
+  mutationPicker: null,
+  mutationQuery: "",
+  prestigeKeep: [],
+  prestigeQuery: "",
   loginStreak: 1,
   lastLoginDate: "",
   tradesCompleted: 0,
@@ -615,7 +621,8 @@ function legacyItemToPsa(item = {}) {
 function itemFinalValue(itemOrCard) {
   const card = itemOrCard?.card || itemOrCard;
   const psa = psaById(itemOrCard?.psa);
-  return Math.round(cardValue(card) * psa.multiplier * 100) / 100;
+  const mutation = itemOrCard?.mutation ? mutationMultiplier(itemOrCard.mutation) : 1;
+  return Math.round(cardValue(card) * psa.multiplier * mutation * 100) / 100;
 }
 
 function generateItemUid() {
@@ -913,11 +920,11 @@ function renderActiveView(view = activeView()) {
     refreshAh({ browse: true, mine: true });
   }
   if (view === "sleeve") renderSleeves();
-  if (view === "prestige") renderPrestige();
+  if (view === "prestige") renderPrestigeView();
+  if (view === "mutation") renderMutations();
   if (view === "achievements") renderAchievements({ force: true });
   if (view === "sets") renderCollections();
   if (view === "casino") renderCasino();
-  if (view === "shop") renderShop();
   if (view === "top") renderTop();
   if (view === "flip") {
     renderFlip();
@@ -954,6 +961,10 @@ function renderPlayer() {
 }
 
 function renderPrestigeTab() {
+  updatePrestigeTabs();
+}
+
+function legacyRenderPrestigeTab() {
   const tab = [...ui.tabs].find((item) => item.dataset.view === "prestige");
   if (!tab) return;
   const unlocked = state.level >= PRESTIGE_REQUIRED_LEVEL;
@@ -1029,7 +1040,7 @@ function renderPossibleCards(cards) {
   const sorted = (cards === state.pullableCardsBySet.get(state.selectedSet?.id) ? sortedPullableCards(state.selectedSet?.id) : [...cards]
     .sort((a, b) => maxPotentialValue(b) - maxPotentialValue(a) || effectiveRarityScore(b) - effectiveRarityScore(a))).slice(0, POSSIBLE_CARDS_LIMIT);
   ui.rarityRates.innerHTML = sorted.map((card) => `
-    <button class="possible-card" type="button" data-card="${card.id}">
+    <button class="possible-card ${ownedCount(card.id) ? "" : "not-owned"}" type="button" data-card="${card.id}">
       <span class="possible-thumb">${thumbImageTag(card, "loading=\"eager\" decoding=\"async\"")}</span>
       <b>${ownedCount(card.id) || ""}</b>
       <em>${money(maxPotentialValue(card), card.currency)}</em>
@@ -1513,9 +1524,11 @@ function cardTypeLabel(card) {
 function renderOwnedCard(card, count) {
   const entry = state.binder.get(card.id);
   return `
-    <button class="owned-card ${isFav(card.id) ? "is-fav" : ""}" type="button" data-card="${card.id}">
+    <button class="owned-card ${isFav(card.id) ? "is-fav" : ""}${mutationClass(bestInventoryItem(entry))}" type="button" data-card="${card.id}">
       ${isFav(card.id) ? `<i class="fav-star" aria-label="Favori">★</i>` : ""}
       ${thumbImageTag(card)}
+      ${mutationFx(bestInventoryItem(entry))}
+      ${bestInventoryItem(entry)?.mutation ? mutationBadge(bestInventoryItem(entry), { short: true }) : ""}
       <b>x${count}</b>
     </button>
   `;
@@ -1661,7 +1674,8 @@ function showCardInfo(card, options = {}) {
   const psaOwned = totalOwnedPsa();
   const psaTotal = totalPsaSlots();
   ui.modalContent.innerHTML = `
-    <div class="modal-art detail-card-frame ${psaVisualClass(selectedItem)} ${foil ? "foil-card" : ""}">
+    <div class="modal-art detail-card-frame ${psaVisualClass(selectedItem)} ${foil ? "foil-card" : ""}${mutationClass(selectedItem)}">
+      ${mutationFx(selectedItem)}
       ${items.length > 1 ? `<button class="card-copy-nav prev" type="button" data-card-copy-dir="-1" aria-label="Exemplaire précédent">‹</button>` : ""}
       ${imageTag(card)}
       ${items.length > 1 ? `<button class="card-copy-nav next" type="button" data-card-copy-dir="1" aria-label="Exemplaire suivant">›</button>` : ""}
@@ -1673,6 +1687,7 @@ function showCardInfo(card, options = {}) {
       <strong>${money(itemFinalValue(selectedItem), card.currency)}</strong>
       <div class="card-modal-badges">
         <span>${selectedPsa.label}</span>
+        ${selectedItem.mutation ? mutationBadge(selectedItem) : ""}
         <span>Potentiel Max ${money(maxPotentialValue(card), card.currency)}</span>
         ${items.length > 1 ? `<span>${state.modalItemIndex + 1}/${items.length} • tri prix ↓</span>` : ""}
       </div>
@@ -1744,6 +1759,9 @@ function lockedItemUids() {
   const locked = new Set();
   (state.sleeves || []).forEach((slot) => {
     if (slot?.itemUid) locked.add(slot.itemUid);
+  });
+  (state.mutationLabs || []).forEach((lab) => {
+    if (lab?.itemUid) locked.add(lab.itemUid);
   });
   return locked;
 }
@@ -2887,7 +2905,7 @@ async function mergeCloudState(name) {
   (remoteCards || []).forEach((row) => {
     const card = state.cardsById.get(row.card_id);
     if (!card) return;
-    const current = shopOwned(card.id);
+    const current = ownedCount(card.id);
     state.binder.set(card.id, { card, count: Math.max(current, Number(row.count) || 0) });
   });
   await syncCloudState();
@@ -3610,6 +3628,7 @@ function renderCasino() {
   document.querySelectorAll("[data-casino-panel]").forEach((panel) => panel.classList.toggle("active", panel.dataset.casinoPanel === state.casinoGame));
   renderBlackjack();
   renderCrash();
+  renderSlots();
 }
 
 function stakeAmount() {
@@ -4752,7 +4771,9 @@ function computePsa10Count() {
 function unlockLevel(collection) {
   const indexes = memoStatic("collectionIndex", () => new Map((state.data?.collections || []).map((item, index) => [item.id, index])));
   const index = indexes.get(collection?.id) ?? 0;
-  return Math.max(1, Math.floor(index / 8) + 1);
+  // Series etalees du niveau 1 au niveau 75.
+  const total = Math.max(2, state.data?.collections?.length || 2);
+  return Math.max(1, Math.min(75, 1 + Math.round(index / (total - 1) * 74)));
 }
 
 function collectionById(setId) {
@@ -4957,7 +4978,8 @@ function collectAllIncubators() {
 
 function incubatorUnlockCost() {
   const extra = Math.max(0, sleeveSlotCount() - BASE_INCUBATORS);
-  return Math.round(INCUBATOR_UNLOCK_BASE * (INCUBATOR_UNLOCK_GROWTH ** extra));
+  // Courbe polynomiale (avant exponentielle 1.6^n: hors de prix a partir des 2/3).
+  return Math.round(INCUBATOR_UNLOCK_BASE * ((extra + 1) ** 1.9));
 }
 
 function unlockIncubator() {
@@ -5532,7 +5554,8 @@ function flushSave() {
       items: (entry.items || []).map((item) => ({
         uid: item.uid,
         psa: legacyItemToPsa(item),
-        finish: item.finish || "normal"
+        finish: item.finish || "normal",
+        ...(item.mutation ? { mutation: item.mutation } : {})
       }))
     })),
     economyUpgradeLevels: [...state.economyUpgradeLevels.entries()],
@@ -5540,9 +5563,11 @@ function flushSave() {
     incubatorSlots: state.incubatorSlots,
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
     parisBets: state.parisBets,
-    shop: state.shop,
     wishlist: state.wishlist,
     flipHistory: state.flipHistory,
+    duelDone: state.duelDone,
+    crashPaid: state.crashPaid,
+    slotJackpot: state.slotJackpot,
     favorites: state.favorites,
     lastConnection: Date.now(),
     lastIncomeAt: state.lastIncomeAt,
@@ -5552,6 +5577,8 @@ function flushSave() {
     levelCap: state.levelCap,
     rewardedLevel: state.rewardedLevel || state.level,
     prestige: state.prestige,
+    mutationLabs: state.mutationLabs,
+    mutationLabCount: state.mutationLabCount,
     loginStreak: state.loginStreak,
     lastLoginDate: state.lastLoginDate,
     tradesCompleted: state.tradesCompleted,
@@ -5617,11 +5644,11 @@ function loadSave() {
     }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
     state.favorites = Array.isArray(save.favorites) ? save.favorites.map(String).slice(0, 2000) : [];
+    state.slotJackpot = Math.max(1000, Math.min(1e9, Number(save.slotJackpot) || 1000));
+    state.crashPaid = Array.isArray(save.crashPaid) ? save.crashPaid.filter((id) => typeof id === "string").slice(-60) : [];
+    state.duelDone = Array.isArray(save.duelDone) ? save.duelDone.filter((id) => typeof id === "string").slice(-300) : [];
     state.flipHistory = Array.isArray(save.flipHistory) ? save.flipHistory.filter((entry) => entry && typeof entry.id === "string").slice(0, 60) : [];
     state.wishlist = Array.isArray(save.wishlist) ? save.wishlist.map(String).slice(0, 300) : [];
-    state.shop = save.shop && typeof save.shop === "object" && typeof save.shop.day === "string"
-      ? { day: save.shop.day, setId: String(save.shop.setId || ""), bought: Array.isArray(save.shop.bought) ? save.shop.bought.map(String).slice(0, SHOP_MAX_BUYS) : [] }
-      : null;
     state.parisBets = Array.isArray(save.parisBets)
       ? save.parisBets.map(normalizeParisBet).filter(Boolean).slice(-80)
       : [];
@@ -5632,7 +5659,9 @@ function loadSave() {
     if (combatRefund > 0) state.coins = Math.round((state.coins + combatRefund) * 100) / 100;
     state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
     state.rewardedLevel = Math.max(Number(save.rewardedLevel) || 1, state.level);
-    state.prestige = Math.max(0, Math.min(MAX_PRESTIGE, Number(save.prestige) || 0));
+    state.prestige = Math.max(0, Math.min(PRESTIGE_MAX, Number(save.prestige) || 0));
+    state.mutationLabCount = Number(save.mutationLabCount) || 1;
+    state.mutationLabs = Array.isArray(save.mutationLabs) ? save.mutationLabs.filter((lab) => lab && typeof lab === "object").slice(0, MUTATION_LAB_MAX) : [];
     state.loginStreak = Math.max(1, Number(save.loginStreak) || 1);
     state.lastLoginDate = save.lastLoginDate || "";
     state.tradesCompleted = Number(save.tradesCompleted) || 0;
@@ -5645,7 +5674,7 @@ function loadSave() {
       if (!card) return;
       const count = entry.count || 0;
       const items = Array.isArray(entry.items)
-        ? entry.items.slice(0, count).map((item) => ensureInventoryItem({ card, uid: item.uid, psa: legacyItemToPsa(item), finish: item.finish || "normal" }, card))
+        ? entry.items.slice(0, count).map((item) => ensureInventoryItem({ card, uid: item.uid, psa: legacyItemToPsa(item), finish: item.finish || "normal", mutation: validMutation(item.mutation) }, card))
         : [];
       while (items.length < count) items.push(ensureInventoryItem({ card, psa: "psa6", finish: "normal" }, card));
       state.binder.set(card.id, { card, count, items });
@@ -5717,7 +5746,6 @@ function clearSession() {
   state.sleeves = normalizeSleeves([]);
   state.sleeveLifetimeEarned = 0;
   state.parisBets = [];
-  state.shop = null;
   state.wishlist = [];
   state.flipHistory = [];
   state.favorites = [];
@@ -5733,6 +5761,9 @@ function clearSession() {
   touchBinder();
   state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
   state.prestige = 0;
+  state.mutationLabs = [];
+  state.mutationLabCount = 1;
+  state.prestigeKeep = [];
   state.tradesCompleted = 0;
   state.battleWins = 0;
   state.liveTrade.applied = new Set();
@@ -6192,83 +6223,133 @@ function randomCrashPointFair() {
   return Math.max(1, Math.min(1000, Math.floor(97 / (1 - r)) / 100));
 }
 
-function crashStart() {
-  const crash = state.crash;
-  if (crash.running) return;
+/* Crash multijoueur: meme courbe pour tout le monde (calculee depuis startAt du serveur). */
+const crashMp = { data: null, offset: null, raf: 0, busy: false, lastFetch: 0, myRound: "" };
+
+function crashServerNow() {
+  return Date.now() + (crashMp.offset ?? 0);
+}
+
+function crashPaidSet() {
+  if (!Array.isArray(state.crashPaid)) state.crashPaid = [];
+  return new Set(state.crashPaid);
+}
+
+function crashMarkPaid(roundId) {
+  state.crashPaid = [...crashPaidSet(), roundId].slice(-60);
+}
+
+async function refreshCrash() {
+  if (state.dormant || crashMp.fetching) return;
+  crashMp.fetching = true;
+  try {
+    const sent = Date.now();
+    const data = await flipRequest("crash");
+    // Reponses en cache CDN = "now" plus ancien: on garde l'estimation la plus haute (la plus fraiche).
+    const sample = Number(data.now) - (sent + Date.now()) / 2;
+    crashMp.offset = crashMp.offset === null || sample > crashMp.offset || Math.abs(sample - crashMp.offset) > 30000 ? sample : crashMp.offset;
+    crashMp.data = data;
+    crashMp.lastFetch = Date.now();
+    crashCreditAuto();
+  } catch (error) {
+    crashMp.error = error.message;
+  }
+  crashMp.fetching = false;
+  if (activeView() === "casino" && state.casinoGame === "crash") renderCrash();
+}
+
+// Gain auto-encaisse par le serveur: on le credite une seule fois.
+function crashCreditAuto() {
+  const round = crashMp.data?.round;
+  if (!round?.id) return;
+  const mine = round.bets?.find((bet) => bet.pid === flipMe());
+  if (!mine?.cashedAt || crashPaidSet().has(round.id)) return;
+  const win = Math.round(mine.bet * mine.cashedAt * 100) / 100;
+  crashMarkPaid(round.id);
+  payCasino(win);
+  renderCasinoBalance();
+  showToast(`<strong>Crash</strong><span>Encaissé à ${mine.cashedAt.toFixed(2).replace(".", ",")}x • +${creditMoney(win)}</span>`, { kind: "income" });
+}
+
+async function crashStart() {
+  const round = crashMp.data?.round;
+  if (crashMp.busy || round?.phase === "running") return;
+  if (round?.bets?.some((bet) => bet.pid === flipMe()) && round.phase === "betting") return;
   const bet = takeBet("crashBet");
   if (!bet) return;
   const auto = readBet("crashAuto");
-  Object.assign(crash, {
-    running: true,
-    bet,
-    auto: auto >= 1.01 ? auto : 0,
-    cashedAt: 0,
-    point: randomCrashPointFair(),
-    start: performance.now(),
-    current: 1
-  });
-  document.querySelector(".crash-stage")?.classList.remove("is-crashed", "is-cashed");
+  crashMp.busy = true;
   renderCrash();
-  crashLoop();
-}
-
-function crashCashOut(at = 0) {
-  const crash = state.crash;
-  if (!crash.running || crash.cashedAt) return;
-  const multiplier = at || crashMultiplierAt(performance.now() - crash.start);
-  if (multiplier >= crash.point) return;
-  crash.cashedAt = multiplier;
-  const win = Math.round(crash.bet * multiplier * 100) / 100;
-  payCasino(win);
-  document.querySelector(".crash-stage")?.classList.add("is-cashed");
-  coinBurst(win, document.getElementById("crashButton"));
-  renderCrash();
+  try {
+    const result = await flipRequest("crash_bet", { bet, auto: auto >= 1.01 ? auto : 0, name: state.player.name || playerName() });
+    crashMp.data = { ...(crashMp.data || {}), round: result.round };
+    crashMp.myRound = result.roundId;
+  } catch (error) {
+    payCasino(bet);
+    showToast(`<strong>Crash</strong><span>${escapeAttr(error.message)}</span>`);
+  }
+  crashMp.busy = false;
   renderCasinoBalance();
+  renderCrash();
 }
 
-// Une fois encaisse, on peut sauter la fin de la courbe: on montre direct le point de crash.
-function crashSkip() {
-  const crash = state.crash;
-  if (!crash.running || !crash.cashedAt) return;
-  window.cancelAnimationFrame(crash.raf);
-  crash.running = false;
-  crash.current = crash.point;
-  crash.history.unshift(crash.point);
-  crash.history = crash.history.slice(0, 14);
-  document.querySelector(".crash-stage")?.classList.add("is-crashed");
-  drawCrash(crashTimeFor(crash.point), crash.point, true);
+async function crashCashOut() {
+  if (crashMp.busy) return;
+  crashMp.busy = true;
+  try {
+    const result = await flipRequest("crash_cashout", {});
+    crashMp.data = { ...(crashMp.data || {}), round: result.round };
+    if (!crashPaidSet().has(result.roundId)) {
+      crashMarkPaid(result.roundId);
+      payCasino(result.win);
+      coinBurst(result.win, document.getElementById("crashButton"));
+    }
+  } catch (error) {
+    showToast(`<strong>Crash</strong><span>${escapeAttr(error.message)}</span>`);
+    refreshCrash();
+  }
+  crashMp.busy = false;
+  renderCasinoBalance();
   renderCrash();
-  saveGame();
 }
 
 function crashLoop() {
-  const crash = state.crash;
-  window.cancelAnimationFrame(crash.raf);
+  window.cancelAnimationFrame(crashMp.raf);
   const frame = () => {
-    if (!crash.running) return;
-    const elapsed = performance.now() - crash.start;
-    const multiplier = crashMultiplierAt(elapsed);
-    if (crash.auto && !crash.cashedAt && crash.auto < crash.point && multiplier >= crash.auto) crashCashOut(crash.auto);
-    if (multiplier >= crash.point) {
-      crash.current = crash.point;
-      crash.running = false;
-      crash.history.unshift(crash.point);
-      crash.history = crash.history.slice(0, 14);
-      document.querySelector(".crash-stage")?.classList.add("is-crashed");
-      drawCrash(crashTimeFor(crash.point), crash.point, true);
-      renderCrash();
-      saveGame();
-      return;
+    crashMp.raf = 0;
+    if (activeView() !== "casino" || state.casinoGame !== "crash") return;
+    const round = crashMp.data?.round;
+    if (round?.phase === "running") {
+      const elapsed = Math.max(0, crashServerNow() - round.startAt);
+      const multiplier = crashMultiplierAt(elapsed);
+      drawCrash(elapsed, multiplier, false);
+      const value = document.getElementById("crashValue");
+      if (value) value.textContent = `${multiplier.toFixed(2).replace(".", ",")}x`;
+      const mine = round.bets?.find((bet) => bet.pid === flipMe());
+      const button = document.getElementById("crashButton");
+      if (button && mine && !mine.cashedAt && !(mine.auto && multiplier >= mine.auto)) button.textContent = `Encaisser ${creditMoney(Math.round(mine.bet * multiplier * 100) / 100)}`;
+      crashPlayersLive(round, multiplier);
+    } else if (round?.phase === "betting") {
+      const info = document.getElementById("crashInfo");
+      const left = Math.max(0, round.startAt - crashServerNow());
+      if (info) info.textContent = `Départ dans ${Math.ceil(left / 1000)} s • ${round.bets.length} joueur${round.bets.length > 1 ? "s" : ""}`;
+      if (left <= 0 && Date.now() - crashMp.lastFetch > 600) refreshCrash();
     }
-    crash.current = multiplier;
-    drawCrash(elapsed, multiplier, false);
-    const value = document.getElementById("crashValue");
-    if (value) value.textContent = `${multiplier.toFixed(2).replace(".", ",")}x`;
-    const button = document.getElementById("crashButton");
-    if (button && !crash.cashedAt) button.textContent = `Encaisser ${creditMoney(Math.round(crash.bet * multiplier * 100) / 100)}`;
-    crash.raf = window.requestAnimationFrame(frame);
+    crashMp.raf = window.requestAnimationFrame(frame);
   };
-  crash.raf = window.requestAnimationFrame(frame);
+  crashMp.raf = window.requestAnimationFrame(frame);
+}
+
+function crashPlayersLive(round, multiplier) {
+  document.querySelectorAll("[data-crash-player]").forEach((row) => {
+    const bet = round.bets.find((entry) => entry.pid === row.dataset.crashPlayer);
+    if (!bet) return;
+    const auto = bet.auto && multiplier >= bet.auto ? bet.auto : 0;
+    if (auto && !row.classList.contains("is-out")) {
+      row.classList.add("is-out");
+      row.querySelector("em").textContent = `${auto.toFixed(2).replace(".", ",")}x • +${creditMoney(bet.bet * auto)}`;
+    }
+  });
 }
 
 function drawCrash(elapsed, multiplier, crashed) {
@@ -6337,40 +6418,223 @@ function drawCrash(elapsed, multiplier, crashed) {
 }
 
 function renderCrash() {
-  const crash = state.crash;
   const button = document.getElementById("crashButton");
   if (!button) return;
   const value = document.getElementById("crashValue");
   const info = document.getElementById("crashInfo");
-  if (crash.running) {
-    button.className = `primary-button crash-button ${crash.cashedAt ? "is-done" : "is-cashout"}`;
-    button.disabled = false;
-    if (crash.cashedAt) {
-      button.disabled = false;
-      button.className = "primary-button crash-button is-skip";
-      button.textContent = `Encaissé ${crash.cashedAt.toFixed(2).replace(".", ",")}x • Passer`;
-    }
-    info.textContent = crash.cashedAt ? `+${creditMoney(Math.round(crash.bet * crash.cashedAt * 100) / 100)} • la courbe continue...` : `Mise ${creditMoney(crash.bet)}${crash.auto ? ` • auto à ${crash.auto.toFixed(2).replace(".", ",")}x` : ""}`;
-  } else {
-    button.className = "primary-button crash-button";
-    button.disabled = false;
-    button.textContent = "Lancer";
-    if (crash.history.length) {
-      value.textContent = `${crash.point.toFixed(2).replace(".", ",")}x`;
-      info.textContent = crash.cashedAt
-        ? `Encaissé à ${crash.cashedAt.toFixed(2).replace(".", ",")}x • +${creditMoney(Math.round(crash.bet * crash.cashedAt * 100) / 100)}`
-        : crash.bet ? `Crash ! Mise perdue (${creditMoney(crash.bet)})` : "Crash";
+  const stage = document.querySelector(".crash-stage");
+  const round = crashMp.data?.round || { phase: "idle" };
+  const mine = round.bets?.find((bet) => bet.pid === flipMe());
+  state.crash.cashedAt = mine?.cashedAt || 0;
+  stage?.classList.toggle("is-crashed", round.phase === "ended" && round.crashed);
+  stage?.classList.toggle("is-cashed", Boolean(mine?.cashedAt));
+  stage?.classList.toggle("is-betting", round.phase === "betting");
+  button.disabled = crashMp.busy || !crashMp.data;
+  button.className = "primary-button crash-button";
+  if (round.phase === "running") {
+    if (mine && !mine.cashedAt) {
+      button.className = "primary-button crash-button is-cashout";
     } else {
-      value.textContent = "1,00x";
-      info.textContent = "Encaisse avant que ça crash";
-      drawCrash(0, 1, false);
+      button.disabled = true;
+      button.textContent = mine ? `Encaissé ${mine.cashedAt.toFixed(2).replace(".", ",")}x` : "Manche en cours…";
     }
+    info.textContent = mine ? (mine.cashedAt ? `+${creditMoney(mine.bet * mine.cashedAt)} • la courbe continue…` : `Mise ${creditMoney(mine.bet)}${mine.auto ? ` • auto à ${mine.auto.toFixed(2).replace(".", ",")}x` : ""}`) : "Tu pourras miser à la prochaine manche.";
+  } else if (round.phase === "ended") {
+    const elapsed = crashTimeFor(round.final || 1);
+    drawCrash(elapsed, round.final || 1, round.crashed);
+    value.textContent = `${round.point.toFixed(2).replace(".", ",")}x`;
+    info.textContent = round.crashed
+      ? (mine ? (mine.cashedAt ? `Crash à ${round.point.toFixed(2).replace(".", ",")}x • tu avais encaissé +${creditMoney(mine.bet * mine.cashedAt)}` : `Crash ! Mise perdue (${creditMoney(mine.bet)})`) : `Crash à ${round.point.toFixed(2).replace(".", ",")}x`)
+      : `Tout le monde a encaissé • ça aurait crashé à ${round.point.toFixed(2).replace(".", ",")}x`;
+    button.textContent = `Miser pour la prochaine manche`;
+  } else if (round.phase === "betting") {
+    drawCrash(0, 1, false);
+    value.textContent = "1,00x";
+    if (mine) {
+      button.disabled = true;
+      button.textContent = `Misé ${creditMoney(mine.bet)} • en attente`;
+    } else button.textContent = "Miser";
+  } else {
+    drawCrash(0, 1, false);
+    value.textContent = "1,00x";
+    info.textContent = crashMp.error && !crashMp.data ? crashMp.error : "En attente de mises. La première mise lance un compte à rebours d'1 min.";
+    button.textContent = "Miser";
   }
-  document.getElementById("crashBetBox")?.classList.toggle("is-locked", crash.running);
+  document.getElementById("crashBetBox")?.classList.toggle("is-locked", Boolean(mine) && round.phase !== "ended");
   const history = document.getElementById("crashHistory");
   if (history) {
-    history.innerHTML = crash.history.map((point) => `<span class="${point >= 10 ? "is-huge" : point >= 2 ? "is-good" : "is-low"}">${point.toFixed(2).replace(".", ",")}x</span>`).join("");
+    history.innerHTML = (crashMp.data?.history || []).slice(0, 14).map((point) => `<span class="${point >= 10 ? "is-huge" : point >= 2 ? "is-good" : "is-low"}">${point.toFixed(2).replace(".", ",")}x</span>`).join("");
   }
+  const players = document.getElementById("crashPlayers");
+  if (players) {
+    const bets = round.bets || [];
+    players.innerHTML = bets.length ? `<header><b>${bets.length} joueur${bets.length > 1 ? "s" : ""}</b><span>${creditMoney(bets.reduce((sum, bet) => sum + bet.bet, 0))} misés</span></header><ul>${bets.map((bet) => {
+      const out = bet.cashedAt;
+      const lost = round.phase === "ended" && !out;
+      return `<li data-crash-player="${escapeAttr(bet.pid)}" class="${out ? "is-out" : lost ? "is-lost" : ""} ${bet.pid === flipMe() ? "is-me" : ""}"><span>${escapeAttr(bet.name)}</span><small>${creditMoney(bet.bet)}</small><em>${out ? `${out.toFixed(2).replace(".", ",")}x • +${creditMoney(bet.bet * out)}` : lost ? "perdu" : round.phase === "running" ? "en jeu" : bet.auto ? `auto ${bet.auto.toFixed(2).replace(".", ",")}x` : "prêt"}</em></li>`;
+    }).join("")}</ul>` : `<p class="crash-empty">Personne n'a encore misé.</p>`;
+  }
+  if (!crashMp.raf && activeView() === "casino" && state.casinoGame === "crash") crashLoop();
+}
+
+/* ---------- Machine a sous Pokemon (monnaie du jeu) ---------- */
+const SLOT_SYMBOLS = [
+  { id: "berry", name: "Baie", weight: 28, three: 5, two: 2, glyph: "🍓" },
+  { id: "leaf", name: "Énergie Plante", weight: 22, three: 8, two: 2, glyph: "🍃" },
+  { id: "water", name: "Énergie Eau", weight: 18, three: 12, two: 3, glyph: "💧" },
+  { id: "fire", name: "Énergie Feu", weight: 14, three: 20, two: 4, glyph: "🔥" },
+  { id: "bolt", name: "Énergie Électrique", weight: 10, three: 40, two: 6, glyph: "⚡" },
+  { id: "poke", name: "Poké Ball", weight: 6, three: 80, two: 0, ball: true },
+  { id: "ultra", name: "Hyper Ball", weight: 3, three: 200, two: 0, ball: true },
+  { id: "master", name: "Master Ball", weight: 2, three: 0, two: 0, ball: true }
+];
+const SLOT_TOTAL_WEIGHT = SLOT_SYMBOLS.reduce((sum, symbol) => sum + symbol.weight, 0);
+const SLOT_TWO_BALLS = 6;
+const SLOT_JACKPOT_SEED = 1000;
+const SLOT_JACKPOT_RATE = 0.04;
+const SLOT_JACKPOT_FULL_BET = 10; // mise mini pour rafler tout le jackpot (sinon au prorata)
+const slotUi = { spinning: false, auto: 0, last: null };
+
+function slotSymbol(id) {
+  return SLOT_SYMBOLS.find((symbol) => symbol.id === id) || SLOT_SYMBOLS[0];
+}
+
+function slotRoll() {
+  let roll = Math.random() * SLOT_TOTAL_WEIGHT;
+  for (const symbol of SLOT_SYMBOLS) {
+    roll -= symbol.weight;
+    if (roll < 0) return symbol;
+  }
+  return SLOT_SYMBOLS[0];
+}
+
+function slotJackpot() {
+  if (!(Number(state.slotJackpot) >= SLOT_JACKPOT_SEED)) state.slotJackpot = SLOT_JACKPOT_SEED;
+  return state.slotJackpot;
+}
+
+function slotSymbolHtml(symbol) {
+  return symbol.ball
+    ? `<i class="slot-sym slot-ball ball-${symbol.id}" title="${symbol.name}"><b></b></i>`
+    : `<i class="slot-sym" title="${symbol.name}">${symbol.glyph}</i>`;
+}
+
+function slotEvaluate(line, bet) {
+  const [a, b, c] = line;
+  if (a === b && b === c) {
+    if (a.id === "master") {
+      const pool = slotJackpot();
+      const share = Math.min(1, bet / SLOT_JACKPOT_FULL_BET);
+      return { win: Math.round(pool * share * 100) / 100, jackpot: true, label: `JACKPOT ${share < 1 ? `(${Math.round(share * 100)} %)` : ""}` };
+    }
+    return { win: Math.round(bet * a.three * 100) / 100, label: `3 × ${a.name} • x${a.three}` };
+  }
+  if (a === b && a.two) return { win: Math.round(bet * a.two * 100) / 100, label: `2 × ${a.name} • x${a.two}` };
+  const balls = line.filter((symbol) => symbol.ball).length;
+  if (balls >= 2) return { win: Math.round(bet * SLOT_TWO_BALLS * 100) / 100, label: `2 Balls • x${SLOT_TWO_BALLS}` };
+  return { win: 0, label: "" };
+}
+
+function renderSlotsPaytable() {
+  const rows = SLOT_SYMBOLS.filter((symbol) => symbol.id !== "master").map((symbol) => `
+    <li>${slotSymbolHtml(symbol).repeat(3)}<b>x${symbol.three}</b></li>`).join("");
+  const pairs = SLOT_SYMBOLS.filter((symbol) => symbol.two).map((symbol) => `
+    <li>${slotSymbolHtml(symbol).repeat(2)}<i class="slot-sym is-any">?</i><b>x${symbol.two}</b></li>`).join("");
+  return `
+    <div class="slot-jackpot"><span>Jackpot</span><b id="slotJackpot">${creditMoney(slotJackpot())}</b><small>3 Master Balls • ${Math.round(SLOT_JACKPOT_RATE * 100)} % de chaque mise l'alimente • 100 % du jackpot dès ${creditMoney(SLOT_JACKPOT_FULL_BET)} de mise</small>
+      <div class="slot-jp-line">${slotSymbolHtml(slotSymbol("master")).repeat(3)}</div></div>
+    <h4>Gains (sur la ligne du milieu)</h4>
+    <ul class="slot-pay">${rows}</ul>
+    <h4>Paires (rouleaux 1 et 2)</h4>
+    <ul class="slot-pay">${pairs}<li><span class="slot-any-balls">2 Balls n'importe où</span><b>x${SLOT_TWO_BALLS}</b></li></ul>`;
+}
+
+function renderSlots() {
+  const side = document.getElementById("slotPaytable");
+  if (side && !side.dataset.ready) {
+    side.innerHTML = renderSlotsPaytable();
+    side.dataset.ready = "1";
+  }
+  const jp = document.getElementById("slotJackpot");
+  if (jp) jp.textContent = creditMoney(slotJackpot());
+  const reels = document.querySelectorAll(".slot-reel");
+  if (reels.length && !reels[0].children.length) {
+    reels.forEach((reel) => {
+      reel.innerHTML = `<div class="slot-strip">${[slotRoll(), slotRoll(), slotRoll()].map(slotSymbolHtml).join("")}</div>`;
+    });
+  }
+  const button = document.getElementById("slotSpin");
+  if (button) {
+    button.disabled = slotUi.spinning;
+    button.textContent = slotUi.auto ? `Auto… (${slotUi.auto})` : "Lancer";
+  }
+  const auto = document.getElementById("slotAuto");
+  if (auto) auto.textContent = slotUi.auto ? "Stop" : "Auto x10";
+}
+
+async function slotSpin() {
+  if (slotUi.spinning) return;
+  const bet = takeBet("slotBet");
+  if (!bet) {
+    slotUi.auto = 0;
+    renderSlots();
+    return;
+  }
+  slotUi.spinning = true;
+  state.slotJackpot = Math.round((slotJackpot() + bet * SLOT_JACKPOT_RATE) * 100) / 100;
+  renderCasinoBalance();
+  const line = [slotRoll(), slotRoll(), slotRoll()];
+  const result = slotEvaluate(line, bet);
+  const machine = document.querySelector(".slot-machine");
+  machine?.classList.remove("is-win", "is-big", "is-jackpot");
+  const message = document.getElementById("slotMessage");
+  if (message) message.textContent = "Ça tourne…";
+  renderSlots();
+  const fast = slotUi.auto > 0;
+  const reels = [...document.querySelectorAll(".slot-reel")];
+  const spins = reels.map((reel, index) => new Promise((resolve) => {
+    const filler = Array.from({ length: 14 + index * 5 }, () => slotRoll());
+    const strip = document.createElement("div");
+    strip.className = "slot-strip";
+    // ordre visuel: [haut, MILIEU (resultat), bas] tout en haut, puis du remplissage; on part du bas et on remonte.
+    strip.innerHTML = [slotRoll(), line[index], slotRoll(), ...filler].map(slotSymbolHtml).join("");
+    reel.innerHTML = "";
+    reel.appendChild(strip);
+    const cell = reel.offsetHeight / 3;
+    const distance = filler.length * cell;
+    const duration = (fast ? 520 : 900) + index * (fast ? 220 : 380);
+    const animation = strip.animate([
+      { transform: `translateY(-${distance}px)` },
+      { transform: "translateY(0)" }
+    ], { duration, easing: "cubic-bezier(.15,.85,.25,1.04)", fill: "forwards" });
+    animation.onfinish = () => resolve();
+  }));
+  await Promise.all(spins);
+  if (result.win > 0) {
+    if (result.jackpot) state.slotJackpot = Math.max(SLOT_JACKPOT_SEED, Math.round((slotJackpot() - result.win) * 100) / 100);
+    payCasino(result.win);
+    coinBurst(result.win, document.getElementById("slotSpin"));
+    machine?.classList.add("is-win");
+    if (result.win >= bet * 20) machine?.classList.add("is-big");
+    if (result.jackpot) {
+      machine?.classList.add("is-jackpot");
+      showToast(`<strong>JACKPOT !</strong><span>3 Master Balls • +${creditMoney(result.win)}</span>`, { kind: "income" });
+    }
+  } else saveGame();
+  if (message) message.textContent = result.win > 0 ? `${result.label} • +${creditMoney(result.win)}` : "Perdu, retente ta chance !";
+  slotUi.last = result;
+  slotUi.spinning = false;
+  renderCasinoBalance();
+  if (slotUi.auto > 0) {
+    slotUi.auto -= 1;
+    if (slotUi.auto > 0 && activeView() === "casino" && state.casinoGame === "slots") {
+      renderSlots();
+      window.setTimeout(slotSpin, result.win > 0 ? 700 : 250);
+      return;
+    }
+    slotUi.auto = 0;
+  }
+  renderSlots();
 }
 
 function setupCasino() {
@@ -6379,6 +6643,7 @@ function setupCasino() {
     if (tab) {
       state.casinoGame = tab.dataset.casinoGame;
       renderCasino();
+      if (state.casinoGame === "crash") refreshCrash();
       return;
     }
     const adjust = event.target.closest("[data-bet-adjust]");
@@ -6388,15 +6653,32 @@ function setupCasino() {
     if (id === "bjHit") bjHit();
     if (id === "bjStand") bjStand();
     if (id === "bjDouble") bjDouble();
+    if (id === "slotSpin") slotSpin();
+    if (id === "slotAuto") {
+      if (slotUi.auto) slotUi.auto = 0;
+      else {
+        slotUi.auto = 10;
+        if (!slotUi.spinning) slotSpin();
+      }
+      renderSlots();
+    }
     if (id === "crashButton") {
-      if (state.crash.running && state.crash.cashedAt) crashSkip();
-      else if (state.crash.running) crashCashOut();
+      const round = crashMp.data?.round;
+      if (round?.phase === "running") crashCashOut();
       else crashStart();
     }
   });
   window.addEventListener("resize", () => {
-    if (!state.crash.running && activeView() === "casino") renderCrash();
+    if (activeView() === "casino") renderCrash();
   });
+  window.setInterval(() => {
+    if (document.hidden || state.dormant) return;
+    const onCrash = activeView() === "casino" && state.casinoGame === "crash";
+    const round = crashMp.data?.round;
+    const waiting = round?.bets?.some((bet) => bet.pid === flipMe() && !bet.cashedAt) && round.phase !== "ended";
+    const every = onCrash ? (round?.phase === "running" ? 700 : 1500) : waiting ? 8000 : 0;
+    if (every && Date.now() - crashMp.lastFetch >= every) refreshCrash();
+  }, 350);
 }
 
 setupCasino();
@@ -6434,7 +6716,10 @@ async function flipRequest(action, body) {
   if (body) headers["Content-Type"] = "application/json";
   let response;
   try {
-    response = await fetch(`${flipBase()}?action=${action}`, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+    // GET state: pas de "no-store" pour profiter du cache CDN partage (2 s).
+    response = await fetch(`${flipBase()}?action=${action}`, body
+      ? { method: "POST", headers, body: JSON.stringify(body), cache: "no-store" }
+      : { method: "GET" });
   } catch {
     throw new Error("Serveur de combat injoignable.");
   }
@@ -6514,12 +6799,12 @@ function renderFlipHistory() {
     const tone = entry.refunded ? "is-void" : entry.won ? "is-won" : "is-lost";
     const label = entry.refunded ? "Remboursé" : entry.won ? "Gagné" : "Perdu";
     const delta = entry.refunded ? "±0" : entry.won ? `+${creditMoney(entry.total - entry.staked)}` : `−${creditMoney(entry.staked)}`;
-    const detail = entry.kind === "coinflip"
+    const detail = entry.kind === "coinflip" || entry.kind === "duel"
       ? `contre ${escapeAttr(entry.opponent)}`
       : entry.refunded ? "seul dans la manche" : entry.won ? `${entry.players} joueurs` : `gagné par ${escapeAttr(entry.opponent)}`;
     return `
       <li class="${tone}">
-        <span class="flip-h-kind">${entry.kind === "coinflip" ? "Coinflip" : "Jackpot"}</span>
+        <span class="flip-h-kind">${entry.kind === "coinflip" ? "Coinflip" : entry.kind === "duel" ? "Duel" : "Jackpot"}</span>
         <div><strong>${label}</strong><small>${detail} • ${(entry.chance * 100).toFixed(1)} % de chance • ${ago(entry.at)}</small></div>
         <span class="flip-h-stake">misé ${creditMoney(entry.staked)}</span>
         <b>${delta}</b>
@@ -6545,11 +6830,7 @@ function detectFlipResults() {
   const data = flip.data;
   if (!data) return;
   recordFlipHistory(data);
-  (data.recent || []).forEach((game) => {
-    if (flip.seenGames.has(game.id)) return;
-    flip.seenGames.add(game.id);
-    if (game.a?.pid === flipMe() && flipNow() - game.resolvedAt < FLIP_RESULT_WINDOW) openFlipResult(game);
-  });
+  detectDuelResults(data);
   const last = data.last;
   if (last && last.round !== flip.shownRound && !flip.spin) {
     flip.shownRound = last.round;
@@ -6757,7 +7038,7 @@ function flipPickerItems(query) {
       // Onglet "Doublons": meme carte + meme PSA, on laisse de cote l'exemplaire garde.
       return flip.picker?.filter === "dupes" ? sellableInventoryItems(entry) : sortedInventoryItems(entry);
     })
-    .filter((item) => !state.tradeSelected.includes(item.uid))
+    .filter((item) => !state.tradeSelected.includes(item.uid) && !item.mutation && !mutationLabUids().has(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
     .sort(flipPickerCompare(flip.picker?.sort || "rarity"));
 }
@@ -6901,7 +7182,7 @@ function renderFlip() {
   const html = {
     status: flip.error ? `<p class="flip-status is-error">${escapeAttr(flip.error)}</p>` : !flip.data ? `<p class="flip-status">Connexion au serveur…</p>` : "",
     jackpot: renderJackpot(),
-    coinflip: renderCoinflipGames()
+    coinflip: renderDuels()
   };
   if (!root.querySelector(".flip-layout")) {
     root.innerHTML = `<div class="flip-name-slot"></div><div class="flip-status-slot"></div><div class="flip-layout"><div class="flip-jackpot-slot"></div><div class="flip-coinflip-slot"></div></div><div class="flip-history-slot"></div><div class="flip-picker-slot"></div><div class="flip-overlay-slot"></div>`;
@@ -6917,7 +7198,10 @@ function renderFlip() {
     fresh.innerHTML = html.jackpot;
     if (listSlot) listSlot.innerHTML = fresh.querySelector(".flip-players")?.innerHTML || "";
   }
-  root.querySelector(".flip-coinflip-slot").innerHTML = html.coinflip;
+  // Pendant la creation d'un duel, le polling ne redessine pas la liste (recherche / defilement conserves).
+  const duelSlot = root.querySelector(".flip-coinflip-slot");
+  if (!duelUi.creating || flip.forceDuelRender || !duelSlot.innerHTML) duelSlot.innerHTML = html.coinflip;
+  flip.forceDuelRender = false;
   // Le choix de cartes n'est redessine que s'il change (sinon le polling le ramenait en haut toutes les 2,5 s).
   const pickerSlot = root.querySelector(".flip-picker-slot");
   if (!flip.picker) pickerSlot.innerHTML = "";
@@ -7156,6 +7440,383 @@ function setupFlip() {
   }, 20000);
 }
 
+/* ---------- Duel de boosters (remplace le coinflip) ---------- */
+const DUEL_MAX_PACKS = 10;
+const duelUi = { creating: false, packs: new Map(), query: "", overlay: null, busy: false };
+
+function duelSeededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function duelPackList(duel) {
+  return (duel.packs || []).flatMap((pack) => Array.from({ length: pack.qty }, () => pack.set));
+}
+
+function duelPackCost(packs) {
+  return Math.round(packs.reduce((sum, pack) => sum + boosterCost(collectionById(pack.set)) * pack.qty, 0) * 100) / 100;
+}
+
+// Les deux clients obtiennent exactement les memes cartes: Math.random est remplace par un generateur a graine le temps de l'ouverture.
+function simulateDuel(duel) {
+  const sides = {};
+  const original = Math.random;
+  try {
+    ["a", "b"].forEach((side, sideIndex) => {
+      Math.random = duelSeededRandom((Number(duel.seed) || 1) * 2 + sideIndex * 7919);
+      const packs = duelPackList(duel).map((set) => generatePack(set).map((item) => ({
+        card: item.card,
+        psa: item.psa,
+        finish: item.finish || "normal",
+        value: Math.round(cardValue(item.card) * psaById(item.psa).multiplier * 100) / 100
+      })));
+      const total = Math.round(packs.flat().reduce((sum, item) => sum + item.value, 0) * 100) / 100;
+      sides[side] = { packs, total, items: packs.flat() };
+    });
+  } finally {
+    Math.random = original;
+  }
+  const winner = sides.a.total > sides.b.total ? "a" : sides.b.total > sides.a.total ? "b" : "tie";
+  return { ...sides, winner };
+}
+
+function duelDoneSet() {
+  if (!Array.isArray(state.duelDone)) state.duelDone = [];
+  return new Set(state.duelDone);
+}
+
+// Applique le resultat une seule fois (courrier, polling ou reponse directe: dedoublonne par id).
+function settleDuel(duel, { animate = false } = {}) {
+  if (!duel?.seed || !duel.b) return;
+  const me = flipMe();
+  const side = duel.a.pid === me ? "a" : duel.b.pid === me ? "b" : "";
+  const done = duelDoneSet();
+  let result = null;
+  if (side && !done.has(duel.id)) {
+    result = simulateDuel(duel);
+    const take = result.winner === side ? [...result.a.items, ...result.b.items] : result.winner === "tie" ? result[side].items : [];
+    take.forEach((item) => addToBinder({ card: item.card, psa: item.psa, finish: item.finish }));
+    state.duelDone = [...state.duelDone, duel.id].slice(-300);
+    const other = duel[side === "a" ? "b" : "a"];
+    const staked = duel.cost;
+    if (!Array.isArray(state.flipHistory)) state.flipHistory = [];
+    state.flipHistory = [{
+      id: `duel-${duel.id}`, kind: "duel", at: duel.doneAt || Date.now(), won: result.winner === side, refunded: result.winner === "tie",
+      staked, total: Math.round((result.a.total + result.b.total) * 100) / 100, opponent: other.name,
+      chance: result[side].total / ((result.a.total + result.b.total) || 1)
+    }, ...state.flipHistory].slice(0, 60);
+    touchBinder();
+    flushSave();
+    refreshHeavyViews({ skipSelectedCollection: true });
+    if (!animate) {
+      const won = result.winner === side;
+      showToast(`<strong>Duel de boosters</strong><span>${result.winner === "tie" ? "Égalité: chacun garde ses cartes." : won ? `Gagné contre ${escapeAttr(other.name)} ! +${creditMoney(result.a.total + result.b.total)} de cartes` : `Perdu contre ${escapeAttr(other.name)}…`}</span>`);
+    }
+  }
+  if (animate) openDuelOverlay(duel, result || simulateDuel(duel));
+}
+
+function detectDuelResults(data) {
+  const me = flipMe();
+  const done = duelDoneSet();
+  (data?.duels?.recent || []).forEach((duel) => {
+    if (done.has(duel.id) || ![duel.a.pid, duel.b?.pid].includes(me)) return;
+    settleDuel(duel, { animate: activeView() === "flip" && flipNow() - duel.doneAt < FLIP_RESULT_WINDOW && !duelUi.overlay });
+  });
+  // Anciennes parties de coinflip encore ouvertes: on les annule pour rendre les cartes.
+  (data?.open || []).forEach((game) => {
+    if (game.a?.pid !== me || flip.autoCancelled?.has(game.id)) return;
+    (flip.autoCancelled ||= new Set()).add(game.id);
+    flipRequest("cancel", { id: game.id }).then(pullFlipMail).catch(() => {});
+  });
+}
+
+function duelPacksLabel(packs) {
+  return packs.map((pack) => {
+    const set = collectionById(pack.set);
+    return `<span class="duel-pack-chip">${set?.logo ? `<img src="${escapeAttr(set.logo)}" alt="" loading="lazy" />` : ""}${escapeAttr(set?.name || pack.set)} ×${pack.qty}</span>`;
+  }).join("");
+}
+
+function renderDuels() {
+  const data = flip.data?.duels || { open: [], recent: [] };
+  const me = flipMe();
+  const openHtml = data.open.length ? data.open.map((duel) => {
+    const mine = duel.a.pid === me;
+    const count = duelPackList(duel).length;
+    return `
+      <li class="flip-game duel-game ${mine ? "is-mine" : ""}">
+        <div class="flip-game-side"><i style="background:${FLIP_SIDE_COLORS.a}"></i><strong>${escapeAttr(duel.a.name)}${mine ? " (toi)" : ""}</strong></div>
+        <div class="duel-packs">${duelPacksLabel(duel.packs)}</div>
+        <div class="flip-game-value"><b>${creditMoney(duel.cost)}</b><small>${count} booster${count > 1 ? "s" : ""} chacun</small></div>
+        ${mine
+          ? `<button type="button" class="ghost-button" data-duel-cancel="${duel.id}">Annuler</button>`
+          : `<button type="button" class="flip-cta" data-duel-join="${duel.id}" ${state.coins < duel.cost || duelUi.busy ? "disabled" : ""}>Rejoindre • ${creditMoney(duel.cost)}</button>`}
+      </li>`;
+  }).join("") : `<li class="flip-empty">Aucun duel ouvert. Crée le tien !</li>`;
+  const recentHtml = (data.recent || []).slice(0, 8).map((duel) => {
+    const mineSide = duel.a.pid === me ? "a" : duel.b?.pid === me ? "b" : "";
+    return `
+      <li class="flip-result ${mineSide ? "is-mine" : ""}">
+        <span>${escapeAttr(duel.a.name)}</span><em>vs</em><span>${escapeAttr(duel.b?.name || "?")}</span>
+        <b>${creditMoney(duel.cost * 2)}</b>
+        <button type="button" class="ghost-button" data-duel-replay="${duel.id}">Revoir</button>
+      </li>`;
+  }).join("");
+  return `
+    <section class="flip-coinflip duel-section">
+      <header class="flip-section-head">
+        <div><span class="flip-kicker">1 contre 1</span><strong>Duel de boosters</strong></div>
+        <button type="button" class="flip-cta" data-duel-new>${duelUi.creating ? "Fermer" : "Créer un duel"}</button>
+      </header>
+      <p class="flip-note">Choisis des boosters et paie-les. Ton adversaire paie la même chose. Vous ouvrez tout en même temps: le plus gros total rafle <b>toutes</b> les cartes des deux côtés.</p>
+      ${duelUi.creating ? renderDuelCreator() : ""}
+      <ul class="flip-games">${openHtml}</ul>
+      ${recentHtml ? `<div class="flip-recent"><span>Derniers duels</span><ul>${recentHtml}</ul></div>` : ""}
+    </section>`;
+}
+
+function renderDuelCreator() {
+  const q = normalize(duelUi.query || "");
+  const sets = pricedCollections()
+    .filter((set) => unlockLevel(set) <= state.level && boosterCost(set) > 0)
+    .filter((set) => !q || normalize(set.name).includes(q))
+    .sort((a, b) => boosterCost(b) - boosterCost(a))
+    .slice(0, 80);
+  const packs = [...duelUi.packs].filter(([, qty]) => qty > 0).map(([set, qty]) => ({ set, qty }));
+  const count = packs.reduce((sum, pack) => sum + pack.qty, 0);
+  const cost = duelPackCost(packs);
+  return `
+    <div class="duel-creator">
+      <div class="duel-creator-head">
+        <input type="search" data-duel-search placeholder="Chercher une série" value="${escapeAttr(duelUi.query)}" />
+        <span>${count}/${DUEL_MAX_PACKS} boosters • <b>${creditMoney(cost)}</b></span>
+        <button type="button" class="flip-cta" data-duel-create ${!count || cost > state.coins || duelUi.busy ? "disabled" : ""}>Créer • ${creditMoney(cost)}</button>
+      </div>
+      <ul class="duel-set-list">${sets.map((set) => {
+        const qty = duelUi.packs.get(set.id) || 0;
+        return `
+          <li class="${qty ? "is-on" : ""}">
+            ${set.logo ? `<img src="${escapeAttr(set.logo)}" alt="" loading="lazy" />` : "<span></span>"}
+            <div><strong>${escapeAttr(set.name)}</strong><small>${creditMoney(boosterCost(set))} / booster</small></div>
+            <div class="duel-qty">
+              <button type="button" data-duel-qty="${set.id}" data-delta="-1" ${qty ? "" : "disabled"}>−</button>
+              <b>${qty}</b>
+              <button type="button" data-duel-qty="${set.id}" data-delta="1" ${count >= DUEL_MAX_PACKS ? "disabled" : ""}>+</button>
+            </div>
+          </li>`;
+      }).join("")}</ul>
+    </div>`;
+}
+
+async function duelCreate() {
+  const packs = [...duelUi.packs].filter(([, qty]) => qty > 0).map(([set, qty]) => ({ set, qty }));
+  const cost = duelPackCost(packs);
+  if (!packs.length || duelUi.busy) return;
+  if (cost > state.coins) return pulseNoMoney();
+  if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
+  duelUi.busy = true;
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  flushSave();
+  renderCoins();
+  try {
+    await flipRequest("duel_create", { packs, cost, name: state.player.name });
+    duelUi.creating = false;
+    duelUi.packs = new Map();
+    showToast("<strong>Duel créé</strong><span>En attente d'un adversaire.</span>");
+  } catch (error) {
+    addCoins(cost);
+    flushSave();
+    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
+  }
+  duelUi.busy = false;
+  renderCoins();
+  await refreshFlip();
+}
+
+async function duelJoin(id) {
+  const duel = flip.data?.duels?.open.find((entry) => entry.id === id);
+  if (!duel || duelUi.busy) return;
+  if (duel.cost > state.coins) return pulseNoMoney();
+  if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
+  duelUi.busy = true;
+  state.coins = Math.round((state.coins - duel.cost) * 100) / 100;
+  flushSave();
+  renderCoins();
+  try {
+    const result = await flipRequest("duel_join", { id, cost: duel.cost, name: state.player.name });
+    duelUi.busy = false;
+    settleDuel(result.duel, { animate: true });
+  } catch (error) {
+    duelUi.busy = false;
+    addCoins(duel.cost);
+    flushSave();
+    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
+  }
+  renderCoins();
+  refreshFlip();
+}
+
+async function duelCancel(id) {
+  const duel = flip.data?.duels?.open.find((entry) => entry.id === id);
+  try {
+    await flipRequest("duel_cancel", { id });
+    if (duel) addCoins(duel.cost);
+    flushSave();
+    renderCoins();
+    showToast(`<strong>Duel annulé</strong><span>${creditMoney(duel?.cost || 0)} remboursés.</span>`);
+  } catch (error) {
+    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
+  }
+  refreshFlip();
+}
+
+/* ----- Animation: ecran partage, ouverture en parallele ----- */
+function duelCardTile(item) {
+  const tier = item.value >= 200 ? "is-huge" : item.value >= 40 ? "is-big" : item.value >= 8 ? "is-mid" : "";
+  return `<span class="duel-tile ${tier}" title="${escapeAttr(item.card.name)}">${thumbImageTag(item.card)}<small>${psaById(item.psa).label}</small><b>${creditMoney(item.value)}</b></span>`;
+}
+
+function openDuelOverlay(duel, result) {
+  closeDuelOverlay();
+  const root = document.createElement("div");
+  root.className = "duel-overlay";
+  const me = flipMe();
+  const side = (key) => `
+    <div class="duel-side duel-side-${key} ${duel[key].pid === me ? "is-me" : ""}" style="--c:${FLIP_SIDE_COLORS[key]}">
+      <header><strong>${escapeAttr(duel[key].name)}${duel[key].pid === me ? " (toi)" : ""}</strong><b data-duel-total="${key}">0,00 €</b></header>
+      <div class="duel-stage" data-duel-stage="${key}"></div>
+      <div class="duel-strip" data-duel-strip="${key}"></div>
+    </div>`;
+  root.innerHTML = `
+    <div class="duel-overlay-card">
+      <div class="duel-top"><span>Duel de boosters • ${creditMoney(duel.cost)} chacun</span><button type="button" class="ghost-button" data-duel-skip>Passer</button></div>
+      <div class="duel-split">${side("a")}<em class="duel-vs">VS</em>${side("b")}</div>
+      <div class="duel-summary" hidden></div>
+    </div>`;
+  document.body.appendChild(root);
+  const count = Math.max(result.a.items.length, result.b.items.length);
+  const step = Math.max(90, Math.min(420, 16000 / Math.max(1, count)));
+  const totals = { a: 0, b: 0 };
+  let index = 0;
+  const overlay = { root, duel, result, timer: 0, finished: false };
+  duelUi.overlay = overlay;
+  const finish = () => {
+    if (overlay.finished) return;
+    overlay.finished = true;
+    window.clearInterval(overlay.timer);
+    ["a", "b"].forEach((key) => {
+      root.querySelector(`[data-duel-total="${key}"]`).textContent = creditMoney(result[key].total);
+      root.querySelector(`[data-duel-strip="${key}"]`).innerHTML = [...result[key].items].sort((x, y) => y.value - x.value).slice(0, 12).map(duelCardTile).join("");
+      root.querySelector(`.duel-side-${key}`).classList.toggle("is-winner", result.winner === key);
+      root.querySelector(`.duel-side-${key}`).classList.toggle("is-loser", result.winner !== key && result.winner !== "tie");
+    });
+    const mySide = duel.a.pid === me ? "a" : duel.b.pid === me ? "b" : "";
+    const pot = result.a.total + result.b.total;
+    const best = (key) => [...result[key].items].sort((x, y) => y.value - x.value)[0];
+    const verdict = result.winner === "tie" ? "Égalité parfaite: chacun garde ses cartes."
+      : !mySide ? `${escapeAttr(duel[result.winner].name)} rafle tout (${creditMoney(pot)}).`
+      : result.winner === mySide ? `Tu gagnes ! +${result.a.items.length + result.b.items.length} cartes (${creditMoney(pot)})`
+      : `Perdu… ${escapeAttr(duel[result.winner].name)} rafle tes cartes.`;
+    const summary = root.querySelector(".duel-summary");
+    summary.hidden = false;
+    summary.innerHTML = `
+      <p class="flip-verdict ${mySide ? (result.winner === mySide ? "is-won" : result.winner === "tie" ? "" : "is-lost") : ""}">${verdict}</p>
+      <div class="duel-recap">
+        ${["a", "b"].map((key) => `<span style="--c:${FLIP_SIDE_COLORS[key]}"><b>${escapeAttr(duel[key].name)}</b><em>${creditMoney(result[key].total)}</em><small>${result[key].items.length} cartes • top: ${escapeAttr(best(key)?.card.name || "-")} (${creditMoney(best(key)?.value || 0)})</small></span>`).join("")}
+      </div>
+      <button type="button" class="flip-cta" data-duel-close>Fermer</button>`;
+    root.querySelector("[data-duel-skip]").hidden = true;
+  };
+  overlay.finish = finish;
+  overlay.timer = window.setInterval(() => {
+    if (index >= count) return finish();
+    ["a", "b"].forEach((key) => {
+      const item = result[key].items[index];
+      if (!item) return;
+      totals[key] += item.value;
+      root.querySelector(`[data-duel-total="${key}"]`).textContent = creditMoney(totals[key]);
+      const stage = root.querySelector(`[data-duel-stage="${key}"]`);
+      stage.innerHTML = `<div class="duel-big ${item.value >= 40 ? "is-hit" : ""}">${duelCardTile(item)}</div>`;
+      const strip = root.querySelector(`[data-duel-strip="${key}"]`);
+      strip.insertAdjacentHTML("afterbegin", duelCardTile(item));
+      while (strip.children.length > 14) strip.lastElementChild.remove();
+    });
+    const lead = totals.a > totals.b ? "a" : totals.b > totals.a ? "b" : "";
+    root.querySelector(".duel-side-a").classList.toggle("is-leading", lead === "a");
+    root.querySelector(".duel-side-b").classList.toggle("is-leading", lead === "b");
+    index += 1;
+  }, step);
+  root.addEventListener("click", (event) => {
+    if (event.target.closest("[data-duel-skip]")) finish();
+    if (event.target.closest("[data-duel-close]")) closeDuelOverlay();
+  });
+}
+
+function closeDuelOverlay() {
+  const overlay = duelUi.overlay;
+  if (!overlay) return;
+  window.clearInterval(overlay.timer);
+  overlay.root.remove();
+  duelUi.overlay = null;
+}
+
+function setupDuels() {
+  const view = document.querySelector(".flip-view");
+  if (!view) return;
+  view.addEventListener("click", (event) => {
+    const target = event.target;
+    if (target.closest("[data-duel-new]")) {
+      duelUi.creating = !duelUi.creating;
+      flip.forceDuelRender = true;
+      return renderFlip();
+    }
+    const qty = target.closest("[data-duel-qty]");
+    if (qty) {
+      const id = qty.dataset.duelQty;
+      const total = [...duelUi.packs.values()].reduce((sum, value) => sum + value, 0);
+      const delta = Number(qty.dataset.delta);
+      if (delta > 0 && total >= DUEL_MAX_PACKS) return;
+      duelUi.packs.set(id, Math.max(0, (duelUi.packs.get(id) || 0) + delta));
+      const list = view.querySelector(".duel-set-list");
+      const scroll = list?.scrollTop || 0;
+      flip.forceDuelRender = true;
+      renderFlip();
+      const fresh = view.querySelector(".duel-set-list");
+      if (fresh) fresh.scrollTop = scroll;
+      return;
+    }
+    if (target.closest("[data-duel-create]")) return duelCreate();
+    const join = target.closest("[data-duel-join]");
+    if (join) return duelJoin(join.dataset.duelJoin);
+    const cancel = target.closest("[data-duel-cancel]");
+    if (cancel) return duelCancel(cancel.dataset.duelCancel);
+    const replay = target.closest("[data-duel-replay]");
+    if (replay) {
+      const duel = flip.data?.duels?.recent.find((entry) => entry.id === replay.dataset.duelReplay);
+      if (duel) openDuelOverlay(duel, simulateDuel(duel));
+    }
+  });
+  let timer = 0;
+  view.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-duel-search]")) return;
+    duelUi.query = event.target.value;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const list = view.querySelector(".duel-set-list");
+      const fresh = document.createElement("div");
+      fresh.innerHTML = renderDuelCreator();
+      if (list) list.innerHTML = fresh.querySelector(".duel-set-list")?.innerHTML || "";
+    }, 160);
+  });
+}
+
 /* ---------- Favoris: n'importe quelle carte, onglet dedie ---------- */
 function isFav(cardId) {
   return Array.isArray(state.favorites) && state.favorites.includes(cardId);
@@ -7195,6 +7856,469 @@ function setupFavorites() {
     event.stopPropagation();
     toggleFav(fav.dataset.fav);
   }, true);
+}
+
+/* ===================== Prestige (niv. 100) + Mutations ===================== */
+// Chaque prestige remet le niveau a 1 et vide la collection, sauf N cartes choisies (N = numero du prestige),
+// et debloque 2 mutations. Quand toutes les mutations sont debloquees, plus de prestige possible.
+const MUTATIONS = [
+  { id: "gold", label: "Gold", mult: 1.25, chance: 0.75 },
+  { id: "diamond", label: "Diamond", mult: 1.5, chance: 0.66 },
+  { id: "bloodrot", label: "Bloodrot", mult: 2, chance: 0.58 },
+  { id: "candy", label: "Candy", mult: 4, chance: 0.5 },
+  { id: "lava", label: "Lava", mult: 6, chance: 0.44 },
+  { id: "galaxy", label: "Galaxy", mult: 7, chance: 0.39 },
+  { id: "yinyang", label: "Yin Yang", mult: 7.5, chance: 0.35 },
+  { id: "radioactive", label: "Radioactive", mult: 8.5, chance: 0.31 },
+  { id: "cursed", label: "Cursed", mult: 9, chance: 0.27 },
+  { id: "rainbow", label: "Rainbow", mult: 10, chance: 0.24 },
+  { id: "divine", label: "Divine", mult: 10, chance: 0.21 },
+  { id: "cyber", label: "Cyber", mult: 11, chance: 0.18 },
+  { id: "phantom", label: "Phantom", mult: 12, chance: 0.15 },
+  { id: "crystal", label: "Crystal", mult: 13, chance: 0.12 },
+  { id: "eclipse", label: "Eclipse", mult: 14, chance: 0.1 },
+  { id: "hacker", label: "Hacker", mult: 15, chance: 0.08 }
+];
+const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, index]));
+const MUTATIONS_PER_PRESTIGE = 2;
+const PRESTIGE_LEVEL = 100;
+const PRESTIGE_MAX = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
+const MUTATION_LAB_MAX = 10;
+const MUTATION_DURATION_MS = 5 * 60 * 1000;
+
+function mutationById(id) {
+  return MUTATIONS[MUTATION_INDEX.get(id)] || null;
+}
+
+function mutationMultiplier(id) {
+  return mutationById(id)?.mult || 1;
+}
+
+function validMutation(id) {
+  return MUTATION_INDEX.has(id) ? id : undefined;
+}
+
+function unlockedMutationCount() {
+  return Math.min(MUTATIONS.length, (state.prestige || 0) * MUTATIONS_PER_PRESTIGE);
+}
+
+// Prochaine mutation visee par une carte (ou null si deja au max debloque).
+function nextMutationFor(item) {
+  const current = item?.mutation ? MUTATION_INDEX.get(item.mutation) : -1;
+  const next = current + 1;
+  return next < unlockedMutationCount() ? MUTATIONS[next] : null;
+}
+
+function mutationBadge(item, { short = false } = {}) {
+  const mutation = mutationById(item?.mutation);
+  if (!mutation) return "";
+  return `<span class="mut-badge mut-badge-${mutation.id}">${mutation.label}${short ? "" : ` ×${mutation.mult.toLocaleString("fr-FR")}`}</span>`;
+}
+
+function mutationFx(item) {
+  const mutation = mutationById(item?.mutation);
+  return mutation ? `<i class="mut-fx mut-${mutation.id}" aria-hidden="true"><b></b></i>` : "";
+}
+
+function mutationClass(item) {
+  return item?.mutation && mutationById(item.mutation) ? ` has-mut mut-tier-${MUTATION_INDEX.get(item.mutation)} mutc-${item.mutation}` : "";
+}
+
+/* ----- Labos de mutation ----- */
+
+function mutationLabCount() {
+  if ((state.prestige || 0) < 1) return 0;
+  return Math.max(1, Math.min(MUTATION_LAB_MAX, Number(state.mutationLabCount) || 1));
+}
+
+function ensureMutationLabs() {
+  const count = mutationLabCount();
+  if (!Array.isArray(state.mutationLabs)) state.mutationLabs = [];
+  while (state.mutationLabs.length < count) state.mutationLabs.push({ itemUid: "" });
+  state.mutationLabs.length = count;
+  state.mutationLabs.forEach((lab) => {
+    if (lab.itemUid && !findInventoryItem(lab.itemUid)) Object.assign(lab, { itemUid: "", target: "", endsAt: 0, result: null });
+  });
+}
+
+function mutationLabCost() {
+  const next = mutationLabCount() + 1; // 2e labo = 10 000 €, puis x2,2 a chaque fois
+  return Math.round(10000 * 2.2 ** (next - 2));
+}
+
+function buyMutationLab() {
+  if (mutationLabCount() >= MUTATION_LAB_MAX) return;
+  const cost = mutationLabCost();
+  if (state.coins < cost) return pulseNoMoney();
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  queueCoinBurst(-cost);
+  state.mutationLabCount = mutationLabCount() + 1;
+  ensureMutationLabs();
+  renderPlayer();
+  renderMutations();
+  saveGame();
+}
+
+function mutationLabUids() {
+  return new Set((state.mutationLabs || []).map((lab) => lab.itemUid).filter(Boolean));
+}
+
+function startMutation(labIndex, uid) {
+  ensureMutationLabs();
+  const lab = state.mutationLabs[labIndex];
+  const item = findInventoryItem(uid);
+  if (!lab || lab.itemUid || !item) return;
+  if (isItemLocked(uid) || state.tradeSelected.includes(uid)) return;
+  const target = nextMutationFor(item);
+  if (!target) return showToast("<strong>Mutation max</strong><span>Cette carte a déjà la meilleure mutation débloquée. Prestige pour en débloquer d'autres.</span>");
+  Object.assign(lab, { itemUid: uid, target: target.id, from: item.mutation || "", startedAt: Date.now(), endsAt: Date.now() + MUTATION_DURATION_MS, result: null });
+  state.mutationPicker = null;
+  touchBinder();
+  saveGame();
+  renderMutations();
+}
+
+// Resultat tire une seule fois a la fin des 5 min: reussite -> mutation suivante, echec -> un cran en dessous.
+function resolveMutationLabs() {
+  let changed = false;
+  (state.mutationLabs || []).forEach((lab) => {
+    if (!lab.itemUid || lab.result || Date.now() < lab.endsAt) return;
+    const item = findInventoryItem(lab.itemUid);
+    const target = mutationById(lab.target);
+    if (!item || !target) {
+      Object.assign(lab, { itemUid: "", target: "", endsAt: 0, result: null });
+      changed = true;
+      return;
+    }
+    const success = Math.random() < target.chance;
+    const fromIndex = item.mutation ? MUTATION_INDEX.get(item.mutation) : -1;
+    const before = item.mutation || "";
+    if (success) item.mutation = target.id;
+    else item.mutation = fromIndex - 1 >= 0 ? MUTATIONS[fromIndex - 1].id : undefined;
+    lab.result = { success, from: before, to: item.mutation || "" };
+    changed = true;
+    const name = escapeAttr(item.card.name);
+    showToast(success
+      ? `<strong>Mutation réussie !</strong><span>${name} devient <b>${target.label}</b> (×${target.mult.toLocaleString("fr-FR")})</span>`
+      : `<strong>Mutation ratée</strong><span>${name} redescend en ${item.mutation ? mutationById(item.mutation).label : "normal"}.</span>`, { kind: success ? "income" : undefined });
+  });
+  if (changed) {
+    touchBinder();
+    saveGame();
+    if (activeView() === "mutation") renderMutations();
+  }
+}
+
+function collectMutationLab(index) {
+  const lab = state.mutationLabs?.[index];
+  if (!lab || !lab.result) return;
+  Object.assign(lab, { itemUid: "", target: "", endsAt: 0, result: null });
+  touchBinder();
+  saveGame();
+  renderMutations();
+}
+
+function retryMutationLab(index) {
+  const lab = state.mutationLabs?.[index];
+  if (!lab || !lab.result) return;
+  const uid = lab.itemUid;
+  Object.assign(lab, { itemUid: "", target: "", endsAt: 0, result: null });
+  startMutation(index, uid);
+}
+
+function mutationCandidates(query) {
+  const q = normalize(query || "");
+  const locked = lockedItemUids();
+  return [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !locked.has(item.uid) && !state.tradeSelected.includes(item.uid) && nextMutationFor(item))
+    .filter((item) => !q || normalize(item.card.name).includes(q))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
+    .slice(0, 200);
+}
+
+function formatLabTime(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function mutationCardHtml(item, extra = "") {
+  return `
+    <div class="mut-card-art detail-card-frame ${psaVisualClass(item)}${mutationClass(item)}">
+      ${thumbImageTag(item.card)}
+      ${mutationFx(item)}
+    </div>
+    <strong>${escapeAttr(item.card.name)}</strong>
+    <small>${psaById(item.psa).label} ${mutationBadge(item)} • ${money(itemFinalValue(item))}</small>
+    ${extra}`;
+}
+
+function renderMutations() {
+  const body = document.getElementById("mutationBody");
+  if (!body || !state.data) return;
+  ensureMutationLabs();
+  if ((state.prestige || 0) < 1) {
+    body.innerHTML = `<div class="top-empty"><strong>Mutations verrouillées</strong><span>Fais ton premier Prestige (niveau ${PRESTIGE_LEVEL}) pour débloquer les mutations.</span></div>`;
+    return;
+  }
+  const unlocked = unlockedMutationCount();
+  const ladder = MUTATIONS.map((mutation, index) => `
+    <li class="${index < unlocked ? "is-open" : "is-locked"}">
+      <span class="mut-chip mutc-${mutation.id}">${mutation.label}</span>
+      <b>×${mutation.mult.toLocaleString("fr-FR")}</b>
+      <small>${index < unlocked ? `${Math.round(mutation.chance * 100)} % de réussite` : `Prestige ${Math.floor(index / MUTATIONS_PER_PRESTIGE) + 1}`}</small>
+    </li>`).join("");
+  const labs = state.mutationLabs.map((lab, index) => {
+    const item = lab.itemUid ? findInventoryItem(lab.itemUid) : null;
+    if (!item) {
+      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button></article>`;
+    }
+    const target = mutationById(lab.target);
+    if (lab.result) {
+      const next = nextMutationFor(item);
+      return `
+        <article class="mut-lab ${lab.result.success ? "is-success" : "is-fail"}">
+          <span class="mut-lab-num">Labo ${index + 1}</span>
+          <p class="mut-verdict">${lab.result.success ? `Réussi → ${target?.label}` : `Raté → ${lab.result.to ? mutationById(lab.result.to).label : "Normal"}`}</p>
+          ${mutationCardHtml(item)}
+          <div class="mut-lab-actions">
+            <button type="button" class="ghost-button" data-mut-collect="${index}">Récupérer</button>
+            ${next ? `<button type="button" class="flip-cta" data-mut-retry="${index}">Tenter ${next.label} (${Math.round(next.chance * 100)} %)</button>` : ""}
+          </div>
+        </article>`;
+    }
+    const left = lab.endsAt - Date.now();
+    const progress = Math.min(100, Math.max(0, (1 - left / MUTATION_DURATION_MS) * 100));
+    return `
+      <article class="mut-lab is-running">
+        <span class="mut-lab-num">Labo ${index + 1}</span>
+        <p class="mut-verdict">${lab.from ? mutationById(lab.from).label : "Normal"} → <b>${target?.label}</b> • ${Math.round((target?.chance || 0) * 100)} %</p>
+        ${mutationCardHtml(item)}
+        <div class="mut-progress"><i style="width:${progress.toFixed(1)}%"></i></div>
+        <span class="mut-timer" data-mut-timer="${index}">${formatLabTime(left)}</span>
+      </article>`;
+  }).join("");
+  const canBuy = mutationLabCount() < MUTATION_LAB_MAX;
+  body.innerHTML = `
+    <div class="mut-intro">
+      <p>Mets une carte dans un labo: au bout de <b>5 min</b> elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur.</p>
+      ${canBuy ? `<button type="button" class="flip-cta" data-mut-buy>Nouveau labo (${mutationLabCount()}/${MUTATION_LAB_MAX}) • ${money(mutationLabCost())}</button>` : `<span class="mut-maxed">${MUTATION_LAB_MAX}/${MUTATION_LAB_MAX} labos</span>`}
+    </div>
+    <div class="mut-labs">${labs}</div>
+    <section class="mut-ladder-wrap"><span class="flip-kicker">Mutations (${unlocked}/${MUTATIONS.length} débloquées)</span><ul class="mut-ladder">${ladder}</ul></section>
+    ${state.mutationPicker !== null && state.mutationPicker !== undefined ? renderMutationPicker() : ""}`;
+}
+
+function renderMutationPicker() {
+  const items = mutationCandidates(state.mutationQuery);
+  return `
+    <div class="flip-picker" data-mut-picker>
+      <div class="flip-picker-card">
+        <header><div><strong>Choisir une carte à muter</strong><small>Labo ${state.mutationPicker + 1}</small></div><button type="button" class="ghost-button" data-mut-close>Fermer</button></header>
+        <p class="flip-rule">Seules les cartes qui peuvent encore monter (avec les mutations débloquées) sont listées.</p>
+        <input type="search" class="flip-search" data-mut-search placeholder="Chercher une carte..." value="${escapeAttr(state.mutationQuery || "")}" autocomplete="off" />
+        <div class="flip-pick-grid">${items.map((item) => {
+          const next = nextMutationFor(item);
+          return `<button type="button" class="flip-pick" data-mut-pick="${item.uid}">
+            <span class="mut-pick-art${mutationClass(item)}">${thumbImageTag(item.card)}${mutationFx(item)}</span>
+            <span>${escapeAttr(item.card.name)}</span>
+            <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %)</small>
+          </button>`;
+        }).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}</div>
+        <footer></footer>
+      </div>
+    </div>`;
+}
+
+function tickMutations() {
+  resolveMutationLabs();
+  if (activeView() !== "mutation") return;
+  (state.mutationLabs || []).forEach((lab, index) => {
+    const node = document.querySelector(`[data-mut-timer="${index}"]`);
+    if (!node || !lab.endsAt) return;
+    node.textContent = formatLabTime(lab.endsAt - Date.now());
+    const bar = node.parentElement?.querySelector(".mut-progress i");
+    if (bar) bar.style.width = `${Math.min(100, Math.max(0, (1 - (lab.endsAt - Date.now()) / MUTATION_DURATION_MS) * 100)).toFixed(1)}%`;
+  });
+}
+
+/* ----- Prestige ----- */
+
+function prestigeKeepCount() {
+  return (state.prestige || 0) + 1;
+}
+
+function canPrestige() {
+  return state.level >= PRESTIGE_LEVEL && (state.prestige || 0) < PRESTIGE_MAX;
+}
+
+function renderPrestigeView() {
+  const body = document.getElementById("prestigeBody");
+  if (!body || !state.data) return;
+  const p = state.prestige || 0;
+  const maxed = p >= PRESTIGE_MAX;
+  const ready = canPrestige();
+  const keep = prestigeKeepCount();
+  if (!Array.isArray(state.prestigeKeep)) state.prestigeKeep = [];
+  state.prestigeKeep = state.prestigeKeep.filter((uid) => findInventoryItem(uid)).slice(0, keep);
+  const kept = state.prestigeKeep.map(findInventoryItem).filter(Boolean);
+  const nextMutations = MUTATIONS.slice(p * MUTATIONS_PER_PRESTIGE, p * MUTATIONS_PER_PRESTIGE + MUTATIONS_PER_PRESTIGE);
+  const steps = Array.from({ length: PRESTIGE_MAX }, (_, index) => {
+    const unlocks = MUTATIONS.slice(index * 2, index * 2 + 2).map((mutation) => `<span class="mut-chip mutc-${mutation.id}">${mutation.label}</span>`).join("");
+    return `<li class="${index < p ? "is-done" : index === p ? "is-next" : ""}"><b>P${index + 1}</b><span>${unlocks}</span><small>garde ${index + 1} carte${index ? "s" : ""}</small></li>`;
+  }).join("");
+  const query = normalize(state.prestigeQuery || "");
+  const candidates = [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !query || normalize(item.card.name).includes(query))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
+    .slice(0, 120);
+  body.innerHTML = `
+    <section class="prestige-hero ${ready ? "is-ready" : ""}">
+      <div>
+        <span class="flip-kicker">Prestige ${p}/${PRESTIGE_MAX}</span>
+        <strong>${maxed ? "Prestige maximum atteint" : ready ? `Prestige ${p + 1} disponible !` : `Niveau ${PRESTIGE_LEVEL} requis (tu es niveau ${state.level})`}</strong>
+        <p>${maxed
+          ? "Toutes les mutations sont débloquées."
+          : `Le Prestige te remet <b>niveau 1</b> et <b>vide ta collection</b> et tes incubateurs (l'argent dedans est encaissé, ton argent est gardé). Tu gardes <b>${keep} carte${keep > 1 ? "s" : ""}</b> de ton choix et tu débloques les mutations <b>${nextMutations.map((m) => m.label).join(" et ")}</b>.`}</p>
+      </div>
+      <div class="prestige-big">${p}</div>
+    </section>
+    <ol class="prestige-steps">${steps}</ol>
+    ${maxed ? "" : `
+    <section class="prestige-keep">
+      <header class="flip-section-head">
+        <div><span class="flip-kicker">Avant de prestige</span><strong>Cartes à garder (${kept.length}/${keep})</strong></div>
+        <button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1}` : `Niveau ${PRESTIGE_LEVEL} requis`}</button>
+      </header>
+      <div class="prestige-kept">${kept.map((item) => `<button type="button" class="prestige-kept-card" data-prestige-toggle="${item.uid}" title="Retirer">${mutationCardHtml(item)}</button>`).join("") || `<p class="flip-note">Choisis ${keep} carte${keep > 1 ? "s" : ""} ci-dessous.</p>`}</div>
+      <input type="search" class="flip-search" data-prestige-search placeholder="Chercher une carte à garder..." value="${escapeAttr(state.prestigeQuery || "")}" autocomplete="off" />
+      <div class="flip-pick-grid prestige-grid">${candidates.map((item) => `
+        <button type="button" class="flip-pick ${state.prestigeKeep.includes(item.uid) ? "is-on" : ""}" data-prestige-toggle="${item.uid}">
+          <span class="mut-pick-art${mutationClass(item)}">${thumbImageTag(item.card)}${mutationFx(item)}</span>
+          <span>${escapeAttr(item.card.name)}</span>
+          <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} • ${money(itemFinalValue(item))}</small>
+        </button>`).join("")}</div>
+    </section>`}`;
+}
+
+function doPrestige() {
+  if (!canPrestige()) return;
+  const keep = state.prestigeKeep.map(findInventoryItem).filter(Boolean).slice(0, prestigeKeepCount());
+  const names = keep.map((item) => item.card.name).join(", ") || "aucune carte";
+  if (!window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}.\nContinuer ?`)) return;
+  accrueSleeveIncome(Date.now(), { force: true });
+  const stored = Math.floor(totalIncubatorStored() * 100) / 100;
+  if (stored > 0) {
+    state.coins = Math.round((state.coins + stored) * 100) / 100;
+    state.sleeveLifetimeEarned += stored;
+  }
+  state.prestige = (state.prestige || 0) + 1;
+  state.level = 1;
+  state.rewardedLevel = 1;
+  state.xp = 0;
+  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+  const binder = new Map();
+  keep.forEach((item) => {
+    const entry = binder.get(item.card.id) || { card: item.card, count: 0, items: [] };
+    entry.items.push(item);
+    entry.count = entry.items.length;
+    binder.set(item.card.id, entry);
+  });
+  state.binder = binder;
+  state.sleeves = normalizeSleeves([]).map((slot) => ({ ...slot, cardId: "", itemUid: "", stored: 0 }));
+  state.mutationLabs = [];
+  state.prestigeKeep = [];
+  state.tradeSelected = [];
+  state.upgradeSourceUids = [];
+  state.historyBest = new Map();
+  const first = collectionById(pricedCollections()[0]?.id);
+  if (first) state.selectedSet = first;
+  ensureMutationLabs();
+  touchBinder();
+  renderAll();
+  flushSave();
+  updatePrestigeTabs();
+  showToast(`<strong>Prestige ${state.prestige} !</strong><span>Nouvelles mutations débloquées. Va dans l'onglet Mutations.</span>`, { kind: "level", duration: 6000 });
+}
+
+function updatePrestigeTabs() {
+  const mutationTab = document.querySelector('.tab-button[data-view="mutation"]');
+  if (mutationTab) mutationTab.hidden = (state.prestige || 0) < 1;
+  const prestigeTab = document.querySelector('.tab-button[data-view="prestige"]');
+  if (prestigeTab) {
+    prestigeTab.classList.toggle("is-ready", canPrestige());
+    prestigeTab.dataset.badge = canPrestige() ? "!" : "";
+    if (!canPrestige()) delete prestigeTab.dataset.badge;
+  }
+}
+
+function setupPrestigeMutations() {
+  const prestigeView = document.querySelector(".prestige2-view");
+  prestigeView?.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-prestige-toggle]");
+    if (toggle) {
+      const uid = toggle.dataset.prestigeToggle;
+      if (!Array.isArray(state.prestigeKeep)) state.prestigeKeep = [];
+      if (state.prestigeKeep.includes(uid)) state.prestigeKeep = state.prestigeKeep.filter((entry) => entry !== uid);
+      else if (state.prestigeKeep.length < prestigeKeepCount()) state.prestigeKeep.push(uid);
+      else showToast(`<strong>Maximum atteint</strong><span>Tu peux garder ${prestigeKeepCount()} carte${prestigeKeepCount() > 1 ? "s" : ""}.</span>`);
+      const grid = prestigeView.querySelector(".prestige-grid");
+      const scroll = grid?.scrollTop || 0;
+      renderPrestigeView();
+      const fresh = prestigeView.querySelector(".prestige-grid");
+      if (fresh) fresh.scrollTop = scroll;
+      return;
+    }
+    if (event.target.closest("[data-prestige-go]")) doPrestige();
+  });
+  let prestigeTimer = 0;
+  prestigeView?.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-prestige-search]")) return;
+    state.prestigeQuery = event.target.value;
+    window.clearTimeout(prestigeTimer);
+    prestigeTimer = window.setTimeout(() => {
+      renderPrestigeView();
+      const input = prestigeView.querySelector("[data-prestige-search]");
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    }, 200);
+  });
+  const mutationView = document.querySelector(".mutation-view");
+  mutationView?.addEventListener("click", (event) => {
+    const target = event.target;
+    if (target.closest("[data-mut-buy]")) return buyMutationLab();
+    const open = target.closest("[data-mut-open]");
+    if (open) {
+      state.mutationPicker = Number(open.dataset.mutOpen);
+      state.mutationQuery = "";
+      return renderMutations();
+    }
+    if (target.closest("[data-mut-close]") || target.matches("[data-mut-picker]")) {
+      state.mutationPicker = null;
+      return renderMutations();
+    }
+    const pick = target.closest("[data-mut-pick]");
+    if (pick) return startMutation(state.mutationPicker, pick.dataset.mutPick);
+    const collect = target.closest("[data-mut-collect]");
+    if (collect) return collectMutationLab(Number(collect.dataset.mutCollect));
+    const retry = target.closest("[data-mut-retry]");
+    if (retry) return retryMutationLab(Number(retry.dataset.mutRetry));
+  });
+  let mutationTimer = 0;
+  mutationView?.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-mut-search]")) return;
+    state.mutationQuery = event.target.value;
+    window.clearTimeout(mutationTimer);
+    mutationTimer = window.setTimeout(() => {
+      const grid = mutationView.querySelector(".flip-pick-grid");
+      const fresh = document.createElement("div");
+      fresh.innerHTML = renderMutationPicker();
+      if (grid) grid.innerHTML = fresh.querySelector(".flip-pick-grid")?.innerHTML || "";
+    }, 180);
+  });
+  window.setInterval(tickMutations, 1000);
+  updatePrestigeTabs();
 }
 
 /* ---------- Top marche + wishlist ---------- */
@@ -7274,7 +8398,7 @@ function renderTop() {
 }
 
 function setupTop() {
-  const view = document.querySelector(".top-view:not(.fav-view)");
+  const view = document.querySelector('.top-view[data-panel="top"]');
   if (!view) return;
   view.addEventListener("click", (event) => {
     const wish = event.target.closest("[data-wish]");
@@ -7294,194 +8418,6 @@ function setupTop() {
       const card = state.cardsById.get(art.dataset.card);
       if (card) showCardInfo(card);
     }
-  });
-}
-
-/* ---------- Shop: une serie par jour, cartes a leur vrai prix ---------- */
-// Chaque jour le joueur choisit UNE serie (n'importe laquelle) et peut y acheter quelques cartes
-// a leur prix (PSA 6, multiplicateur 1). Le choix est bloque jusqu'a minuit.
-const SHOP_MAX_BUYS = 3;
-const SHOP_PSA = "psa6";
-const SHOP_RENDER_LIMIT = 120;
-
-function shopToday() {
-  return new Date().toLocaleDateString("en-CA");
-}
-
-function shopState() {
-  if (!state.shop || state.shop.day !== shopToday()) state.shop = { day: shopToday(), setId: "", bought: [] };
-  return state.shop;
-}
-
-function shopCards(setId) {
-  return (state.cardsBySet.get(setId) || []).filter((card) => cardValue(card) > 0);
-}
-
-function shopOwned(cardId) {
-  const entry = state.binder.get(cardId);
-  return entry?.items?.length || entry?.count || 0;
-}
-
-function shopResetIn() {
-  const midnight = new Date();
-  midnight.setHours(24, 0, 0, 0);
-  const minutes = Math.max(1, Math.round((midnight - Date.now()) / 60000));
-  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} min`;
-}
-
-function chooseShopSet(setId) {
-  const shop = shopState();
-  if (shop.setId || !collectionById(setId)) return;
-  shop.setId = setId;
-  state.shopPreview = "";
-  state.shopQuery = "";
-  saveGame();
-  renderShop();
-}
-
-function buyShopCard(cardId) {
-  const shop = shopState();
-  const card = state.cardsById.get(cardId);
-  if (!card || card.setId !== shop.setId) return;
-  if (shop.bought.length >= SHOP_MAX_BUYS) {
-    showToast(`<strong>Limite atteinte</strong><span>${SHOP_MAX_BUYS} achats par jour. Reviens demain.</span>`);
-    return;
-  }
-  const price = Math.round(cardValue(card) * psaById(SHOP_PSA).multiplier * 100) / 100;
-  if (state.coins < price) {
-    pulseNoMoney();
-    showToast(`<strong>Pas assez d'argent</strong><span>Il te manque ${creditMoney(price - state.coins)}.</span>`);
-    return;
-  }
-  state.coins = Math.round((state.coins - price) * 100) / 100;
-  queueCoinBurst(-price);
-  addToBinder({ card, psa: SHOP_PSA, finish: "normal" });
-  shop.bought.push(card.id);
-  showToast(`<strong>Carte achetée</strong><span>${escapeAttr(card.name)} (${psaById(SHOP_PSA).label}) • −${creditMoney(price)}</span>`);
-  renderPlayer();
-  refreshHeavyViews({ skipSelectedCollection: true });
-  flushSave();
-  renderShop();
-}
-
-function shopSetCard(collection, selected) {
-  const cards = shopCards(collection.id);
-  const top = [...cards].sort((a, b) => cardValue(b) - cardValue(a))[0];
-  const logo = collection.logo || collection.symbol || "";
-  return `
-    <button type="button" class="shop-set ${selected ? "is-selected" : ""}" data-shop-preview="${collection.id}">
-      <span class="shop-set-logo">${logo ? `<img src="${escapeAttr(logo)}" alt="" loading="lazy">` : collection.id.slice(0, 3).toUpperCase()}</span>
-      <strong>${escapeAttr(collection.displayName || collection.name)}</strong>
-      <small>${cards.length} cartes${top ? ` • top ${creditMoney(cardValue(top))}` : ""}</small>
-    </button>`;
-}
-
-function shopCardTile(card, { buyable, owned, bought }) {
-  const price = cardValue(card) * psaById(SHOP_PSA).multiplier;
-  return `
-    <article class="shop-card ${bought ? "is-bought" : ""}">
-      <button type="button" class="shop-card-art" data-card="${card.id}">${thumbImageTag(card)}</button>
-      <div class="shop-card-info">
-        <strong>${escapeAttr(card.name)}</strong>
-        <small>${escapeAttr(card.rarity || "")}${owned ? ` • tu en as ${owned}` : ""}</small>
-      </div>
-      ${buyable === null ? `<span class="shop-price">${creditMoney(price)}</span>` : `<button type="button" class="shop-buy" data-shop-buy="${card.id}" ${buyable ? "" : "disabled"}>${bought ? "Acheté" : creditMoney(price)}</button>`}
-    </article>`;
-}
-
-function renderShop() {
-  const body = document.getElementById("shopBody");
-  if (!body || !state.data) return;
-  const shop = shopState();
-  const balance = document.getElementById("shopBalance");
-  if (balance) balance.textContent = creditMoney(state.coins);
-  const query = normalize(state.shopQuery || "");
-  if (!shop.setId) {
-    const previewId = state.shopPreview || "";
-    const preview = previewId ? collectionById(previewId) : null;
-    const sets = pricedCollections()
-      .filter((collection) => !query || normalize(collection.displayName || collection.name).includes(query))
-      .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name, "fr"));
-    const previewCards = preview ? [...shopCards(preview.id)].sort((a, b) => cardValue(b) - cardValue(a)).slice(0, 12) : [];
-    body.innerHTML = `
-      <div class="shop-banner">
-        <div>
-          <span class="shop-kicker">Série du jour</span>
-          <strong>Choisis une série pour aujourd'hui</strong>
-          <p>Une seule série par jour, n'importe laquelle. Tu pourras y acheter <b>${SHOP_MAX_BUYS} cartes</b> au prix du marché (en ${psaById(SHOP_PSA).label}). Ton choix est bloqué jusqu'à minuit.</p>
-        </div>
-      </div>
-      ${preview ? `
-        <section class="shop-preview">
-          <header>
-            <div><span class="shop-kicker">Aperçu</span><strong>${escapeAttr(preview.displayName || preview.name)}</strong></div>
-            <div class="shop-preview-actions">
-              <button type="button" class="ghost-button" data-shop-preview="">Retour</button>
-              <button type="button" class="primary-button" data-shop-choose="${preview.id}">Choisir cette série pour aujourd'hui</button>
-            </div>
-          </header>
-          <div class="shop-grid">${previewCards.map((card) => shopCardTile(card, { buyable: null, owned: shopOwned(card.id) })).join("")}</div>
-        </section>` : ""}
-      <input id="shopSearch" class="shop-search" type="search" placeholder="Chercher une série..." value="${escapeAttr(state.shopQuery || "")}" autocomplete="off" />
-      <div class="shop-sets">${sets.map((collection) => shopSetCard(collection, collection.id === previewId)).join("")}</div>
-    `;
-    return;
-  }
-  const collection = collectionById(shop.setId);
-  const left = SHOP_MAX_BUYS - shop.bought.length;
-  const cards = shopCards(shop.setId)
-    .filter((card) => !query || normalize(card.name).includes(query))
-    .sort((a, b) => cardValue(b) - cardValue(a))
-    .slice(0, SHOP_RENDER_LIMIT);
-  body.innerHTML = `
-    <div class="shop-banner is-chosen">
-      <span class="shop-set-logo">${collection?.logo ? `<img src="${escapeAttr(collection.logo)}" alt="">` : ""}</span>
-      <div>
-        <span class="shop-kicker">Série du jour</span>
-        <strong>${escapeAttr(collection?.displayName || collection?.name || "")}</strong>
-        <p>Prix du marché en ${psaById(SHOP_PSA).label}. Nouvelle série possible dans ${shopResetIn()}.</p>
-      </div>
-      <div class="shop-left"><b>${left}</b><span>achat${left > 1 ? "s" : ""} restant${left > 1 ? "s" : ""}</span></div>
-    </div>
-    <input id="shopSearch" class="shop-search" type="search" placeholder="Chercher une carte de la série..." value="${escapeAttr(state.shopQuery || "")}" autocomplete="off" />
-    <div class="shop-grid">${cards.map((card) => {
-      const price = cardValue(card) * psaById(SHOP_PSA).multiplier;
-      return shopCardTile(card, {
-        buyable: left > 0 && state.coins >= price,
-        owned: shopOwned(card.id),
-        bought: shop.bought.includes(card.id)
-      });
-    }).join("")}</div>
-  `;
-}
-
-function setupShop() {
-  const view = document.querySelector(".shop-view");
-  if (!view) return;
-  view.addEventListener("click", (event) => {
-    const choose = event.target.closest("[data-shop-choose]");
-    if (choose) return chooseShopSet(choose.dataset.shopChoose);
-    const preview = event.target.closest("[data-shop-preview]");
-    if (preview) {
-      state.shopPreview = preview.dataset.shopPreview;
-      renderShop();
-      if (state.shopPreview) view.scrollTo({ top: 0, behavior: isLowPerf() ? "auto" : "smooth" });
-      return;
-    }
-    const buy = event.target.closest("[data-shop-buy]");
-    if (buy) return buyShopCard(buy.dataset.shopBuy);
-  });
-  let timer = 0;
-  view.addEventListener("input", (event) => {
-    if (event.target.id !== "shopSearch") return;
-    state.shopQuery = event.target.value;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      renderShop();
-      const input = document.getElementById("shopSearch");
-      input?.focus();
-      input?.setSelectionRange(input.value.length, input.value.length);
-    }, 200);
   });
 }
 
@@ -8481,6 +9417,8 @@ async function applyAhMine(data) {
         if (won) addToBinder({ card: won, psa: psaById(entry.psa).id, finish: entry.finish === "reverse" ? "reverse" : "normal" });
       });
       notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "Cartes reçues")}`);
+    } else if (mail.kind === "duel") {
+      if (mail.duel) settleDuel(mail.duel);
     } else if (mail.kind === "flipinfo") {
       notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "")}`);
     } else if (mail.kind === "expired" || mail.kind === "cancelled") {
@@ -8516,6 +9454,7 @@ async function ahPost(uid) {
   if (!item) return setAhMessage("Carte introuvable.");
   if (isItemLocked(uid)) return setAhMessage("Cette carte est dans un incubateur.");
   if (state.tradeSelected.includes(uid)) return setAhMessage("Cette carte est dans une offre de trade.");
+  if (item.mutation) return setAhMessage("Les cartes mutées ne peuvent pas être vendues à l'hôtel des ventes.");
   const form = ui.marketBody;
   const startBid = Math.round(Number(form.querySelector("[data-ah-start]")?.value) * 100) / 100;
   const buyout = Math.round(Number(form.querySelector("[data-ah-buyout]")?.value || 0) * 100) / 100;
@@ -9342,6 +10281,7 @@ ui.cardModal?.addEventListener("click", (event) => {
   if (tradeButton) {
     if (localLiveConfirmed()) return setTradeMessage("Annule ta confirmation pour modifier l'offre.");
     const uid = tradeButton.dataset.addTradeCard;
+    if (findInventoryItem(uid)?.mutation) return setTradeMessage("Les cartes mutées ne peuvent pas être échangées.");
     if (findInventoryItem(uid) && !isItemLocked(uid) && !state.tradeSelected.includes(uid) && state.tradeSelected.length < 3) {
       state.tradeSelected.push(uid);
       setTradeMessage("Carte ajoutée à l'offre.");
@@ -9431,10 +10371,11 @@ setupAhEvents();
 setupTilt();
 setupPerfMode();
 setupParis();
-setupShop();
 setupTop();
+setupPrestigeMutations();
 setupFavorites();
 setupFlip();
+setupDuels();
 
 init().catch((error) => {
   console.error(error);

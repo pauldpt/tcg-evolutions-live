@@ -3904,3 +3904,296 @@ html body .modal-card .wish-button.is-big, html body .modal-card .fav-button.is-
 html body .modal-card .wish-button.is-big em, html body .modal-card .fav-button.is-big em { color: inherit !important; }
 html body .modal-card .wish-button.is-big.is-on { color: #ff4f8b !important; border-color: rgba(255,79,139,.6) !important; background: rgba(255,79,139,.16) !important; }
 html body .modal-card .fav-button.is-big.is-on { color: #ffc400 !important; border-color: rgba(255,196,0,.6) !important; background: rgba(255,196,0,.15) !important; }
+/* Meilleures cartes a obtenir: celles qu'on n'a pas sont grisees */
+html body .possible-card.not-owned .possible-thumb img { filter: grayscale(1) brightness(.55) !important; opacity: .75; }
+html body .possible-card.not-owned em { opacity: .6; }
+html.low-perf:not(#lp) .possible-card.not-owned img { filter: grayscale(1) brightness(.55) !important; }
+
+/* ===================== Mutations: effets visuels (de plus en plus fous) ===================== */
+@property --mut-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.mutc-gold, .mut-badge-gold { --mc: #ffd34d; }
+.mutc-diamond, .mut-badge-diamond { --mc: #9fe8ff; }
+.mutc-bloodrot, .mut-badge-bloodrot { --mc: #c4102a; }
+.mutc-candy, .mut-badge-candy { --mc: #ff7ab8; }
+.mutc-lava, .mut-badge-lava { --mc: #ff6a00; }
+.mutc-galaxy, .mut-badge-galaxy { --mc: #9b6bff; }
+.mutc-yinyang, .mut-badge-yinyang { --mc: #e8e8e8; }
+.mutc-radioactive, .mut-badge-radioactive { --mc: #7dff3a; }
+.mutc-cursed, .mut-badge-cursed { --mc: #8a2be2; }
+.mutc-rainbow, .mut-badge-rainbow { --mc: #ff5ad1; }
+.mutc-divine, .mut-badge-divine { --mc: #fff2b0; }
+.mutc-cyber, .mut-badge-cyber { --mc: #00f0ff; }
+.mutc-phantom, .mut-badge-phantom { --mc: #c9d6ff; }
+.mutc-crystal, .mut-badge-crystal { --mc: #b8fff4; }
+.mutc-eclipse, .mut-badge-eclipse { --mc: #ff9a2e; }
+.mutc-hacker, .mut-badge-hacker { --mc: #00ff66; }
+
+.has-mut { position: relative; isolation: isolate; }
+html body .has-mut { box-shadow: 0 0 0 2px var(--mc), 0 0 16px color-mix(in srgb, var(--mc) 55%, transparent) !important; }
+html body .has-mut.mut-tier-4, html body .has-mut.mut-tier-5, html body .has-mut.mut-tier-6, html body .has-mut.mut-tier-7 { box-shadow: 0 0 0 2px var(--mc), 0 0 24px color-mix(in srgb, var(--mc) 70%, transparent) !important; }
+html body .has-mut.mut-tier-8, html body .has-mut.mut-tier-9, html body .has-mut.mut-tier-10, html body .has-mut.mut-tier-11,
+html body .has-mut.mut-tier-12, html body .has-mut.mut-tier-13, html body .has-mut.mut-tier-14, html body .has-mut.mut-tier-15 { box-shadow: 0 0 0 3px var(--mc), 0 0 34px color-mix(in srgb, var(--mc) 85%, transparent), 0 0 70px color-mix(in srgb, var(--mc) 35%, transparent) !important; }
+.mut-fx { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; overflow: hidden; }
+.mut-fx::before, .mut-fx::after, .mut-fx b { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+/* bordure "masquee": seule la bande de bord est visible */
+.mut-fx::after { padding: 6px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+
+@keyframes mutSweep { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+@keyframes mutTwinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes mutPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes mutSpin { to { --mut-a: 360deg; } }
+@keyframes mutSlideDown { from { background-position: 0 -200px; } to { background-position: 0 200px; } }
+@keyframes mutDrift { from { transform: translate(-6%, 0) scale(1.2); } to { transform: translate(6%, -4%) scale(1.3); } }
+@keyframes mutRotate { to { transform: rotate(360deg) scale(1.6); } }
+@keyframes mutStripes { to { background-position: 64px 0; } }
+@keyframes mutScan { from { transform: translateY(-110%); } to { transform: translateY(110%); } }
+@keyframes mutGlitch { 0%, 92%, 100% { transform: none; opacity: 0; } 93% { transform: translateX(-4px); opacity: .7; } 95% { transform: translateX(5px); opacity: .7; } 97% { transform: translateX(-2px); opacity: .5; } }
+@keyframes mutGhost { 0%, 100% { opacity: .35; transform: translateY(0); } 50% { opacity: .75; transform: translateY(-4%); } }
+@keyframes mutFlicker { 0%, 100% { opacity: .8; } 20% { opacity: .55; } 40% { opacity: 1; } 60% { opacity: .65; } 80% { opacity: .95; } }
+
+/* Gold */
+.mut-gold::before { background: linear-gradient(115deg, transparent 35%, rgba(255,226,120,.6) 50%, transparent 65%); background-size: 250% 100%; animation: mutSweep 3.2s linear infinite; mix-blend-mode: screen; }
+.mut-gold::after { background: linear-gradient(135deg, #fff1a8, #d4a017, #fff1a8, #b8860b); }
+.mut-gold b { background: rgba(255,200,60,.14); mix-blend-mode: overlay; }
+/* Diamond: des diamants tout autour */
+.mut-diamond::before { background:
+  radial-gradient(circle at 12% 18%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 80% 12%, #dff 0 2px, transparent 3px),
+  radial-gradient(circle at 70% 70%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 25% 80%, #bff 0 2px, transparent 3px),
+  radial-gradient(circle at 50% 40%, #fff 0 1px, transparent 2px), radial-gradient(circle at 90% 55%, #fff 0 1.5px, transparent 2.5px);
+  animation: mutTwinkle 1.6s ease-in-out infinite; }
+.mut-diamond::after { padding: 7px; background: conic-gradient(from 45deg, #e9ffff 0 25%, #7fdcff 0 50%, #ffffff 0 75%, #49b8ff 0) 0 0 / 10px 10px; }
+.mut-diamond b { background: linear-gradient(120deg, transparent 30%, rgba(200,250,255,.55) 48%, transparent 62%); background-size: 260% 100%; animation: mutSweep 2.4s linear infinite; mix-blend-mode: screen; }
+/* Bloodrot: coulures de sang */
+.mut-bloodrot::before { background: repeating-linear-gradient(90deg, transparent 0 13px, rgba(150,0,15,.85) 13px 17px, transparent 17px 31px, rgba(110,0,10,.7) 31px 34px);
+  -webkit-mask: linear-gradient(to bottom, #000 0 18%, transparent 55%); mask: linear-gradient(to bottom, #000 0 18%, transparent 55%); }
+.mut-bloodrot::after { padding: 5px; background: linear-gradient(180deg, #ff2a40, #5a0008); }
+.mut-bloodrot b { background: radial-gradient(ellipse at center, transparent 45%, rgba(100,0,10,.65)); animation: mutPulse 2.2s ease-in-out infinite; }
+/* Candy: bordure sucre d'orge + paillettes */
+.mut-candy::after { padding: 7px; background: repeating-linear-gradient(45deg, #ff7ab8 0 8px, #fff 8px 16px, #7ad7ff 16px 24px, #fff 24px 32px); background-size: 64px 64px; animation: mutStripes 1.6s linear infinite; }
+.mut-candy::before { background:
+  radial-gradient(circle at 20% 30%, #ff9ad5 0 2px, transparent 3px), radial-gradient(circle at 75% 25%, #9be7ff 0 2px, transparent 3px),
+  radial-gradient(circle at 60% 75%, #ffe27a 0 2px, transparent 3px), radial-gradient(circle at 30% 70%, #b8ff9a 0 2px, transparent 3px),
+  radial-gradient(circle at 85% 80%, #ff9ad5 0 2px, transparent 3px); animation: mutTwinkle 1.2s ease-in-out infinite; }
+.mut-candy b { background: linear-gradient(160deg, rgba(255,150,210,.22), rgba(150,220,255,.22)); mix-blend-mode: overlay; }
+/* Lava: traces de lave qui brillent */
+.mut-lava::before { background: linear-gradient(to top, rgba(255,60,0,.9), rgba(255,140,0,.45) 22%, transparent 46%),
+  repeating-linear-gradient(62deg, transparent 0 22px, rgba(255,110,0,.75) 22px 24px, transparent 24px 47px),
+  repeating-linear-gradient(-48deg, transparent 0 30px, rgba(255,70,0,.6) 30px 32px, transparent 32px 61px);
+  mix-blend-mode: screen; animation: mutFlicker 1.8s infinite; }
+.mut-lava::after { padding: 6px; background: linear-gradient(0deg, #ff3d00, #ffb300, #ff3d00); background-size: 100% 200%; animation: mutSlideDown 2s linear infinite; }
+.mut-lava b { background: radial-gradient(ellipse at 50% 110%, rgba(255,90,0,.55), transparent 60%); animation: mutPulse 1.4s ease-in-out infinite; }
+/* Galaxy */
+.mut-galaxy::before { background:
+  radial-gradient(circle at 10% 20%, #fff 0 1px, transparent 2px), radial-gradient(circle at 30% 60%, #fff 0 1px, transparent 2px), radial-gradient(circle at 55% 15%, #fff 0 1.5px, transparent 2.5px),
+  radial-gradient(circle at 70% 45%, #fff 0 1px, transparent 2px), radial-gradient(circle at 88% 78%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 40% 88%, #fff 0 1px, transparent 2px),
+  radial-gradient(circle at 15% 70%, #cdf 0 1px, transparent 2px), radial-gradient(circle at 92% 30%, #fff 0 1px, transparent 2px);
+  animation: mutTwinkle 2s ease-in-out infinite; z-index: 2; }
+.mut-galaxy b { inset: -30%; background: radial-gradient(circle at 30% 35%, rgba(150,70,255,.6), transparent 40%), radial-gradient(circle at 70% 65%, rgba(40,120,255,.55), transparent 42%), radial-gradient(circle at 60% 25%, rgba(255,60,200,.4), transparent 35%);
+  mix-blend-mode: screen; animation: mutRotate 18s linear infinite; }
+.mut-galaxy::after { padding: 6px; background: linear-gradient(135deg, #2b0b5a, #9b6bff, #1c3cff, #ff5ad1); }
+/* Yin Yang */
+.mut-yinyang::after { padding: 8px; background: conic-gradient(from var(--mut-a), #111 0 50%, #f5f5f5 50% 100%); animation: mutSpin 4s linear infinite; }
+.mut-yinyang::before { background: linear-gradient(90deg, rgba(0,0,0,.35) 0 50%, rgba(255,255,255,.18) 50% 100%); mix-blend-mode: overlay; }
+.mut-yinyang b { background: radial-gradient(circle at 50% 25%, #fff 0 5%, transparent 6%), radial-gradient(circle at 50% 75%, #111 0 5%, transparent 6%); opacity: .7; }
+/* Radioactive */
+.mut-radioactive::after { padding: 7px; background: repeating-linear-gradient(45deg, #ffe600 0 10px, #111 10px 20px); background-size: 56px 56px; animation: mutStripes 1.2s linear infinite; }
+.mut-radioactive::before { background: radial-gradient(ellipse at center, rgba(125,255,58,.05) 30%, rgba(125,255,58,.5)); animation: mutPulse 1s ease-in-out infinite; mix-blend-mode: screen; }
+.mut-radioactive b { height: 30%; background: linear-gradient(to bottom, transparent, rgba(125,255,58,.55), transparent); animation: mutScan 2.2s linear infinite; mix-blend-mode: screen; }
+/* Cursed */
+.mut-cursed::before { background: radial-gradient(circle at 0 0, rgba(40,0,60,.9), transparent 40%), radial-gradient(circle at 100% 100%, rgba(40,0,60,.9), transparent 40%), radial-gradient(circle at 100% 0, rgba(80,0,120,.7), transparent 35%), radial-gradient(circle at 0 100%, rgba(80,0,120,.7), transparent 35%);
+  animation: mutFlicker 2.6s infinite; }
+.mut-cursed::after { padding: 6px; background: linear-gradient(135deg, #1a0026, #8a2be2, #1a0026, #ff00aa); background-size: 300% 300%; animation: mutSweep 3s linear infinite; }
+.mut-cursed b { background: rgba(60,0,90,.28); mix-blend-mode: multiply; animation: mutGlitch 3.5s infinite; }
+/* Rainbow */
+.mut-rainbow::after { padding: 7px; background: conic-gradient(from var(--mut-a), #ff004c, #ff9a00, #ffe600, #33ff66, #00cfff, #7a5cff, #ff00d4, #ff004c); animation: mutSpin 2.5s linear infinite; }
+.mut-rainbow::before { background: linear-gradient(115deg, rgba(255,0,80,.25), rgba(255,230,0,.25), rgba(0,255,140,.25), rgba(0,160,255,.25), rgba(200,0,255,.25)); background-size: 300% 100%; animation: mutSweep 3s linear infinite; mix-blend-mode: color-dodge; }
+.mut-rainbow b { background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); background-size: 260% 100%; animation: mutSweep 1.8s linear infinite; mix-blend-mode: screen; }
+/* Divine */
+.mut-divine b { inset: -40%; background: repeating-conic-gradient(from 0deg at 50% 30%, rgba(255,245,200,.55) 0 6deg, transparent 6deg 18deg); -webkit-mask: radial-gradient(circle at 50% 30%, #000, transparent 60%); mask: radial-gradient(circle at 50% 30%, #000, transparent 60%); animation: mutRotate 24s linear infinite; mix-blend-mode: screen; }
+.mut-divine::before { background: radial-gradient(ellipse 45% 10% at 50% 7%, transparent 55%, rgba(255,240,170,.95) 62%, transparent 72%), radial-gradient(circle at 50% 30%, rgba(255,255,230,.35), transparent 55%); animation: mutPulse 2s ease-in-out infinite; z-index: 2; }
+.mut-divine::after { padding: 7px; background: linear-gradient(135deg, #fff, #ffe9a0, #fff, #ffd34d, #fff); background-size: 200% 200%; animation: mutSweep 2.5s linear infinite; }
+/* Cyber */
+.mut-cyber::before { background: linear-gradient(rgba(0,240,255,.22) 1px, transparent 1px) 0 0 / 100% 12px, linear-gradient(90deg, rgba(0,240,255,.22) 1px, transparent 1px) 0 0 / 12px 100%; mix-blend-mode: screen; }
+.mut-cyber b { height: 18%; background: linear-gradient(to bottom, transparent, rgba(0,240,255,.7), transparent); animation: mutScan 1.6s linear infinite; mix-blend-mode: screen; }
+.mut-cyber::after { padding: 5px; background: linear-gradient(90deg, #00f0ff, #ff00e6, #00f0ff); background-size: 200% 100%; animation: mutSweep 1.4s linear infinite; }
+/* Phantom */
+.has-mut.mutc-phantom img { animation: mutGhostImg 3s ease-in-out infinite; }
+@keyframes mutGhostImg { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.mut-phantom::before { background: radial-gradient(ellipse at 30% 40%, rgba(220,230,255,.55), transparent 45%), radial-gradient(ellipse at 70% 70%, rgba(200,215,255,.45), transparent 45%); animation: mutGhost 4s ease-in-out infinite; }
+.mut-phantom b { background: linear-gradient(to top, rgba(200,215,255,.55), transparent 50%); animation: mutPulse 3s ease-in-out infinite; }
+.mut-phantom::after { padding: 6px; background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(160,180,255,.25)); animation: mutPulse 2s ease-in-out infinite; }
+/* Crystal */
+.mut-crystal::before { background: conic-gradient(from 30deg at 30% 30%, rgba(255,0,150,.25), rgba(0,255,230,.3), rgba(255,255,255,.35), rgba(120,80,255,.3), rgba(255,0,150,.25)),
+  linear-gradient(135deg, transparent 0 30%, rgba(255,255,255,.35) 30% 31%, transparent 31% 62%, rgba(255,255,255,.3) 62% 63%, transparent 63%),
+  linear-gradient(45deg, transparent 0 45%, rgba(255,255,255,.3) 45% 46%, transparent 46%); mix-blend-mode: overlay; }
+.mut-crystal b { background: linear-gradient(110deg, transparent 30%, rgba(200,255,250,.75) 47%, rgba(255,180,255,.5) 53%, transparent 68%); background-size: 260% 100%; animation: mutSweep 2s linear infinite; mix-blend-mode: screen; }
+.mut-crystal::after { padding: 7px; background: conic-gradient(from var(--mut-a), #b8fff4, #ffffff, #c9b8ff, #8affea, #ffffff, #b8fff4); animation: mutSpin 3s linear infinite; }
+/* Eclipse */
+.mut-eclipse::before { background: radial-gradient(circle at 50% 38%, rgba(0,0,0,.0) 20%, rgba(255,170,60,.95) 22%, rgba(255,110,0,.55) 25%, transparent 31%), radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.6)); animation: mutPulse 2.4s ease-in-out infinite; z-index: 2; }
+.mut-eclipse b { inset: -40%; background: repeating-conic-gradient(from 0deg at 50% 44%, rgba(255,150,40,.45) 0 4deg, transparent 4deg 22deg); -webkit-mask: radial-gradient(circle at 50% 44%, transparent 14%, #000 18%, transparent 42%); mask: radial-gradient(circle at 50% 44%, transparent 14%, #000 18%, transparent 42%); animation: mutRotate 14s linear infinite; mix-blend-mode: screen; }
+.mut-eclipse::after { padding: 7px; background: conic-gradient(from var(--mut-a), #000, #ff9a2e, #000, #ffd34d, #000); animation: mutSpin 3.5s linear infinite; }
+/* Hacker */
+.mut-hacker::before { content: "1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 1 0 1 1 0 0 1 0 1 0 1 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 1 0 1 1 0 0 1 0 1 0 1 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 1 0 1 1 0 0 1 0 1 0 1 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 1 0 1 1 0 0 1 0 1 0 1 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 1 0 1 1 0 0 1 0";
+  inset: -100% 0 0 0; height: 200%; padding: 4px; font: 700 11px/12px ui-monospace, monospace; letter-spacing: 3px; word-break: break-all; color: rgba(0,255,102,.55); text-shadow: 0 0 4px #00ff66; animation: mutRain 6s linear infinite; }
+@keyframes mutRain { from { transform: translateY(0); } to { transform: translateY(50%); } }
+.mut-hacker b { background: linear-gradient(transparent 0 40%, rgba(0,255,102,.35) 40% 44%, transparent 44% 70%, rgba(255,0,80,.3) 70% 72%, transparent 72%); animation: mutGlitch 2.2s infinite; mix-blend-mode: screen; }
+.mut-hacker::after { padding: 6px; background: linear-gradient(90deg, #00ff66, #003318, #00ff66); background-size: 200% 100%; animation: mutSweep 1s linear infinite; }
+
+/* Badges / chips */
+.mut-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #111; background: var(--mc, #fff); box-shadow: 0 0 10px color-mix(in srgb, var(--mc, #fff) 60%, transparent); white-space: nowrap; }
+.mut-badge-cursed, .mut-badge-galaxy, .mut-badge-bloodrot { color: #fff; }
+.owned-card > .mut-badge { position: absolute; z-index: 5; left: 6px; bottom: 6px; font-size: 10px; }
+.mut-chip { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; color: var(--mc); background: color-mix(in srgb, var(--mc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--mc) 55%, transparent); }
+
+/* Prestige */
+html body .prestige2-view, html body .mutation-view { display: none; }
+html body .prestige2-view.active, html body .mutation-view.active { display: grid !important; }
+.prestige-body, .mutation-body { display: grid; gap: 14px; min-width: 0; }
+.prestige-hero { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px; border-radius: 24px; overflow: hidden;
+  border: 1px solid rgba(180,120,255,.35); background: radial-gradient(120% 140% at 0% 0%, rgba(160,90,255,.3), transparent 60%), radial-gradient(120% 140% at 100% 100%, rgba(255,200,60,.2), transparent 55%), rgba(10,10,20,.6); }
+.prestige-hero.is-ready { border-color: #ffd34d; box-shadow: 0 0 30px rgba(255,211,77,.25); }
+.prestige-hero strong { display: block; font-size: 22px; }
+.prestige-hero p { margin: 6px 0 0; max-width: 680px; font-size: 13px; opacity: .8; line-height: 1.5; }
+.prestige-big { flex: none; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; font-size: 44px; font-weight: 900; color: #ffd34d; background: radial-gradient(circle, rgba(255,211,77,.18), rgba(0,0,0,.4)); border: 2px solid rgba(255,211,77,.5); }
+.prestige-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.prestige-steps li { display: grid; gap: 6px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); opacity: .6; }
+.prestige-steps li span { display: flex; gap: 4px; flex-wrap: wrap; }
+.prestige-steps li small { font-size: 11px; opacity: .7; }
+.prestige-steps li.is-done { opacity: 1; border-color: rgba(46,224,138,.45); }
+.prestige-steps li.is-next { opacity: 1; border-color: #ffd34d; background: rgba(255,211,77,.08); }
+.prestige-keep { display: grid; gap: 12px; padding: 16px; border-radius: 24px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.08); }
+.prestige-kept { display: flex; flex-wrap: wrap; gap: 10px; }
+.prestige-kept-card { display: grid; gap: 4px; width: 130px; padding: 8px; border-radius: 14px; background: rgba(255,211,77,.08); border: 1px solid rgba(255,211,77,.4); cursor: pointer; color: inherit; font: inherit; text-align: left; }
+.prestige-kept-card strong, .mut-lab strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prestige-kept-card small, .mut-lab small { font-size: 11px; opacity: .75; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.prestige-grid { max-height: 520px; }
+.prestige-go { font-size: 15px; padding: 12px 22px; }
+.mut-card-art, .mut-pick-art { position: relative; display: block; border-radius: 10px; overflow: hidden; }
+.mut-card-art img, .mut-pick-art img { display: block; width: 100%; aspect-ratio: 63/88; object-fit: cover; }
+.mut-intro { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.mut-intro p { margin: 0; max-width: 680px; font-size: 13px; opacity: .8; line-height: 1.5; }
+.mut-maxed { font-weight: 800; color: #ffd34d; }
+.mut-labs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.mut-lab { position: relative; display: grid; gap: 8px; align-content: start; padding: 12px; border-radius: 20px; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.1); min-height: 200px; }
+.mut-lab.is-empty { place-content: center; justify-items: center; border-style: dashed; }
+.mut-lab.is-running { border-color: rgba(155,107,255,.6); box-shadow: 0 0 24px rgba(155,107,255,.18); }
+.mut-lab.is-success { border-color: rgba(46,224,138,.7); }
+.mut-lab.is-fail { border-color: rgba(255,90,90,.6); }
+.mut-lab-num { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .55; }
+.mut-verdict { margin: 0; font-size: 13px; font-weight: 800; }
+.mut-lab.is-success .mut-verdict { color: #2ee08a; }
+.mut-lab.is-fail .mut-verdict { color: #ff7a7a; }
+.mut-progress { height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.mut-progress i { display: block; height: 100%; background: linear-gradient(90deg, #9b6bff, #ff5ad1); transition: width 1s linear; }
+.mut-timer { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; }
+.mut-lab-actions { display: grid; gap: 6px; }
+.mut-lab-actions button { padding: 8px 10px; font-size: 12px; }
+.mut-ladder-wrap { display: grid; gap: 8px; }
+.mut-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mut-ladder li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.mut-ladder li b { justify-self: end; }
+.mut-ladder li small { grid-column: 1 / -1; font-size: 11px; opacity: .6; }
+.mut-ladder li.is-locked { opacity: .45; }
+.prestige-tab-button.is-ready { color: #ffd34d !important; }
+
+/* ===================== Crash multijoueur ===================== */
+.crash-players { margin-top: 12px; padding: 12px 14px; border-radius: 20px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.08); }
+.crash-players header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; opacity: .85; }
+.crash-players ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 260px; overflow: auto; }
+.crash-players li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; }
+.crash-players li small { opacity: .7; }
+.crash-players li em { font-style: normal; font-weight: 800; font-size: 12px; opacity: .75; }
+.crash-players li.is-out em { color: #30d158; opacity: 1; }
+.crash-players li.is-lost em { color: #ff453a; opacity: 1; }
+.crash-players li.is-me { outline: 1px solid rgba(10,132,255,.6); }
+.crash-empty { margin: 0; font-size: 13px; opacity: .6; text-align: center; }
+
+/* ===================== Machine a sous ===================== */
+.slot-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .slot-layout { grid-template-columns: 1fr; } }
+.slot-main { display: grid; gap: 12px; }
+.slot-machine { position: relative; padding: 18px; border-radius: 28px; background: linear-gradient(180deg, #e3262f 0 46%, #1b1b1f 46% 54%, #f4f4f6 54%); box-shadow: inset 0 0 0 4px #111, 0 18px 50px rgba(0,0,0,.45); }
+.slot-top { display: flex; justify-content: center; gap: 6px; align-items: baseline; margin-bottom: 12px; color: #fff; text-shadow: 0 2px 0 #7a0c12; }
+.slot-top span { font-size: 16px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.slot-top b { font-size: 30px; font-weight: 900; color: #ffd34d; text-shadow: 0 2px 0 #3a5fcd, 0 0 18px rgba(255,211,77,.5); }
+.slot-window { --cell: 92px; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; border-radius: 20px; background: #111; border: 4px solid #2b2b31; }
+.slot-reel { position: relative; height: calc(var(--cell) * 3); overflow: hidden; border-radius: 12px; background: linear-gradient(180deg, #ddd, #fff 30% 70%, #ddd); }
+.slot-reel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.35), transparent 28% 72%, rgba(0,0,0,.35)); }
+.slot-strip { display: grid; will-change: transform; }
+.slot-sym { display: grid; place-items: center; height: var(--cell); font-size: 48px; font-style: normal; line-height: 1; }
+.slot-sym.is-any { font-size: 22px; font-weight: 900; color: rgba(255,255,255,.5); }
+.slot-ball b { position: relative; width: 58px; height: 58px; border-radius: 50%; border: 3px solid #111; background: linear-gradient(180deg, var(--top) 0 46%, #111 46% 54%, #f5f5f5 54%); box-shadow: inset -5px -6px 0 rgba(0,0,0,.15); }
+.slot-ball b::after { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 3px solid #111; }
+.ball-poke { --top: #e3262f; }
+.ball-ultra b { background: linear-gradient(180deg, #ffd21f 0 18%, #222 18% 30%, #ffd21f 30% 46%, #111 46% 54%, #f5f5f5 54%); }
+.ball-master { --top: #7b3fe4; }
+.ball-master b::before { content: "M"; position: absolute; left: 50%; top: 9px; transform: translateX(-50%); font: 900 12px/1 system-ui; color: #fff; }
+.ball-master b { background: radial-gradient(circle at 26% 22%, #ff6fb5 0 6px, transparent 7px), radial-gradient(circle at 74% 22%, #ff6fb5 0 6px, transparent 7px), linear-gradient(180deg, #7b3fe4 0 46%, #111 46% 54%, #f5f5f5 54%); }
+.slot-line { position: absolute; left: 4px; right: 4px; top: 50%; height: 3px; transform: translateY(-50%); background: rgba(255,60,60,.8); box-shadow: 0 0 10px rgba(255,60,60,.8); pointer-events: none; }
+.slot-msg { margin: 12px 0 0; text-align: center; font-weight: 800; color: #111; }
+.slot-machine.is-win .slot-line { background: #30d158; box-shadow: 0 0 16px #30d158; }
+.slot-machine.is-big { animation: slotShake .5s ease 2; }
+.slot-machine.is-jackpot { box-shadow: inset 0 0 0 4px #111, 0 0 60px #ffd34d, 0 0 120px #7b3fe4; }
+@keyframes slotShake { 25% { transform: translateX(-6px) rotate(-.5deg); } 75% { transform: translateX(6px) rotate(.5deg); } }
+.slot-paytable { display: grid; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.08); --cell: 30px; }
+.slot-paytable h4 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+.slot-pay { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.slot-pay li { display: flex; align-items: center; gap: 2px; padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.slot-pay li b { margin-left: auto; color: #ffd34d; }
+.slot-paytable .slot-sym { width: 30px; font-size: 20px; }
+.slot-paytable .slot-ball b { width: 22px; height: 22px; border-width: 2px; }
+.slot-paytable .slot-ball b::after { width: 7px; height: 7px; border-width: 2px; }
+.slot-paytable .ball-master b::before { font-size: 6px; top: 3px; }
+.slot-any-balls { font-size: 13px; font-weight: 700; }
+.slot-jackpot { display: grid; gap: 4px; padding: 12px; border-radius: 16px; text-align: center; background: radial-gradient(circle at 50% 0, rgba(123,63,228,.45), transparent 70%), rgba(255,211,77,.06); border: 1px solid rgba(255,211,77,.4); }
+.slot-jackpot span { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.slot-jackpot b { font-size: 26px; font-weight: 900; color: #ffd34d; text-shadow: 0 0 16px rgba(255,211,77,.5); }
+.slot-jackpot small { font-size: 11px; opacity: .65; line-height: 1.4; }
+.slot-jp-line { display: flex; justify-content: center; }
+html.low-perf:not(#lp) .slot-strip { will-change: auto; }
+
+/* ===================== Duel de boosters ===================== */
+.duel-packs { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.duel-pack-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.07); }
+.duel-pack-chip img { height: 14px; max-width: 40px; object-fit: contain; }
+.duel-creator { display: grid; gap: 10px; padding: 12px; margin-bottom: 12px; border-radius: 18px; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.08); }
+.duel-creator-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.duel-creator-head input { flex: 1 1 180px; min-width: 0; }
+.duel-creator-head span { font-size: 13px; }
+.duel-set-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 320px; overflow: auto; }
+.duel-set-list li { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.duel-set-list li.is-on { background: rgba(255,159,26,.12); outline: 1px solid rgba(255,159,26,.5); }
+.duel-set-list img { width: 56px; height: 24px; object-fit: contain; }
+.duel-set-list strong { display: block; font-size: 13px; }
+.duel-set-list small { font-size: 11px; opacity: .7; }
+.duel-qty { display: flex; align-items: center; gap: 8px; }
+.duel-qty button { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+.duel-qty b { min-width: 16px; text-align: center; }
+.duel-overlay { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.78); backdrop-filter: blur(6px); }
+.duel-overlay-card { width: min(1100px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 12px; padding: 16px; border-radius: 26px; background: #121218; border: 1px solid rgba(255,255,255,.1); }
+.duel-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; opacity: .85; }
+.duel-split { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch; }
+@media (max-width: 700px) { .duel-split { grid-template-columns: 1fr; } .duel-vs { justify-self: center; } }
+.duel-vs { align-self: center; font-style: normal; font-weight: 900; font-size: 26px; opacity: .6; }
+.duel-side { display: grid; gap: 10px; padding: 12px; border-radius: 20px; background: rgba(255,255,255,.03); border: 2px solid color-mix(in srgb, var(--c) 45%, transparent); transition: box-shadow .3s, transform .3s, opacity .3s; }
+.duel-side header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.duel-side header b { font-size: 24px; font-weight: 900; color: var(--c); font-variant-numeric: tabular-nums; }
+.duel-side.is-leading { box-shadow: 0 0 26px color-mix(in srgb, var(--c) 40%, transparent); }
+.duel-side.is-winner { box-shadow: 0 0 40px color-mix(in srgb, var(--c) 65%, transparent); transform: scale(1.01); }
+.duel-side.is-loser { opacity: .55; }
+.duel-stage { display: grid; place-items: center; min-height: 230px; }
+.duel-big .duel-tile { width: 150px; }
+.duel-big.is-hit .duel-tile { box-shadow: 0 0 30px #ffd34d; }
+.duel-tile { position: relative; display: grid; gap: 2px; width: 62px; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,.4); font-size: 10px; text-align: center; }
+.duel-tile img { display: block; width: 100%; aspect-ratio: 63/88; object-fit: cover; }
+.duel-tile small { opacity: .7; }
+.duel-tile b { padding-bottom: 3px; }
+.duel-tile.is-mid { outline: 1px solid #2b8cff; }
+.duel-tile.is-big { outline: 2px solid #8c5cff; }
+.duel-tile.is-huge { outline: 2px solid #ffd34d; box-shadow: 0 0 14px rgba(255,211,77,.6); }
+.duel-strip { display: flex; flex-wrap: wrap; gap: 6px; min-height: 110px; align-content: flex-start; }
+.duel-summary { display: grid; gap: 10px; justify-items: center; }
+.duel-recap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.duel-recap span { display: grid; gap: 2px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); border-left: 4px solid var(--c); }
+.duel-recap em { font-style: normal; font-size: 20px; font-weight: 900; color: var(--c); }
+.duel-recap small { font-size: 11px; opacity: .7; }
