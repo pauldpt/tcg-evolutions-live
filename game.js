@@ -827,6 +827,7 @@ async function init() {
   registerServiceWorker();
   initAccount();
   runWhenIdle(() => refreshAh({ mine: true, browse: activeView() === "market" }), 1500);
+  runWhenIdle(() => refreshFlip(), 2500);
 }
 
 function pickDefaultCollection() {
@@ -916,6 +917,10 @@ function renderActiveView(view = activeView()) {
   if (view === "casino") renderCasino();
   if (view === "shop") renderShop();
   if (view === "top") renderTop();
+  if (view === "flip") {
+    renderFlip();
+    refreshFlip();
+  }
   if (view === "paris") {
     renderParis();
     fetchParis();
@@ -6376,6 +6381,562 @@ function setupCasino() {
 
 setupCasino();
 
+/* ---------- Combat: coinflips entre joueurs + jackpot global toutes les 5 min ---------- */
+const FLIP_COLORS = ["#ff4f8b", "#2ee08a", "#2b8cff", "#ffc400", "#8c5cff", "#ff7a1a", "#00e0d0", "#e84cff", "#9be15d", "#ff5a5a", "#5ad1ff", "#ffd1dc"];
+const FLIP_SIDE_COLORS = { a: "#ff9f1a", b: "#2b8cff" };
+const FLIP_JACKPOT_MAX = 5;
+const FLIP_MAX_CARDS = 40;
+const FLIP_JOIN_MIN = 0.25;
+const FLIP_JOIN_MAX = 4;
+const FLIP_RESULT_WINDOW = 90000;
+
+const flip = {
+  data: null,
+  error: "",
+  busy: false,
+  serverOffset: 0,
+  primed: false,
+  seenGames: new Set(),
+  shownRound: -1,
+  spin: null,
+  picker: null,
+  overlay: null,
+  pollTimer: 0,
+  tickTimer: 0
+};
+
+function flipBase() {
+  return ahApiBase.replace(/\/ah$/, "/flip");
+}
+
+async function flipRequest(action, body) {
+  const headers = { "X-Player-Id": state.player.id, "X-Player-Key": state.player.key };
+  if (body) headers["Content-Type"] = "application/json";
+  let response;
+  try {
+    response = await fetch(`${flipBase()}?action=${action}`, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  } catch {
+    throw new Error("Serveur de combat injoignable.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Erreur ${response.status}`);
+  return data;
+}
+
+function flipNow() {
+  return Date.now() + flip.serverOffset;
+}
+
+function flipMe() {
+  return state.player.id;
+}
+
+async function refreshFlip() {
+  if (state.dormant) return;
+  try {
+    const data = await flipRequest("state");
+    flip.serverOffset = (Number(data.now) || Date.now()) - Date.now();
+    flip.data = data;
+    flip.error = "";
+    if (!flip.primed) {
+      // Premier chargement: on ne rejoue pas les vieux resultats.
+      flip.primed = true;
+      (data.recent || []).forEach((game) => {
+        if (flipNow() - game.resolvedAt > FLIP_RESULT_WINDOW || game.b?.pid === flipMe()) flip.seenGames.add(game.id);
+      });
+      if (data.last && flipNow() - data.last.settledAt > FLIP_RESULT_WINDOW) flip.shownRound = data.last.round;
+    }
+    detectFlipResults();
+  } catch (error) {
+    flip.error = error.message;
+  }
+  if (activeView() === "flip") renderFlip();
+}
+
+function detectFlipResults() {
+  const data = flip.data;
+  if (!data) return;
+  (data.recent || []).forEach((game) => {
+    if (flip.seenGames.has(game.id)) return;
+    flip.seenGames.add(game.id);
+    if (game.a?.pid === flipMe() && flipNow() - game.resolvedAt < FLIP_RESULT_WINDOW) openFlipResult(game);
+  });
+  const last = data.last;
+  if (last && last.round !== flip.shownRound && !flip.spin) {
+    flip.shownRound = last.round;
+    if (flipNow() - last.settledAt < FLIP_RESULT_WINDOW) {
+      if (last.refunded) {
+        if (last.entries.some((entry) => entry.pid === flipMe())) showToast("<strong>Jackpot</strong><span>Personne d'autre n'a joué: tes cartes sont rendues.</span>");
+      } else {
+        startJackpotSpin(last);
+      }
+      pullFlipMail();
+    }
+  }
+}
+
+function pullFlipMail() {
+  state.ah.lastMine = 0;
+  window.setTimeout(() => refreshAh({ mine: true }), 600);
+}
+
+/* ----- Roue ----- */
+
+function wheelSegments(entries, colorOf) {
+  const total = entries.reduce((sum, entry) => sum + entry.value, 0) || 1;
+  let start = 0;
+  return entries.map((entry, index) => {
+    const share = entry.value / total;
+    const segment = { ...entry, start, share, color: colorOf(entry, index) };
+    start += share;
+    return segment;
+  });
+}
+
+function wheelSvg(segments) {
+  const r = 100;
+  const point = (fraction) => {
+    const angle = fraction * Math.PI * 2 - Math.PI / 2;
+    return [100 + r * Math.cos(angle), 100 + r * Math.sin(angle)];
+  };
+  if (!segments.length) {
+    return `<svg viewBox="0 0 200 200" class="flip-wheel-svg"><circle cx="100" cy="100" r="100" fill="rgba(255,255,255,.06)"/></svg>`;
+  }
+  const paths = segments.map((segment) => {
+    if (segment.share >= 0.9999) return `<circle cx="100" cy="100" r="100" fill="${segment.color}"/>`;
+    const [x1, y1] = point(segment.start);
+    const [x2, y2] = point(segment.start + segment.share);
+    const large = segment.share > 0.5 ? 1 : 0;
+    return `<path d="M100 100 L${x1.toFixed(2)} ${y1.toFixed(2)} A100 100 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${segment.color}" stroke="rgba(0,0,0,.35)" stroke-width=".6"/>`;
+  }).join("");
+  const labels = segments.filter((segment) => segment.share >= 0.07).map((segment) => {
+    const mid = segment.start + segment.share / 2;
+    const angle = mid * 360;
+    const [x, y] = [100 + 62 * Math.cos((mid * 360 - 90) * Math.PI / 180), 100 + 62 * Math.sin((mid * 360 - 90) * Math.PI / 180)];
+    const flipText = angle > 180 ? angle + 90 : angle - 90;
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${flipText.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle">${escapeAttr(segment.name.slice(0, 12))}</text>`;
+  }).join("");
+  return `<svg viewBox="0 0 200 200" class="flip-wheel-svg">${paths}${labels}</svg>`;
+}
+
+// Le pointeur est en haut: pour qu'il tombe sur la fraction "roll", la roue tourne de -roll tours (+ plusieurs tours).
+function wheelTarget(roll) {
+  return (isLowPerf() ? 2 : 7) * 360 + (360 - roll * 360);
+}
+
+function spinWheelTo(rotor, roll, ms) {
+  const target = wheelTarget(roll);
+  if (!rotor) return target;
+  rotor.style.transition = "none";
+  rotor.style.transform = "rotate(0deg)";
+  void rotor.offsetWidth;
+  rotor.style.transition = `transform ${ms}ms cubic-bezier(.12,.72,.08,1)`;
+  rotor.style.transform = `rotate(${target}deg)`;
+  return target;
+}
+
+function jackpotColor(entry, index) {
+  return FLIP_COLORS[index % FLIP_COLORS.length];
+}
+
+function startJackpotSpin(result) {
+  const ms = isLowPerf() ? 2500 : 7000;
+  flip.spin = { result, until: Date.now() + ms + 3500, landed: false };
+  if (activeView() === "flip") renderFlip();
+  const rotor = document.querySelector(".flip-jackpot .flip-rotor");
+  spinWheelTo(rotor, result.roll, ms);
+  window.setTimeout(() => {
+    if (!flip.spin) return;
+    flip.spin.landed = true;
+    const mine = result.winnerPid === flipMe();
+    if (activeView() === "flip") renderFlip();
+    if (mine) showToast(`<strong>Jackpot gagné !</strong><span>${creditMoney(result.total)} de cartes arrivent dans ton inventaire.</span>`, { kind: "income" });
+  }, ms);
+  window.setTimeout(() => {
+    flip.spin = null;
+    if (activeView() === "flip") renderFlip();
+  }, ms + 3500);
+}
+
+/* ----- Rendu ----- */
+
+function flipCardThumbs(cards, max = 6) {
+  const shown = cards.slice(0, max).map((entry) => {
+    const card = state.cardsById.get(entry.c);
+    return card ? `<span class="flip-thumb" title="${escapeAttr(card.name)} • ${psaById(entry.p).label} • ${creditMoney(entry.v)}">${thumbImageTag(card)}</span>` : "";
+  }).join("");
+  return `${shown}${cards.length > max ? `<span class="flip-more">+${cards.length - max}</span>` : ""}`;
+}
+
+function renderJackpot() {
+  const data = flip.data;
+  const spin = flip.spin;
+  const source = spin ? spin.result : data?.jackpot;
+  const entries = source?.entries || [];
+  const segments = wheelSegments(entries, jackpotColor);
+  const total = entries.reduce((sum, entry) => sum + entry.value, 0);
+  const mine = data?.jackpot?.entries.find((entry) => entry.pid === flipMe());
+  const myCards = mine?.cards.length || 0;
+  const left = data ? data.jackpot.endsAt - flipNow() : 0;
+  const closed = left <= (data?.jackpot.closeMs || 8000);
+  let center;
+  if (spin) {
+    center = spin.landed
+      ? `<small>Gagnant</small><b style="color:${segments.find((segment) => segment.pid === spin.result.winnerPid)?.color || "#fff"}">${escapeAttr(spin.result.winnerName)}</b><em>${creditMoney(spin.result.total)}</em>`
+      : `<small>Tirage</small><b>…</b><em>${creditMoney(spin.result.total)}</em>`;
+  } else {
+    center = `<small>${left > 0 ? "Tirage dans" : "Tirage…"}</small><b data-flip-countdown>${formatCountdown(Math.max(0, left))}</b><em>${creditMoney(total)}</em>`;
+  }
+  const list = segments.length ? segments.map((segment) => `
+      <li class="${segment.pid === flipMe() ? "is-me" : ""} ${spin?.landed && segment.pid === spin.result.winnerPid ? "is-winner" : ""}">
+        <i style="background:${segment.color}"></i>
+        <div><strong>${escapeAttr(segment.name)}${segment.pid === flipMe() ? " (toi)" : ""}</strong><span>${flipCardThumbs(segment.cards, 5)}</span></div>
+        <b>${(segment.share * 100).toFixed(1)} %</b>
+        <small>${creditMoney(segment.value)}</small>
+      </li>`).join("") : `<li class="flip-empty">Personne n'a encore misé. Sois le premier !</li>`;
+  const history = (data?.history || []).slice(0, 6).map((round) => `
+      <li><span>${round.refunded ? "Remboursé" : escapeAttr(round.winnerName)}</span><b>${creditMoney(round.total)}</b><small>${round.players} joueur${round.players > 1 ? "s" : ""}</small></li>`).join("");
+  return `
+    <section class="flip-jackpot">
+      <header class="flip-section-head">
+        <div><span class="flip-kicker">Global • toutes les 5 min</span><strong>Jackpot</strong></div>
+        <button type="button" class="flip-cta" data-flip-open="jackpot" ${spin || closed || myCards >= FLIP_JACKPOT_MAX ? "disabled" : ""}>
+          ${myCards >= FLIP_JACKPOT_MAX ? "5/5 cartes misées" : closed ? "Mises fermées" : `Miser des cartes (${myCards}/${FLIP_JACKPOT_MAX})`}
+        </button>
+      </header>
+      <div class="flip-jackpot-body">
+        <div class="flip-wheel ${spin ? "is-spinning" : ""}">
+          <span class="flip-pointer" aria-hidden="true"></span>
+          <div class="flip-rotor" ${spin?.landed ? `style="transform:rotate(${wheelTarget(spin.result.roll)}deg)"` : ""}>${wheelSvg(segments)}</div>
+          <div class="flip-center">${center}</div>
+        </div>
+        <ul class="flip-players">${list}</ul>
+      </div>
+      ${history ? `<footer class="flip-history"><span>Dernières manches</span><ul>${history}</ul></footer>` : ""}
+    </section>`;
+}
+
+function renderCoinflipGames() {
+  const data = flip.data;
+  const open = data?.open || [];
+  const recent = (data?.recent || []).slice(0, 8);
+  const openHtml = open.length ? open.map((game) => {
+    const mine = game.a.pid === flipMe();
+    return `
+      <li class="flip-game ${mine ? "is-mine" : ""}">
+        <div class="flip-game-side"><i style="background:${FLIP_SIDE_COLORS.a}"></i><strong>${escapeAttr(game.a.name)}${mine ? " (toi)" : ""}</strong></div>
+        <div class="flip-game-cards">${flipCardThumbs(game.a.cards)}</div>
+        <div class="flip-game-value"><b>${creditMoney(game.a.value)}</b><small>mise ${creditMoney(game.a.value * FLIP_JOIN_MIN)} – ${creditMoney(game.a.value * FLIP_JOIN_MAX)}</small></div>
+        ${mine
+          ? `<button type="button" class="ghost-button" data-flip-cancel="${game.id}">Annuler</button>`
+          : `<button type="button" class="flip-cta" data-flip-join="${game.id}">Rejoindre</button>`}
+      </li>`;
+  }).join("") : `<li class="flip-empty">Aucune partie ouverte. Crée la tienne !</li>`;
+  const recentHtml = recent.map((game) => {
+    const total = game.a.value + game.b.value;
+    const winner = game[game.winner];
+    return `
+      <li class="flip-result ${[game.a.pid, game.b.pid].includes(flipMe()) ? (winner.pid === flipMe() ? "is-won" : "is-lost") : ""}">
+        <span class="${game.winner === "a" ? "win" : ""}">${escapeAttr(game.a.name)} <small>${(game.a.value / total * 100).toFixed(0)} %</small></span>
+        <em>vs</em>
+        <span class="${game.winner === "b" ? "win" : ""}">${escapeAttr(game.b.name)} <small>${(game.b.value / total * 100).toFixed(0)} %</small></span>
+        <b>${creditMoney(total)}</b>
+        <button type="button" class="ghost-button" data-flip-replay="${game.id}">Revoir</button>
+      </li>`;
+  }).join("");
+  return `
+    <section class="flip-coinflip">
+      <header class="flip-section-head">
+        <div><span class="flip-kicker">1 contre 1</span><strong>Coinflip</strong></div>
+        <button type="button" class="flip-cta" data-flip-open="create">Créer une partie</button>
+      </header>
+      <p class="flip-note">Mets autant de cartes que tu veux. Ta chance = valeur de tes cartes / valeur totale. Le gagnant rafle toutes les cartes.</p>
+      <ul class="flip-games">${openHtml}</ul>
+      ${recentHtml ? `<div class="flip-recent"><span>Derniers coinflips</span><ul>${recentHtml}</ul></div>` : ""}
+    </section>`;
+}
+
+function flipPickerItems(query) {
+  const locked = lockedItemUids();
+  const q = normalize(query || "");
+  return [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => itemFinalValue(item) > 0 && !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
+    .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
+    .slice(0, 160);
+}
+
+function renderFlipPicker() {
+  const picker = flip.picker;
+  if (!picker) return "";
+  const items = flipPickerItems(picker.query);
+  const selected = picker.uids.map((uid) => findInventoryItem(uid)).filter(Boolean);
+  const value = selected.reduce((sum, item) => sum + itemFinalValue(item), 0);
+  let rule = "";
+  let ok = selected.length > 0;
+  if (picker.mode === "join") {
+    const game = flip.data?.open.find((entry) => entry.id === picker.gameId);
+    if (game) {
+      const min = game.a.value * FLIP_JOIN_MIN;
+      const max = game.a.value * FLIP_JOIN_MAX;
+      ok = ok && value >= min && value <= max;
+      const chance = value / (value + game.a.value) || 0;
+      rule = `Contre ${escapeAttr(game.a.name)} (${creditMoney(game.a.value)}) • mise entre ${creditMoney(min)} et ${creditMoney(max)} • ta chance <b>${(chance * 100).toFixed(1)} %</b>`;
+    }
+  } else if (picker.mode === "jackpot") {
+    const pot = (flip.data?.jackpot.entries || []).reduce((sum, entry) => sum + entry.value, 0);
+    const mine = (flip.data?.jackpot.entries || []).find((entry) => entry.pid === flipMe())?.value || 0;
+    rule = `Ta chance estimée: <b>${(((mine + value) / (pot + value || 1)) * 100).toFixed(1)} %</b> (peut baisser si d'autres misent)`;
+  } else {
+    rule = "Les autres joueurs pourront te défier avec 0,25x à 4x ta mise.";
+  }
+  const title = picker.mode === "jackpot" ? "Miser au jackpot" : picker.mode === "join" ? "Rejoindre le coinflip" : "Créer un coinflip";
+  return `
+    <div class="flip-picker" data-flip-picker>
+      <div class="flip-picker-card">
+        <header>
+          <div><strong>${title}</strong><small>${selected.length}/${picker.max} cartes • ${creditMoney(value)}</small></div>
+          <button type="button" class="ghost-button" data-flip-close>Fermer</button>
+        </header>
+        <p class="flip-rule">${rule}</p>
+        <input type="search" class="flip-search" data-flip-search placeholder="Chercher une carte..." value="${escapeAttr(picker.query || "")}" autocomplete="off" />
+        <div class="flip-pick-grid">${items.map((item) => `
+          <button type="button" class="flip-pick ${picker.uids.includes(item.uid) ? "is-on" : ""}" data-flip-pick="${item.uid}">
+            ${thumbImageTag(item.card)}
+            <span>${escapeAttr(item.card.name)}</span>
+            <small>${psaById(item.psa).label} • ${creditMoney(itemFinalValue(item))}</small>
+          </button>`).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}
+        </div>
+        <footer>
+          <span>${picker.error ? `<em class="flip-error">${escapeAttr(picker.error)}</em>` : ""}</span>
+          <button type="button" class="flip-cta" data-flip-confirm ${ok && !flip.busy ? "" : "disabled"}>${flip.busy ? "Envoi…" : `Valider • ${creditMoney(value)}`}</button>
+        </footer>
+      </div>
+    </div>`;
+}
+
+function renderFlipOverlay() {
+  const overlay = flip.overlay;
+  if (!overlay) return "";
+  const game = overlay.game;
+  const total = game.a.value + game.b.value;
+  const segments = wheelSegments([
+    { ...game.a, side: "a" },
+    { ...game.b, side: "b" }
+  ], (entry) => FLIP_SIDE_COLORS[entry.side]);
+  const winner = game[game.winner];
+  const me = [game.a.pid, game.b.pid].includes(flipMe());
+  const won = winner.pid === flipMe();
+  return `
+    <div class="flip-overlay" data-flip-overlay>
+      <div class="flip-overlay-card">
+        <div class="flip-duel">
+          <span style="--c:${FLIP_SIDE_COLORS.a}"><b>${escapeAttr(game.a.name)}</b><small>${creditMoney(game.a.value)} • ${(game.a.value / total * 100).toFixed(1)} %</small></span>
+          <em>VS</em>
+          <span style="--c:${FLIP_SIDE_COLORS.b}"><b>${escapeAttr(game.b.name)}</b><small>${creditMoney(game.b.value)} • ${(game.b.value / total * 100).toFixed(1)} %</small></span>
+        </div>
+        <div class="flip-wheel is-big">
+          <span class="flip-pointer" aria-hidden="true"></span>
+          <div class="flip-rotor" ${overlay.landed ? `style="transform:rotate(${wheelTarget(game.roll)}deg)"` : ""}>${wheelSvg(segments)}</div>
+          <div class="flip-center">${overlay.landed
+            ? `<small>Gagnant</small><b style="color:${FLIP_SIDE_COLORS[game.winner]}">${escapeAttr(winner.name)}</b><em>${creditMoney(total)}</em>`
+            : `<small>Ça tourne…</small><b>${creditMoney(total)}</b>`}</div>
+        </div>
+        ${overlay.landed ? `
+          <p class="flip-verdict ${me ? (won ? "is-won" : "is-lost") : ""}">${me ? (won ? `Tu gagnes ${creditMoney(total)} de cartes !` : "Perdu… les cartes partent chez l'adversaire.") : `${escapeAttr(winner.name)} rafle tout.`}</p>
+          <button type="button" class="flip-cta" data-flip-overlay-close>Fermer</button>` : ""}
+      </div>
+    </div>`;
+}
+
+function openFlipResult(game) {
+  const ms = isLowPerf() ? 2200 : 5500;
+  flip.overlay = { game, landed: false };
+  if (activeView() !== "flip") {
+    showToast(`<strong>Coinflip</strong><span>${escapeAttr(game.b.name)} a rejoint ta partie: ${game[game.winner].pid === flipMe() ? "tu as gagné !" : "perdu…"}</span>`);
+    flip.overlay = null;
+    pullFlipMail();
+    return;
+  }
+  renderFlip();
+  spinWheelTo(document.querySelector(".flip-overlay .flip-rotor"), game.roll, ms);
+  window.setTimeout(() => {
+    if (flip.overlay?.game.id !== game.id) return;
+    flip.overlay.landed = true;
+    renderFlip();
+    pullFlipMail();
+  }, ms);
+}
+
+function renderFlip() {
+  const root = document.getElementById("flipBody");
+  if (!root) return;
+  if (!state.player?.id) return;
+  // Ne pas casser une roue qui tourne: seule la partie hors-roue est redessinee pendant le spin.
+  const spinningOverlay = flip.overlay && !flip.overlay.landed && root.querySelector(".flip-overlay .flip-rotor");
+  const spinningJackpot = flip.spin && !flip.spin.landed && root.querySelector(".flip-jackpot .flip-rotor");
+  const searchFocused = document.activeElement?.matches?.("[data-flip-search]");
+  const html = {
+    status: flip.error ? `<p class="flip-status is-error">${escapeAttr(flip.error)}</p>` : !flip.data ? `<p class="flip-status">Connexion au serveur…</p>` : "",
+    jackpot: renderJackpot(),
+    coinflip: renderCoinflipGames()
+  };
+  if (!root.querySelector(".flip-layout")) {
+    root.innerHTML = `<div class="flip-status-slot"></div><div class="flip-layout"><div class="flip-jackpot-slot"></div><div class="flip-coinflip-slot"></div></div><div class="flip-picker-slot"></div><div class="flip-overlay-slot"></div>`;
+  }
+  root.querySelector(".flip-status-slot").innerHTML = html.status;
+  if (!spinningJackpot) root.querySelector(".flip-jackpot-slot").innerHTML = html.jackpot;
+  else {
+    const listSlot = root.querySelector(".flip-jackpot .flip-players");
+    const fresh = document.createElement("div");
+    fresh.innerHTML = html.jackpot;
+    if (listSlot) listSlot.innerHTML = fresh.querySelector(".flip-players")?.innerHTML || "";
+  }
+  root.querySelector(".flip-coinflip-slot").innerHTML = html.coinflip;
+  if (!searchFocused) root.querySelector(".flip-picker-slot").innerHTML = renderFlipPicker();
+  if (!spinningOverlay) root.querySelector(".flip-overlay-slot").innerHTML = renderFlipOverlay();
+}
+
+function tickFlip() {
+  if (activeView() !== "flip" || !flip.data || flip.spin) return;
+  const node = document.querySelector("[data-flip-countdown]");
+  const left = flip.data.jackpot.endsAt - flipNow();
+  if (node) node.textContent = formatCountdown(Math.max(0, left));
+  if (left <= 0 && !flip.waitingSettle) {
+    flip.waitingSettle = true;
+    window.setTimeout(() => {
+      flip.waitingSettle = false;
+      refreshFlip();
+    }, 1200);
+  }
+}
+
+function openFlipPicker(mode, gameId = "") {
+  flip.picker = { mode, gameId, uids: [], query: "", max: mode === "jackpot" ? FLIP_JACKPOT_MAX - ((flip.data?.jackpot.entries || []).find((entry) => entry.pid === flipMe())?.cards.length || 0) : FLIP_MAX_CARDS, error: "" };
+  renderFlip();
+}
+
+async function confirmFlipPicker() {
+  const picker = flip.picker;
+  if (!picker || flip.busy) return;
+  const items = picker.uids.map((uid) => findInventoryItem(uid)).filter((item) => item && !isItemLocked(item.uid));
+  if (!items.length) return;
+  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: Math.round(itemFinalValue(item) * 100) / 100 }));
+  // Les cartes quittent l'inventaire tout de suite (elles sont "sur la table"); rendues si le serveur refuse.
+  const byCard = new Map();
+  items.forEach((item) => {
+    if (!byCard.has(item.card.id)) byCard.set(item.card.id, new Set());
+    byCard.get(item.card.id).add(item.uid);
+  });
+  byCard.forEach((uids, cardId) => removeItemsByUid(state.binder.get(cardId), uids));
+  flushSave();
+  flip.busy = true;
+  renderFlip();
+  const action = picker.mode === "jackpot" ? "jackpot" : picker.mode === "join" ? "join" : "create";
+  try {
+    const result = await flipRequest(action, { name: playerName(), cards, id: picker.gameId || undefined });
+    flip.busy = false;
+    flip.picker = null;
+    refreshHeavyViews({ skipSelectedCollection: true });
+    if (action === "join" && result.game) {
+      flip.seenGames.add(result.game.id);
+      await refreshFlip();
+      openFlipResult(result.game);
+      return;
+    }
+    showToast(action === "jackpot" ? "<strong>Jackpot</strong><span>Tes cartes sont dans la roue. Bonne chance !</span>" : "<strong>Coinflip créé</strong><span>En attente d'un adversaire.</span>");
+    await refreshFlip();
+  } catch (error) {
+    items.forEach((item) => addToBinder({ card: item.card, psa: psaById(item.psa).id, finish: item.finish || "normal" }));
+    flushSave();
+    flip.busy = false;
+    picker.error = error.message;
+    picker.uids = [];
+    renderFlip();
+    refreshFlip();
+  }
+}
+
+async function cancelFlipGame(id) {
+  try {
+    await flipRequest("cancel", { id });
+    showToast("<strong>Partie annulée</strong><span>Tes cartes reviennent dans ton inventaire.</span>");
+    pullFlipMail();
+  } catch (error) {
+    showToast(`<strong>Coinflip</strong><span>${escapeAttr(error.message)}</span>`);
+  }
+  refreshFlip();
+}
+
+function setupFlip() {
+  const view = document.querySelector(".flip-view");
+  if (!view) return;
+  view.addEventListener("click", (event) => {
+    const target = event.target;
+    const open = target.closest("[data-flip-open]");
+    if (open && !open.disabled) return openFlipPicker(open.dataset.flipOpen);
+    const join = target.closest("[data-flip-join]");
+    if (join) return openFlipPicker("join", join.dataset.flipJoin);
+    const cancel = target.closest("[data-flip-cancel]");
+    if (cancel) return cancelFlipGame(cancel.dataset.flipCancel);
+    const replay = target.closest("[data-flip-replay]");
+    if (replay) {
+      const game = flip.data?.recent.find((entry) => entry.id === replay.dataset.flipReplay);
+      if (game) openFlipResult(game);
+      return;
+    }
+    if (target.closest("[data-flip-overlay-close]") || target.matches("[data-flip-overlay]")) {
+      if (flip.overlay?.landed || target.closest("[data-flip-overlay-close]")) {
+        flip.overlay = null;
+        renderFlip();
+      }
+      return;
+    }
+    if (target.closest("[data-flip-close]") || target.matches("[data-flip-picker]")) {
+      flip.picker = null;
+      renderFlip();
+      return;
+    }
+    const pick = target.closest("[data-flip-pick]");
+    if (pick && flip.picker) {
+      const uid = pick.dataset.flipPick;
+      const list = flip.picker.uids;
+      if (list.includes(uid)) flip.picker.uids = list.filter((entry) => entry !== uid);
+      else if (list.length < flip.picker.max) list.push(uid);
+      else flip.picker.error = `Maximum ${flip.picker.max} carte${flip.picker.max > 1 ? "s" : ""}.`;
+      const slot = view.querySelector(".flip-picker-slot");
+      const scroll = slot?.querySelector(".flip-pick-grid")?.scrollTop || 0;
+      if (slot) slot.innerHTML = renderFlipPicker();
+      const grid = slot?.querySelector(".flip-pick-grid");
+      if (grid) grid.scrollTop = scroll;
+      flip.picker.error = "";
+      return;
+    }
+    if (target.closest("[data-flip-confirm]")) confirmFlipPicker();
+  });
+  let timer = 0;
+  view.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-flip-search]") || !flip.picker) return;
+    flip.picker.query = event.target.value;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const grid = view.querySelector(".flip-pick-grid");
+      const fresh = document.createElement("div");
+      fresh.innerHTML = renderFlipPicker();
+      if (grid) grid.innerHTML = fresh.querySelector(".flip-pick-grid")?.innerHTML || "";
+    }, 180);
+  });
+  flip.pollTimer = window.setInterval(() => {
+    if (activeView() === "flip" && !document.hidden) refreshFlip();
+  }, 2500);
+  flip.tickTimer = window.setInterval(tickFlip, 500);
+  // Hors de l'onglet: on surveille quand meme ses parties de temps en temps (resultats + courrier).
+  window.setInterval(() => {
+    if (activeView() !== "flip" && !document.hidden && flip.primed) refreshFlip();
+  }, 20000);
+}
+
 /* ---------- Top marche + wishlist ---------- */
 const TOP_LIMIT = 50;
 let topCache = null;
@@ -7654,6 +8215,14 @@ async function applyAhMine(data) {
         delete ah.paid[mail.listing];
       }
       notes.push(`<b>Surenchéri</b> sur ${escapeAttr(name)} ${grade} • ${creditMoney(mail.gold)} remboursés`);
+    } else if (mail.kind === "flip") {
+      (Array.isArray(mail.cards) ? mail.cards : []).forEach((entry) => {
+        const won = state.cardsById.get(entry?.cardId);
+        if (won) addToBinder({ card: won, psa: psaById(entry.psa).id, finish: entry.finish === "reverse" ? "reverse" : "normal" });
+      });
+      notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "Cartes reçues")}`);
+    } else if (mail.kind === "flipinfo") {
+      notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "")}`);
     } else if (mail.kind === "expired" || mail.kind === "cancelled") {
       if (card) addToBinder({ card, psa: psaById(mail.psa).id, finish: mail.finish });
       notes.push(`<b>${mail.kind === "expired" ? "Invendu" : "Annulé"}</b> ${escapeAttr(name)} ${grade} • rendu dans ton inventaire`);
@@ -8597,6 +9166,7 @@ setupPerfMode();
 setupParis();
 setupShop();
 setupTop();
+setupFlip();
 
 init().catch((error) => {
   console.error(error);
