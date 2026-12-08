@@ -1,6 +1,6 @@
 // Cache versionne: les fichiers du jeu sont servis depuis le cache (instantane),
 // puis mis a jour en arriere-plan. Les donnees (5 Mo) ne sont plus retelechargees a chaque visite.
-const CACHE_VERSION = "tcg-evolutions-v26";
+const CACHE_VERSION = "tcg-evolutions-v27";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const IMAGE_CACHE = "tcg-evolutions-images-v1";
 const IMAGE_CACHE_LIMIT = 1500;

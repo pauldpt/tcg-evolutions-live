@@ -306,8 +306,7 @@ const state = {
   incubatorSlots: 4,
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
-  combatBets: [],
-  combatSlip: null,
+  parisBets: [],
   lastConnection: Date.now(),
   lastIncomeAt: Date.now(),
   lastFreeBoosterAt: 0,
@@ -906,7 +905,10 @@ function renderActiveView(view = activeView()) {
   if (view === "achievements") renderAchievements({ force: true });
   if (view === "sets") renderCollections();
   if (view === "casino") renderCasino();
-  if (view === "combat") renderCombat();
+  if (view === "paris") {
+    renderParis();
+    fetchParis();
+  }
 }
 
 function renderPlayer() {
@@ -3833,7 +3835,7 @@ function startPackReveal(pack) {
   ui.revealStage.innerHTML = renderPackOpening(pack, false);
 }
 
-function revealNextFullScreen() {
+function revealNextFullScreen(options = {}) {
   // Le walkout ne se saute pas: les clics sont ignores tant que la carte n'est pas arrivee.
   if (state.walkoutPlaying) return;
   if (state.packOpeningBusy) return;
@@ -3865,6 +3867,7 @@ function revealNextFullScreen() {
   }
 
   if (state.summaryMode) {
+    if (state.packSession?.shown && !options.fromButton) return;
     if (state.pendingPacks.length) {
       startPackReveal(state.pendingPacks.shift());
       return;
@@ -5475,7 +5478,7 @@ function flushSave() {
     sleeves: state.sleeves,
     incubatorSlots: state.incubatorSlots,
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
-    combatBets: state.combatBets,
+    parisBets: state.parisBets,
     lastConnection: Date.now(),
     lastIncomeAt: state.lastIncomeAt,
     lastFreeBoosterAt: state.lastFreeBoosterAt,
@@ -5548,9 +5551,14 @@ function loadSave() {
       }
     }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
-    state.combatBets = Array.isArray(save.combatBets)
-      ? save.combatBets.filter((bet) => bet && Number.isFinite(bet.slot) && ["a", "b", "draw"].includes(bet.pick) && bet.stake > 0 && bet.odds > 1).slice(-50)
+    state.parisBets = Array.isArray(save.parisBets)
+      ? save.parisBets.filter((bet) => bet && Number.isFinite(bet.fixtureId) && ["home", "away", "draw"].includes(bet.pick) && bet.stake > 0 && bet.odds > 1).slice(-60)
       : [];
+    // L'ancien onglet Combats a disparu: les paris encore en attente sont rembourses.
+    const combatRefund = Array.isArray(save.combatBets)
+      ? save.combatBets.filter((bet) => bet?.status === "open").reduce((sum, bet) => sum + (Number(bet.stake) || 0), 0)
+      : 0;
+    if (combatRefund > 0) state.coins = Math.round((state.coins + combatRefund) * 100) / 100;
     state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
     state.rewardedLevel = Math.max(Number(save.rewardedLevel) || 1, state.level);
     state.prestige = Math.max(0, Math.min(MAX_PRESTIGE, Number(save.prestige) || 0));
@@ -5637,8 +5645,7 @@ function clearSession() {
   state.economyUpgradeLevels = new Map();
   state.sleeves = normalizeSleeves([]);
   state.sleeveLifetimeEarned = 0;
-  state.combatBets = [];
-  state.combatSlip = null;
+  state.parisBets = [];
   state.profileAvatar = "letter";
   state.lastConnection = Date.now();
   state.lastIncomeAt = Date.now();
@@ -6319,491 +6326,363 @@ function setupCasino() {
 
 setupCasino();
 
-/* ---------- Combats (paris sur des combats de dresseurs simules) ---------- */
-// Le programme est le meme pour tout le monde: chaque combat est tire d'une graine qui ne depend
-// que de son creneau de 5 minutes. Les cotes sont fixes (elles ne bougent pas avec les mises).
-const COMBAT_SLOT_MS = 5 * 60 * 1000;
-const COMBAT_LIVE_MS = 75 * 1000;
-const COMBAT_MARGIN = 1.07;
-const COMBAT_UPCOMING = 8;
-const COMBAT_SALT = "tcg-evo-arena-v1";
+/* ---------- Paris (vrais matchs de foot, cotes reelles) ---------- */
+// Les matchs et cotes viennent de /api/football (API-Football, cache serveur d'une heure).
+// Paris d'avant-match uniquement: ils ferment au coup d'envoi et se reglent au resultat final (90 min).
+const PARIS_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
+  ? "https://tcg-evolutions.vercel.app/api/football"
+  : "/api/football";
+const PARIS_POLL_MS = 10 * 60 * 1000;
+const PARIS_CLOSE_BEFORE_MS = 60 * 1000;
+const PARIS_MAX_OPEN = 30;
 
-const COMBAT_SPRITE = [
-  "....KKKK....",
-  "...KCCCCK...",
-  "..KCCPPCCK..",
-  "..KCCkkCCK..",
-  "..KCCWWCCKK.",
-  "..KKKKKKKKKK",
-  "..KHSSSSHK..",
-  "..KSESSESK..",
-  "..KSSSSSSK..",
-  "...KSMMSK...",
-  "..KTTAATTK..",
-  ".KSTTAATTSK.",
-  ".KSKTTTTKSK.",
-  "...KLLLLK...",
-  "...KLKKLK...",
-  "..KBBK.KBBK."
-];
-
-const COMBAT_TRAINERS = [
-  { name: "Léon", title: "As du Feu", type: "Feu", rating: 88, cap: "#e8452c", hair: "#3b2416", skin: "#f2c29b", shirt: "#f08a24", accent: "#ffd23f", pants: "#2b2f45", shoes: "#1a1a1a" },
-  { name: "Maya", title: "Reine des Marées", type: "Eau", rating: 85, cap: "#2a7de1", hair: "#1d1d3a", skin: "#e9b48a", shirt: "#43b3e8", accent: "#ffffff", pants: "#25325c", shoes: "#3a3a3a" },
-  { name: "Inès", title: "Gardienne Sylve", type: "Plante", rating: 79, cap: "#3fae4a", hair: "#7a3e1d", skin: "#f5cfa8", shirt: "#7ccf5a", accent: "#2f6b2a", pants: "#4a3b2a", shoes: "#2a1d12" },
-  { name: "Hugo", title: "Foudre Vivante", type: "Électrique", rating: 82, cap: "#f5c518", hair: "#f0d27a", skin: "#f2c29b", shirt: "#2d2d2d", accent: "#f5c518", pants: "#3a3a52", shoes: "#111111" },
-  { name: "Noa", title: "Esprit Lunaire", type: "Psy", rating: 90, cap: "#9b59d0", hair: "#e3e3f0", skin: "#f0d0b8", shirt: "#6c3fa0", accent: "#ff7ad9", pants: "#2a2040", shoes: "#1a1430" },
-  { name: "Kenji", title: "Poing de Fer", type: "Combat", rating: 77, cap: "#c0392b", hair: "#111111", skin: "#d9a273", shirt: "#ffffff", accent: "#c0392b", pants: "#1f1f1f", shoes: "#3b2a1a" },
-  { name: "Zoé", title: "Ombre Furtive", type: "Obscurité", rating: 84, cap: "#2c2c3a", hair: "#b03060", skin: "#e8b896", shirt: "#3d3d55", accent: "#b03060", pants: "#141420", shoes: "#0a0a10" },
-  { name: "Rayan", title: "Cœur d'Acier", type: "Métal", rating: 74, cap: "#8a97a8", hair: "#2b1a10", skin: "#c68a5e", shirt: "#5d6b7d", accent: "#d0d8e2", pants: "#2e3440", shoes: "#1c1f26" },
-  { name: "Lina", title: "Dompteuse Draconique", type: "Dragon", rating: 93, cap: "#5b3fd6", hair: "#e05a2a", skin: "#f2c29b", shirt: "#2f2a80", accent: "#ffb43d", pants: "#1c1a40", shoes: "#2a1a10" },
-  { name: "Malo", title: "Brise Légère", type: "Incolore", rating: 68, cap: "#d8d2c4", hair: "#c48a3a", skin: "#f5d3b0", shirt: "#b8a98a", accent: "#ffffff", pants: "#5a5040", shoes: "#3a3226" },
-  { name: "Jade", title: "Fée des Brumes", type: "Fée", rating: 72, cap: "#f27fb8", hair: "#f7e6a8", skin: "#f8d9c0", shirt: "#ffb0d5", accent: "#ffffff", pants: "#8a4a7a", shoes: "#5a2a4a" },
-  { name: "Éli", title: "Vagabond", type: "Combat", rating: 65, cap: "#3d8b7a", hair: "#4a2a1a", skin: "#a8714a", shirt: "#e0a040", accent: "#3d8b7a", pants: "#3a2f28", shoes: "#20180f" }
-];
-
-const COMBAT_MOVES = {
-  Feu: ["Souffle Ardent", "Poing Brasier", "Vague de Chaleur"],
-  Eau: ["Torrent Glacé", "Jet Puissant", "Raz-de-Marée"],
-  Plante: ["Fouet Liane", "Tempête de Pétales", "Rayon Chlorophylle"],
-  "Électrique": ["Décharge", "Éclair Foudroyant", "Choc Statique"],
-  Psy: ["Onde Mentale", "Rayon Psychique", "Distorsion"],
-  Combat: ["Uppercut", "Balayage", "Poing Dynamique"],
-  "Obscurité": ["Morsure Sombre", "Coup Bas", "Nuit Noire"],
-  "Métal": ["Griffe Acier", "Tête de Fer", "Canon Métal"],
-  Dragon: ["Souffle Draconique", "Colère du Dragon", "Météore"],
-  Incolore: ["Charge", "Vive-Attaque", "Coup de Queue"],
-  "Fée": ["Éclat Lunaire", "Vent Féerique", "Baiser Charmeur"]
+const paris = {
+  data: null,
+  loading: false,
+  error: "",
+  day: 1,
+  league: "all",
+  slip: null,
+  fetchedAt: 0
 };
 
-function combatSeed(text) {
-  let h = 1779033703 ^ text.length;
-  for (let i = 0; i < text.length; i += 1) {
-    h = Math.imul(h ^ text.charCodeAt(i), 3432918353);
-    h = (h << 13) | (h >>> 19);
+async function fetchParis({ force = false } = {}) {
+  if (paris.loading) return;
+  if (!force && paris.data && Date.now() - paris.fetchedAt < PARIS_POLL_MS) return;
+  paris.loading = true;
+  try {
+    const response = await fetch(PARIS_API, { cache: "no-store" });
+    const data = await response.json();
+    paris.data = data;
+    paris.error = data.error || (response.ok ? "" : "Les matchs sont indisponibles pour le moment.");
+    paris.fetchedAt = Date.now();
+    settleParisBets();
+  } catch {
+    paris.error = "Impossible de charger les matchs (connexion ?).";
+  } finally {
+    paris.loading = false;
+    if (activeView() === "paris") renderParis();
   }
-  return () => {
-    h = Math.imul(h ^ (h >>> 16), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    h ^= h >>> 16;
-    return (h >>> 0) / 4294967296;
-  };
 }
 
-function combatSpriteSvg(trainer, flip = false) {
-  const colors = {
-    K: "#15131f", C: trainer.cap, P: "#ee3b3b", k: "#15131f", W: "#f4f4f4",
-    H: trainer.hair, S: trainer.skin, E: "#15131f", M: "#c0705a",
-    T: trainer.shirt, A: trainer.accent, L: trainer.pants, B: trainer.shoes
-  };
-  const rects = [];
-  COMBAT_SPRITE.forEach((row, y) => {
-    [...row].forEach((char, x) => {
-      if (char === ".") return;
-      rects.push(`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${colors[char]}"/>`);
-    });
-  });
-  return `<svg class="combat-sprite" viewBox="0 0 12 16" shape-rendering="crispEdges" aria-hidden="true"${flip ? ' style="transform:scaleX(-1)"' : ""}>${rects.join("")}</svg>`;
-}
-
-const combatTeamCache = new Map();
-function combatTeam(index) {
-  if (combatTeamCache.has(index)) return combatTeamCache.get(index);
-  if (!state.data?.cards) return ["Pokémon 1", "Pokémon 2", "Pokémon 3"];
-  const trainer = COMBAT_TRAINERS[index];
-  const rng = combatSeed(`${COMBAT_SALT}-team-${index}`);
-  const names = new Set();
-  (state.data?.cards || []).forEach((card) => {
-    if (card.category !== "Pokémon" || !(card.types || []).includes(trainer.type)) return;
-    const clean = String(card.name).replace(/\s*(VMAX|VSTAR|V-UNION|V|GX|EX|ex|-GX|-EX|δ|Lv\.X)\b.*$/u, "").replace(/^(Méga-|Mega |M )/u, "").replace(/[◇☆★♢◆]/gu, "").replace(/[-\s]+$/u, "").trim();
-    if (clean && clean.length <= 16 && !/[&]/.test(clean)) names.add(clean);
-  });
-  const pool = [...names].sort();
-  const team = [];
-  while (team.length < 3 && pool.length) team.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
-  while (team.length < 3) team.push(["Pyrolynx", "Aquarel", "Florabri"][team.length]);
-  combatTeamCache.set(index, team);
-  return team;
-}
-
-function combatOdds(p) {
-  return Math.max(1.05, Math.floor(100 / (p * COMBAT_MARGIN)) / 100);
-}
-
-const combatMatchCache = new Map();
-function combatMatch(slot) {
-  if (combatMatchCache.has(slot)) return combatMatchCache.get(slot);
-  const rng = combatSeed(`${COMBAT_SALT}-${slot}`);
-  const a = Math.floor(rng() * COMBAT_TRAINERS.length);
-  let b = Math.floor(rng() * (COMBAT_TRAINERS.length - 1));
-  if (b >= a) b += 1;
-  const formA = Math.round((rng() - 0.5) * 10);
-  const formB = Math.round((rng() - 0.5) * 10);
-  const ra = COMBAT_TRAINERS[a].rating + formA;
-  const rb = COMBAT_TRAINERS[b].rating + formB;
-  const diff = ra - rb;
-  const pDraw = 0.24 - Math.min(0.12, Math.abs(diff) * 0.004);
-  const pA = (1 - pDraw) / (1 + 10 ** (-diff / 22));
-  const pB = 1 - pDraw - pA;
-  const roll = rng();
-  const result = roll < pA ? "a" : roll < pA + pDraw ? "draw" : "b";
-  const match = {
-    slot, a, b, ra, rb, formA, formB,
-    kickoff: slot * COMBAT_SLOT_MS,
-    probs: { a: pA, draw: pDraw, b: pB },
-    odds: { a: combatOdds(pA), draw: combatOdds(pDraw), b: combatOdds(pB) },
-    result,
-    events: combatEvents(rng, a, b, result)
-  };
-  if (state.data?.cards) combatMatchCache.set(slot, match);
-  if (combatMatchCache.size > 60) combatMatchCache.delete(combatMatchCache.keys().next().value);
-  return match;
-}
-
-// Deroule du combat coherent avec le resultat tire: liste de K.O. espaces dans le temps.
-function combatEvents(rng, a, b, result) {
-  const teams = { a: combatTeam(a), b: combatTeam(b) };
-  const trainers = { a: COMBAT_TRAINERS[a], b: COMBAT_TRAINERS[b] };
-  let order;
-  if (result === "draw") {
-    order = combatShuffle(["a", "a", "b", "b"], rng);
-    order.push("both");
-  } else {
-    const loser = result === "a" ? "b" : "a";
-    const winner = result;
-    const winnerLosses = rng() < 0.3 ? 0 : rng() < 0.6 ? 1 : 2;
-    order = combatShuffle([...Array(winnerLosses).fill(winner), loser, loser], rng);
-    order.push(loser);
+function parisFixture(id) {
+  for (const day of paris.data?.days || []) {
+    const fixture = day.fixtures.find((item) => item.id === id);
+    if (fixture) return fixture;
   }
-  const down = { a: 0, b: 0 };
-  const events = [];
-  const step = (COMBAT_LIVE_MS - 9000) / order.length;
-  order.forEach((side, index) => {
-    const t = Math.round(3000 + step * index + rng() * step * 0.4);
-    const attackerSide = side === "a" ? "b" : side === "b" ? "a" : (rng() < 0.5 ? "a" : "b");
-    const attacker = trainers[attackerSide];
-    const moves = COMBAT_MOVES[attacker.type] || COMBAT_MOVES.Incolore;
-    const move = moves[Math.floor(rng() * moves.length)];
-    const attackerMon = teams[attackerSide][Math.min(2, down[attackerSide])];
-    events.push({ t, kind: "attack", side: attackerSide, text: `${attackerMon} utilise ${move} !` });
-    if (side === "both") {
-      down.a += 1;
-      down.b += 1;
-      events.push({ t: t + 2600, kind: "ko", side: "both", down: { ...down }, text: "Double K.O. ! Les deux derniers Pokémon tombent en même temps." });
-    } else {
-      const mon = teams[side][down[side]];
-      down[side] += 1;
-      events.push({ t: t + 2600, kind: "ko", side, down: { ...down }, text: `${mon} ${/^[AEIOUYÉÈÊÂÎÔ]/i.test(trainers[side].name) ? "d'" : "de "}${trainers[side].name} est K.O. !` });
-    }
-  });
-  return events;
+  return null;
 }
 
-function combatShuffle(list, rng) {
-  for (let i = list.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
+function parisOpen(fixture) {
+  return fixture && fixture.status === "NS" && fixture.odds && Date.now() < fixture.ts - PARIS_CLOSE_BEFORE_MS;
 }
 
-function combatCurrentSlot(now = Date.now()) {
-  return Math.floor(now / COMBAT_SLOT_MS);
+function parisPickLabel(bet) {
+  if (bet.pick === "draw") return "Match nul";
+  return `Victoire ${bet.pick === "home" ? bet.home : bet.away}`;
 }
 
-function combatPickLabel(match, pick) {
-  if (pick === "draw") return "Match nul";
-  return `Victoire ${COMBAT_TRAINERS[pick === "a" ? match.a : match.b].name}`;
+function parisOdd(value) {
+  return Number(value).toFixed(2).replace(".", ",");
 }
 
-function combatResultLabel(match) {
-  return match.result === "draw" ? "Match nul" : `Victoire de ${COMBAT_TRAINERS[match.result === "a" ? match.a : match.b].name}`;
+function parisTime(ts) {
+  return new Date(ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 
-function combatClock(ms) {
-  return new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+function parisAgo(ts) {
+  if (!ts) return "jamais";
+  const minutes = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (minutes < 1) return "à l'instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  return `il y a ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function combatCountdown(ms) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-function settleCombatBets(now = Date.now()) {
-  if (!Array.isArray(state.combatBets) || !state.combatBets.length) return;
+function settleParisBets() {
+  const results = paris.data?.results;
+  if (!results || !state.parisBets.length) return;
   let changed = false;
-  state.combatBets.forEach((bet) => {
+  state.parisBets.forEach((bet) => {
     if (bet.status !== "open") return;
-    const match = combatMatch(bet.slot);
-    if (now < match.kickoff + COMBAT_LIVE_MS) return;
+    const result = results[bet.fixtureId];
+    if (!result) return;
     changed = true;
-    if (match.result === bet.pick) {
+    bet.score = result.outcome === "void" ? "" : `${result.home}-${result.away}`;
+    if (result.outcome === "void") {
+      bet.status = "void";
+      bet.payout = bet.stake;
+      addCoins(bet.stake);
+      showToast(`<strong>Pari remboursé</strong><span>${escapeAttr(bet.home)} - ${escapeAttr(bet.away)} n'a pas eu lieu • +${creditMoney(bet.stake)}</span>`);
+    } else if (result.outcome === bet.pick) {
       bet.status = "won";
       bet.payout = Math.round(bet.stake * bet.odds * 100) / 100;
       addCoins(bet.payout);
-      showToast(`<strong>Pari gagné !</strong><span>${combatPickLabel(match, bet.pick)} • +${creditMoney(bet.payout)}</span>`, { kind: "income" });
+      showToast(`<strong>Pari gagné !</strong><span>${escapeAttr(bet.home)} ${bet.score} ${escapeAttr(bet.away)} • +${creditMoney(bet.payout)}</span>`, { kind: "income" });
     } else {
       bet.status = "lost";
       bet.payout = 0;
     }
   });
   if (!changed) return;
-  const open = state.combatBets.filter((bet) => bet.status === "open");
-  const done = state.combatBets.filter((bet) => bet.status !== "open").slice(-25);
-  state.combatBets = [...done, ...open];
+  const open = state.parisBets.filter((bet) => bet.status === "open");
+  const done = state.parisBets.filter((bet) => bet.status !== "open").slice(-30);
+  state.parisBets = [...done, ...open];
   renderPlayer();
   saveGame();
 }
 
-function placeCombatBet() {
-  const slip = state.combatSlip;
-  if (!slip) return;
-  const match = combatMatch(slip.slot);
-  if (Date.now() >= match.kickoff) {
-    showToast("<strong>Paris fermés</strong><span>Ce combat a déjà commencé.</span>");
-    state.combatSlip = null;
-    renderCombat();
+function placeParisBet() {
+  const slip = paris.slip;
+  const fixture = slip && parisFixture(slip.fixtureId);
+  if (!fixture) return;
+  if (!parisOpen(fixture)) {
+    showToast("<strong>Paris fermés</strong><span>Ce match a déjà commencé.</span>");
+    paris.slip = null;
+    renderParis();
     return;
   }
-  if (state.combatBets.filter((bet) => bet.status === "open").length >= 20) {
-    showToast("<strong>Trop de paris en cours</strong><span>Attends que certains combats se terminent.</span>");
+  if (state.parisBets.filter((bet) => bet.status === "open").length >= PARIS_MAX_OPEN) {
+    showToast(`<strong>Trop de paris en cours</strong><span>Maximum ${PARIS_MAX_OPEN} paris en attente.</span>`);
     return;
   }
-  const stake = takeBet("combatBet");
+  const stake = takeBet("parisBet");
   if (!stake) return;
-  state.combatBets.push({
-    id: `${slip.slot}-${slip.pick}-${Date.now().toString(36)}`,
-    slot: slip.slot,
+  const odds = fixture.odds[slip.pick];
+  const bet = {
+    id: `${fixture.id}-${slip.pick}-${Date.now().toString(36)}`,
+    fixtureId: fixture.id,
     pick: slip.pick,
     stake,
-    odds: match.odds[slip.pick],
+    odds,
+    home: fixture.home.name,
+    away: fixture.away.name,
+    league: fixture.league.name,
+    kickoff: fixture.ts,
     status: "open",
     payout: 0,
     at: Date.now()
-  });
-  showToast(`<strong>Pari placé</strong><span>${creditMoney(stake)} sur ${combatPickLabel(match, slip.pick)} @ ${match.odds[slip.pick].toFixed(2).replace(".", ",")}</span>`);
-  state.combatSlip = null;
+  };
+  state.parisBets.push(bet);
+  showToast(`<strong>Pari placé</strong><span>${creditMoney(stake)} sur ${escapeAttr(parisPickLabel(bet))} @ ${parisOdd(odds)}</span>`);
+  paris.slip = null;
   renderPlayer();
   saveGame();
-  renderCombat();
+  renderParis();
 }
 
-function combatOddsButtons(match, open) {
-  const pickClass = (pick) => (state.combatSlip?.slot === match.slot && state.combatSlip.pick === pick ? "is-picked" : "");
-  const button = (pick, label) => `
-    <button type="button" class="combat-odd ${pickClass(pick)}" data-combat-pick="${pick}" data-combat-slot="${match.slot}" ${open ? "" : "disabled"}>
-      <span>${label}</span><b>${match.odds[pick].toFixed(2).replace(".", ",")}</b>
-    </button>`;
-  return `<div class="combat-odds">${button("a", "1")}${button("draw", "N")}${button("b", "2")}</div>`;
+function parisCrest(team) {
+  const initials = escapeAttr(team.name.split(/\s+/).map((word) => word[0]).join("").slice(0, 3).toUpperCase());
+  return team.logo
+    ? `<span class="paris-crest"><img src="${escapeAttr(team.logo)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.textContent='${initials}'"></span>`
+    : `<span class="paris-crest is-text">${initials}</span>`;
 }
 
-function combatFighter(match, side) {
-  const index = side === "a" ? match.a : match.b;
-  const trainer = COMBAT_TRAINERS[index];
-  const form = side === "a" ? match.formA : match.formB;
-  return `
-    <div class="combat-fighter is-${side}">
-      <div class="combat-avatar" style="--tc:${trainer.cap}">${combatSpriteSvg(trainer, side === "b")}</div>
-      <strong>${trainer.name}</strong>
-      <small>${trainer.title} • ${trainer.type}</small>
-      <em>Puissance ${side === "a" ? match.ra : match.rb}${form ? ` (forme ${form > 0 ? "+" : ""}${form})` : ""}</em>
-    </div>`;
-}
-
-function renderCombatLive(now = Date.now()) {
-  const box = document.getElementById("combatLive");
-  if (!box) return;
-  const slot = combatCurrentSlot(now);
-  const match = combatMatch(slot);
-  const elapsed = now - match.kickoff;
-  const live = elapsed < COMBAT_LIVE_MS;
-  const shown = match.events.filter((event) => event.t <= elapsed);
-  const lastKo = [...shown].reverse().find((event) => event.kind === "ko");
-  const down = lastKo?.down || { a: 0, b: 0 };
-  const balls = (side) => {
-    const team = combatTeam(side === "a" ? match.a : match.b);
-    return `<div class="combat-balls">${team.map((mon, i) => `<i class="${i < down[side] ? "is-down" : ""}" title="${escapeAttr(mon)}"></i>`).join("")}</div>`;
-  };
-  const myBets = state.combatBets.filter((bet) => bet.slot === slot);
-  const next = combatMatch(slot + 1);
-  box.innerHTML = `
-    <div class="combat-live-head">
-      <span class="combat-live-tag ${live ? "is-live" : ""}">${live ? "EN DIRECT" : "TERMINÉ"}</span>
-      <span>${live ? `Combat de ${combatClock(match.kickoff)} • ${combatCountdown(COMBAT_LIVE_MS - elapsed)}` : `${combatResultLabel(match)} • prochain combat dans ${combatCountdown(next.kickoff - now)}`}</span>
-    </div>
-    <div class="combat-arena">
-      <div>${combatFighter(match, "a")}${balls("a")}</div>
-      <div class="combat-vs">
-        <b>VS</b>
-        ${live ? "" : `<span class="combat-result is-${match.result}">${combatResultLabel(match)}</span>`}
-      </div>
-      <div>${combatFighter(match, "b")}${balls("b")}</div>
-    </div>
-    <ol class="combat-log">
-      ${shown.length ? shown.slice(-5).reverse().map((event) => `<li class="is-${event.kind} side-${event.side}">${escapeAttr(event.text)}</li>`).join("") : `<li class="is-start">Les dresseurs envoient leur premier Pokémon...</li>`}
-    </ol>
-    ${myBets.length ? `<p class="combat-mybet">Tes paris sur ce combat : ${myBets.map((bet) => `${combatPickLabel(match, bet.pick)} (${creditMoney(bet.stake)})`).join(", ")}</p>` : ""}
-  `;
-}
-
-function renderCombat() {
-  const view = document.querySelector(".combat-view");
-  if (!view) return;
-  const now = Date.now();
-  settleCombatBets(now);
-  renderCombatLive(now);
-  const slot = combatCurrentSlot(now);
-  const balance = document.getElementById("combatBalance");
-  if (balance) balance.textContent = creditMoney(state.coins);
-  const schedule = document.getElementById("combatSchedule");
-  if (schedule) {
-    const rows = [];
-    for (let i = 1; i <= COMBAT_UPCOMING; i += 1) {
-      const match = combatMatch(slot + i);
-      const ta = COMBAT_TRAINERS[match.a];
-      const tb = COMBAT_TRAINERS[match.b];
-      rows.push(`
-        <article class="combat-row">
-          <div class="combat-row-time"><b>${combatClock(match.kickoff)}</b><small data-combat-countdown="${match.kickoff}">dans ${combatCountdown(match.kickoff - now)}</small></div>
-          <div class="combat-row-teams">
-            <span class="combat-mini">${combatSpriteSvg(ta)}<b>${ta.name}</b><small>${match.ra}</small></span>
-            <i>vs</i>
-            <span class="combat-mini">${combatSpriteSvg(tb, true)}<b>${tb.name}</b><small>${match.rb}</small></span>
-          </div>
-          ${combatOddsButtons(match, true)}
-        </article>`);
-    }
-    schedule.innerHTML = rows.join("");
-    schedule.dataset.slot = slot;
+function parisStatusCell(fixture) {
+  const scored = fixture.goals.home != null && fixture.goals.away != null;
+  if (["FT", "AET", "PEN"].includes(fixture.status)) return `<span class="paris-state is-done">Terminé</span>`;
+  if (["PST", "CANC", "ABD", "AWD", "WO"].includes(fixture.status)) return `<span class="paris-state is-void">${fixture.status === "PST" ? "Reporté" : "Annulé"}</span>`;
+  if (fixture.status !== "NS" && fixture.status !== "TBD") {
+    return `<span class="paris-state is-live">${fixture.status === "HT" ? "Mi-temps" : `${fixture.elapsed ?? ""}'`}</span>`;
   }
-  renderCombatSlip();
-  renderCombatBets();
-  renderCombatResults(slot, now);
+  void scored;
+  return `<span class="paris-state">${parisTime(fixture.ts)}</span>`;
 }
 
-function renderCombatSlip() {
-  const box = document.getElementById("combatSlip");
+function parisMatchRow(fixture) {
+  const open = parisOpen(fixture);
+  const scored = fixture.goals.home != null && fixture.goals.away != null;
+  const mine = state.parisBets.filter((bet) => bet.fixtureId === fixture.id);
+  const result = paris.data?.results?.[fixture.id];
+  const oddsCell = (pick, label) => {
+    const value = fixture.odds?.[pick];
+    const picked = paris.slip?.fixtureId === fixture.id && paris.slip.pick === pick;
+    const winner = result && result.outcome === pick;
+    return `<button type="button" class="paris-odd ${picked ? "is-picked" : ""} ${winner ? "is-winner" : ""}" data-paris-fixture="${fixture.id}" data-paris-pick="${pick}" ${open ? "" : "disabled"}>
+      <span>${label}</span><b>${value ? parisOdd(value) : "—"}</b>
+    </button>`;
+  };
+  return `
+    <article class="paris-match ${open ? "" : "is-closed"} ${mine.length ? "has-bet" : ""}">
+      <div class="paris-when">${parisStatusCell(fixture)}</div>
+      <div class="paris-teams">
+        <div class="paris-team">${parisCrest(fixture.home)}<b>${escapeAttr(fixture.home.name)}</b>${scored ? `<em>${fixture.goals.home}</em>` : ""}</div>
+        <div class="paris-team">${parisCrest(fixture.away)}<b>${escapeAttr(fixture.away.name)}</b>${scored ? `<em>${fixture.goals.away}</em>` : ""}</div>
+      </div>
+      <div class="paris-odds">${oddsCell("home", "1")}${oddsCell("draw", "N")}${oddsCell("away", "2")}</div>
+      ${mine.length ? `<span class="paris-mine" title="Tu as parié sur ce match">${icon("tag")}${mine.length}</span>` : ""}
+    </article>`;
+}
+
+function renderParis() {
+  const view = document.querySelector(".paris-view");
+  if (!view) return;
+  const balance = document.getElementById("parisBalance");
+  if (balance) balance.textContent = creditMoney(state.coins);
+  const data = paris.data;
+  const days = data?.days || [];
+  const status = document.getElementById("parisStatus");
+  if (status) {
+    status.innerHTML = data?.updatedAt
+      ? `<i class="paris-dot"></i>Cotes ${escapeAttr(data.bookmaker || "")} • mis à jour ${parisAgo(data.updatedAt)} • prochaine mise à jour vers ${parisTime(data.nextUpdate)}`
+      : paris.loading ? "Chargement des matchs..." : "";
+  }
+  const tabs = document.getElementById("parisDays");
+  if (tabs) {
+    tabs.innerHTML = days.map((day, index) => `
+      <button type="button" class="${index === paris.day ? "active" : ""}" data-paris-day="${index}">
+        ${day.label}<small>${day.fixtures.length}</small>
+      </button>`).join("");
+  }
+  const day = days[paris.day] || { fixtures: [] };
+  const leagues = new Map();
+  day.fixtures.forEach((fixture) => {
+    if (!leagues.has(fixture.league.id)) leagues.set(fixture.league.id, { ...fixture.league, fixtures: [] });
+    leagues.get(fixture.league.id).fixtures.push(fixture);
+  });
+  if (paris.league !== "all" && !leagues.has(Number(paris.league))) paris.league = "all";
+  const chips = document.getElementById("parisLeagues");
+  if (chips) {
+    chips.innerHTML = leagues.size > 1 ? [`<button type="button" class="${paris.league === "all" ? "active" : ""}" data-paris-league="all">Toutes</button>`]
+      .concat([...leagues.values()].map((league) => `
+        <button type="button" class="${String(league.id) === String(paris.league) ? "active" : ""}" data-paris-league="${league.id}">
+          ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : ""}${escapeAttr(league.name)}
+        </button>`)).join("") : "";
+  }
+  const list = document.getElementById("parisList");
+  if (list) {
+    const shown = [...leagues.values()].filter((league) => paris.league === "all" || String(league.id) === String(paris.league));
+    if (paris.error && !day.fixtures.length) {
+      list.innerHTML = `<div class="paris-empty">${icon("bolt")}<strong>Matchs indisponibles</strong><span>${escapeAttr(paris.error)}</span></div>`;
+    } else if (!data && paris.loading) {
+      list.innerHTML = `<div class="paris-empty"><strong>Chargement des matchs...</strong></div>`;
+    } else if (!shown.length) {
+      list.innerHTML = `<div class="paris-empty"><strong>Aucun match ${paris.day === 2 ? "demain" : paris.day === 0 ? "hier" : "aujourd'hui"}</strong><span>Dans les championnats suivis (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, coupes d'Europe...).</span></div>`;
+    } else {
+      list.innerHTML = shown.map((league) => `
+        <section class="paris-league">
+          <header>
+            ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : ""}
+            <strong>${escapeAttr(league.name)}</strong>
+            <small>${escapeAttr(league.country || "")}${league.round ? ` • ${escapeAttr(String(league.round).replace("Regular Season - ", "Journée "))}` : ""}</small>
+            <span class="paris-cols"><i>1</i><i>N</i><i>2</i></span>
+          </header>
+          ${league.fixtures.sort((a, b) => a.ts - b.ts).map(parisMatchRow).join("")}
+        </section>`).join("");
+    }
+  }
+  renderParisSlip();
+  renderParisBets();
+}
+
+function renderParisSlip() {
+  const box = document.getElementById("parisSlip");
   if (!box) return;
-  const slip = state.combatSlip;
-  if (!slip) {
-    box.innerHTML = `<p class="combat-empty">Clique sur une cote (1 = victoire du premier dresseur, N = match nul, 2 = victoire du second) pour préparer ton pari.</p>`;
+  const fixture = paris.slip && parisFixture(paris.slip.fixtureId);
+  if (!fixture || !parisOpen(fixture)) {
+    paris.slip = null;
+    box.innerHTML = `<p class="paris-hint">Clique sur une cote pour parier : <b>1</b> = victoire de l'équipe à domicile, <b>N</b> = match nul, <b>2</b> = victoire de l'équipe à l'extérieur. Le résultat compte à la fin du temps réglementaire (90 min).</p>`;
     return;
   }
-  const match = combatMatch(slip.slot);
-  const odds = match.odds[slip.pick];
-  const prev = document.getElementById("combatBet")?.value || "1";
+  const pick = paris.slip.pick;
+  const odds = fixture.odds[pick];
+  const prev = document.getElementById("parisBet")?.value || "1";
+  const label = pick === "draw" ? "Match nul" : `Victoire ${pick === "home" ? fixture.home.name : fixture.away.name}`;
   box.innerHTML = `
-    <div class="combat-slip-head">
-      <span>${combatClock(match.kickoff)} • ${COMBAT_TRAINERS[match.a].name} vs ${COMBAT_TRAINERS[match.b].name}</span>
-      <strong>${combatPickLabel(match, slip.pick)}</strong>
-      <b class="combat-slip-odds">@ ${odds.toFixed(2).replace(".", ",")}</b>
+    <div class="paris-ticket">
+      <span class="paris-ticket-league">${escapeAttr(fixture.league.name)} • ${new Date(fixture.ts).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} ${parisTime(fixture.ts)}</span>
+      <div class="paris-ticket-match">${parisCrest(fixture.home)}<b>${escapeAttr(fixture.home.name)}</b><i>vs</i><b>${escapeAttr(fixture.away.name)}</b>${parisCrest(fixture.away)}</div>
+      <div class="paris-ticket-pick"><strong>${escapeAttr(label)}</strong><b>${parisOdd(odds)}</b></div>
     </div>
     <div class="bet-box">
-      <label>Mise<input id="combatBet" type="text" inputmode="decimal" value="${escapeAttr(prev)}" autocomplete="off" /></label>
+      <label>Mise<input id="parisBet" type="text" inputmode="decimal" value="${escapeAttr(prev)}" autocomplete="off" /></label>
       <div class="bet-chips">
-        <button type="button" data-bet-target="combatBet" data-bet-adjust="half">½</button>
-        <button type="button" data-bet-target="combatBet" data-bet-adjust="double">x2</button>
-        <button type="button" data-bet-target="combatBet" data-bet-adjust="1">+1</button>
-        <button type="button" data-bet-target="combatBet" data-bet-adjust="10">+10</button>
-        <button type="button" data-bet-target="combatBet" data-bet-adjust="max">Max</button>
+        <button type="button" data-bet-target="parisBet" data-bet-adjust="half">½</button>
+        <button type="button" data-bet-target="parisBet" data-bet-adjust="double">x2</button>
+        <button type="button" data-bet-target="parisBet" data-bet-adjust="1">+1</button>
+        <button type="button" data-bet-target="parisBet" data-bet-adjust="10">+10</button>
+        <button type="button" data-bet-target="parisBet" data-bet-adjust="max">Max</button>
       </div>
     </div>
-    <p class="combat-gain">Gain possible : <b id="combatGain">${creditMoney(readBet("combatBet") * odds || 0)}</b></p>
-    <div class="combat-slip-actions">
-      <button type="button" class="ghost-button" data-combat-cancel>Annuler</button>
-      <button type="button" class="primary-button" data-combat-place>Parier</button>
+    <p class="paris-gain">Gain possible <b id="parisGain">${creditMoney((readBet("parisBet") || 0) * odds)}</b></p>
+    <div class="paris-slip-actions">
+      <button type="button" class="ghost-button" data-paris-cancel>Annuler</button>
+      <button type="button" class="primary-button" data-paris-place>Valider le pari</button>
     </div>
   `;
-  const gain = document.getElementById("combatGain");
-  if (gain) gain.textContent = creditMoney((readBet("combatBet") || 0) * odds);
+  const gain = document.getElementById("parisGain");
+  if (gain) gain.textContent = creditMoney((readBet("parisBet") || 0) * odds);
 }
 
-function renderCombatBets() {
-  const box = document.getElementById("combatBets");
+function renderParisBets() {
+  const box = document.getElementById("parisBets");
   if (!box) return;
-  const bets = [...state.combatBets].reverse().slice(0, 12);
-  box.innerHTML = bets.length ? bets.map((bet) => {
-    const match = combatMatch(bet.slot);
-    const status = bet.status === "open" ? (Date.now() >= match.kickoff ? "En direct" : "En attente") : bet.status === "won" ? `Gagné +${creditMoney(bet.payout)}` : "Perdu";
-    return `
-      <div class="combat-bet is-${bet.status}">
-        <span><b>${combatPickLabel(match, bet.pick)}</b><small>${combatClock(match.kickoff)} • ${COMBAT_TRAINERS[match.a].name} vs ${COMBAT_TRAINERS[match.b].name}</small></span>
-        <span class="combat-bet-num"><b>${creditMoney(bet.stake)} @ ${bet.odds.toFixed(2).replace(".", ",")}</b><small>${status}</small></span>
-      </div>`;
-  }).join("") : `<p class="combat-empty">Aucun pari pour l'instant.</p>`;
+  const bets = [...state.parisBets].reverse().slice(0, 15);
+  const statusText = (bet) => {
+    if (bet.status === "won") return `Gagné +${creditMoney(bet.payout)}`;
+    if (bet.status === "lost") return "Perdu";
+    if (bet.status === "void") return "Remboursé";
+    return Date.now() >= bet.kickoff ? "En cours" : `Le ${new Date(bet.kickoff).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${parisTime(bet.kickoff)}`;
+  };
+  box.innerHTML = bets.length ? bets.map((bet) => `
+    <div class="paris-bet is-${bet.status}">
+      <span>
+        <b>${escapeAttr(parisPickLabel(bet))}</b>
+        <small>${escapeAttr(bet.home)} ${bet.score ? `<em>${bet.score}</em>` : "-"} ${escapeAttr(bet.away)}</small>
+      </span>
+      <span class="paris-bet-num"><b>${creditMoney(bet.stake)} @ ${parisOdd(bet.odds)}</b><small>${statusText(bet)}</small></span>
+    </div>`).join("") : `<p class="paris-hint">Aucun pari pour l'instant.</p>`;
 }
 
-function renderCombatResults(slot, now) {
-  const box = document.getElementById("combatResults");
-  if (!box) return;
-  const rows = [];
-  for (let i = 0; i < 6; i += 1) {
-    const match = combatMatch(slot - i);
-    if (now < match.kickoff + COMBAT_LIVE_MS) continue;
-    rows.push(`
-      <div class="combat-res">
-        <small>${combatClock(match.kickoff)}</small>
-        <span class="${match.result === "a" ? "is-win" : ""}">${COMBAT_TRAINERS[match.a].name}</span>
-        <b>${match.result === "draw" ? "N" : match.result === "a" ? "1" : "2"}</b>
-        <span class="${match.result === "b" ? "is-win" : ""}">${COMBAT_TRAINERS[match.b].name}</span>
-        <em>@ ${match.odds[match.result].toFixed(2).replace(".", ",")}</em>
-      </div>`);
-  }
-  box.innerHTML = rows.join("") || `<p class="combat-empty">Pas encore de résultat.</p>`;
-}
-
-function setupCombat() {
-  const view = document.querySelector(".combat-view");
+function setupParis() {
+  const view = document.querySelector(".paris-view");
   if (!view) return;
-  if (!Array.isArray(state.combatBets)) state.combatBets = [];
   view.addEventListener("click", (event) => {
-    const odd = event.target.closest("[data-combat-pick]");
+    const day = event.target.closest("[data-paris-day]");
+    if (day) {
+      paris.day = Number(day.dataset.parisDay);
+      paris.league = "all";
+      renderParis();
+      return;
+    }
+    const league = event.target.closest("[data-paris-league]");
+    if (league) {
+      paris.league = league.dataset.parisLeague;
+      renderParis();
+      return;
+    }
+    const odd = event.target.closest("[data-paris-pick]");
     if (odd) {
-      state.combatSlip = { slot: Number(odd.dataset.combatSlot), pick: odd.dataset.combatPick };
-      renderCombat();
-      document.getElementById("combatSlip")?.scrollIntoView({ block: "nearest", behavior: isLowPerf() ? "auto" : "smooth" });
+      paris.slip = { fixtureId: Number(odd.dataset.parisFixture), pick: odd.dataset.parisPick };
+      renderParis();
+      if (window.matchMedia?.("(max-width: 1100px)").matches) document.getElementById("parisSlip")?.scrollIntoView({ block: "center", behavior: isLowPerf() ? "auto" : "smooth" });
       return;
     }
     const adjust = event.target.closest("[data-bet-adjust]");
     if (adjust) {
       adjustBet(adjust.dataset.betTarget, adjust.dataset.betAdjust);
-      renderCombatSlip();
+      renderParisSlip();
       return;
     }
-    if (event.target.closest("[data-combat-cancel]")) {
-      state.combatSlip = null;
-      renderCombat();
+    if (event.target.closest("[data-paris-cancel]")) {
+      paris.slip = null;
+      renderParis();
       return;
     }
-    if (event.target.closest("[data-combat-place]")) placeCombatBet();
+    if (event.target.closest("[data-paris-place]")) placeParisBet();
   });
   view.addEventListener("input", (event) => {
-    if (event.target.id !== "combatBet" || !state.combatSlip) return;
-    const gain = document.getElementById("combatGain");
-    const odds = combatMatch(state.combatSlip.slot).odds[state.combatSlip.pick];
-    if (gain) gain.textContent = creditMoney((readBet("combatBet") || 0) * odds);
+    if (event.target.id !== "parisBet" || !paris.slip) return;
+    const fixture = parisFixture(paris.slip.fixtureId);
+    const gain = document.getElementById("parisGain");
+    if (gain && fixture?.odds) gain.textContent = creditMoney((readBet("parisBet") || 0) * fixture.odds[paris.slip.pick]);
   });
-  let lastSlot = combatCurrentSlot();
+  // Reglement des paris meme hors de l'onglet: verification au lancement puis toutes les 10 minutes.
+  window.setTimeout(() => {
+    if (state.parisBets.some((bet) => bet.status === "open")) fetchParis();
+  }, 4000);
   window.setInterval(() => {
-    const now = Date.now();
-    settleCombatBets(now);
-    if (activeView() !== "combat") return;
-    const slot = combatCurrentSlot(now);
-    if (slot !== lastSlot) {
-      lastSlot = slot;
-      if (state.combatSlip && state.combatSlip.slot <= slot) state.combatSlip = null;
-      renderCombat();
-      return;
-    }
-    renderCombatLive(now);
-    document.querySelectorAll("[data-combat-countdown]").forEach((el) => {
-      el.textContent = `dans ${combatCountdown(Number(el.dataset.combatCountdown) - now)}`;
-    });
-    const balance = document.getElementById("combatBalance");
-    if (balance) balance.textContent = creditMoney(state.coins);
-  }, 1000);
+    if (activeView() === "paris" || state.parisBets.some((bet) => bet.status === "open" && Date.now() > bet.kickoff + 100 * 60000)) fetchParis();
+  }, PARIS_POLL_MS);
 }
 
 
@@ -8173,7 +8052,7 @@ ui.revealOverlay?.addEventListener("click", (event) => {
     sellSummaryPack();
     return;
   }
-  revealNextFullScreen();
+  revealNextFullScreen({ fromButton: Boolean(event.target.closest(".ps-next")) });
 });
 
 document.addEventListener("keydown", (event) => {
@@ -8227,7 +8106,7 @@ ui.clearSession?.addEventListener("click", () => {
 setupAhEvents();
 setupTilt();
 setupPerfMode();
-setupCombat();
+setupParis();
 
 init().catch((error) => {
   console.error(error);
