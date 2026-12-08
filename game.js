@@ -6659,8 +6659,9 @@ function renderCoinflipGames() {
 function flipPickerItems(query) {
   const locked = lockedItemUids();
   const q = normalize(query || "");
+  // Seulement les doublons (meme carte, meme PSA): on garde toujours au moins un exemplaire de chaque.
   return [...state.binder.values()]
-    .flatMap((entry) => sortedInventoryItems(entry))
+    .flatMap((entry) => sellableInventoryItems(entry))
     .filter((item) => itemFinalValue(item) > 0 && !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q) || normalize(item.card.setName || "").includes(q))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
@@ -6699,14 +6700,14 @@ function renderFlipPicker() {
           <div><strong>${title}</strong><small>${selected.length}/${picker.max} cartes • ${creditMoney(value)}</small></div>
           <button type="button" class="ghost-button" data-flip-close>Fermer</button>
         </header>
-        <p class="flip-rule">${rule}</p>
+        <p class="flip-rule">${rule}<br><small>Seuls tes doublons sont misables: tu gardes toujours un exemplaire de chaque carte.</small></p>
         <input type="search" class="flip-search" data-flip-search placeholder="Chercher une carte..." value="${escapeAttr(picker.query || "")}" autocomplete="off" />
         <div class="flip-pick-grid">${items.map((item) => `
           <button type="button" class="flip-pick ${picker.uids.includes(item.uid) ? "is-on" : ""}" data-flip-pick="${item.uid}">
             ${thumbImageTag(item.card)}
             <span>${escapeAttr(item.card.name)}</span>
             <small>${psaById(item.psa).label} • ${creditMoney(itemFinalValue(item))}</small>
-          </button>`).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}
+          </button>`).join("") || `<p class="flip-empty">Aucun doublon disponible. Seuls les doublons (même carte, même PSA) peuvent être misés.</p>`}
         </div>
         <footer>
           <span>${picker.error ? `<em class="flip-error">${escapeAttr(picker.error)}</em>` : ""}</span>
@@ -6820,7 +6821,8 @@ function openFlipPicker(mode, gameId = "") {
 async function confirmFlipPicker() {
   const picker = flip.picker;
   if (!picker || flip.busy) return;
-  const items = picker.uids.map((uid) => findInventoryItem(uid)).filter((item) => item && !isItemLocked(item.uid));
+  const items = picker.uids.map((uid) => findInventoryItem(uid))
+    .filter((item) => item && !isItemLocked(item.uid) && sellableInventoryItems(state.binder.get(item.card.id)).some((dup) => dup.uid === item.uid));
   if (!items.length) return;
   const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: Math.round(itemFinalValue(item) * 100) / 100 }));
   // Les cartes quittent l'inventaire tout de suite (elles sont "sur la table"); rendues si le serveur refuse.
