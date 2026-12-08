@@ -134,7 +134,7 @@ html body .toast {
 
 html body .sidebar {
   display: grid !important;
-  grid-template-rows: auto auto auto minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) !important;
   overflow: hidden !important;
 }
 
@@ -3134,3 +3134,234 @@ html.low-perf:not(#lp) *::before,
 html.low-perf:not(#lp) *::after,
 html.low-perf:not(#lp) img { filter: none !important; }
 html.low-perf:not(#lp) .dex-card.missing img { filter: grayscale(1) brightness(.6) opacity(.45) !important; }
+
+/* =====================================================================
+   Upgrade multi-cartes
+   ===================================================================== */
+html body .upgrade-card { position: relative !important; }
+.upg-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #fff;
+  font-style: normal;
+  font-size: .72rem;
+  font-weight: 850;
+  background: #0a84ff;
+  box-shadow: 0 0 0 2px rgba(11, 10, 26, .9);
+}
+html body .upg-thumb,
+html body .upg-cine-thumb { position: relative !important; }
+.upg-more {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 3;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-style: normal;
+  font-size: .78rem;
+  font-weight: 850;
+  background: linear-gradient(135deg, #0a84ff, #5e5ce6);
+  box-shadow: 0 0 0 2px rgba(11, 10, 26, .9);
+}
+
+/* =====================================================================
+   Resume total (ouverture x10)
+   ===================================================================== */
+.ps-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.ps-stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .04);
+}
+.ps-stats b { font-size: 1.05rem; color: var(--lg-ink); }
+.ps-stats span { font-size: .72rem; font-weight: 650; color: var(--lg-muted); }
+html body .pack-recap.is-session .ps-grid.is-top { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)) !important; }
+
+/* =====================================================================
+   Combats
+   ===================================================================== */
+html body .combat-view {
+  display: none;
+  gap: 14px;
+  align-content: start;
+  padding: 18px !important;
+  border-radius: 30px !important;
+  background: var(--lg-glass) !important;
+  border: 1px solid var(--lg-edge) !important;
+  box-shadow: var(--lg-shadow) !important;
+  color: var(--lg-ink) !important;
+  overflow-y: auto;
+  min-height: 0;
+}
+html body .combat-view.active { display: grid !important; }
+#combatBalance { color: var(--lg-green-ink) !important; }
+.combat-intro { margin: 0; font-size: .84rem; line-height: 1.5; color: var(--lg-muted); font-weight: 550; }
+.combat-view h3 { margin: 0 0 10px; font-size: .95rem; color: var(--lg-ink); }
+
+.combat-live {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background:
+    radial-gradient(60% 90% at 50% 120%, rgba(94, 92, 230, .35), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 2px, transparent 2px 40px),
+    linear-gradient(180deg, #1a1838, #121027);
+}
+.combat-live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: .82rem; font-weight: 650; color: var(--lg-muted); }
+.combat-live-tag { padding: 4px 9px; border-radius: 8px; font-size: .7rem; font-weight: 850; letter-spacing: .06em; color: #fff; background: rgba(255, 255, 255, .14); }
+.combat-live-tag.is-live { background: #ff3b30; animation: incFull .8s ease-in-out infinite alternate; }
+
+.combat-arena { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.combat-arena > div:first-child,
+.combat-arena > div:last-child { display: grid; justify-items: center; gap: 8px; }
+.combat-fighter { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.combat-fighter strong { font-size: 1.05rem; }
+.combat-fighter small { font-size: .74rem; color: var(--lg-muted); font-weight: 650; }
+.combat-fighter em { font-style: normal; font-size: .72rem; color: #ffd60a; font-weight: 700; }
+.combat-avatar {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 104px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  border: 2px solid color-mix(in srgb, var(--tc) 70%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--tc) 30%, transparent) 0 48%, #15131f 48% 52%, rgba(255, 255, 255, .06) 52%);
+}
+.combat-sprite { width: 60px; height: 80px; image-rendering: pixelated; }
+.combat-vs { display: grid; justify-items: center; gap: 8px; }
+.combat-vs b {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #15131f;
+  background: linear-gradient(180deg, #ee3b3b 0 46%, #15131f 46% 54%, #f4f4f4 54%);
+  box-shadow: inset 0 0 0 3px #15131f;
+  text-shadow: 0 0 4px #fff;
+}
+.combat-result { padding: 5px 10px; border-radius: 10px; font-size: .78rem; font-weight: 800; text-align: center; background: rgba(48, 209, 88, .18); color: #7dffa0; }
+.combat-result.is-draw { background: rgba(255, 214, 10, .16); color: #ffe066; }
+.combat-balls { display: flex; gap: 5px; }
+.combat-balls i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ee3b3b 0 44%, #15131f 44% 56%, #f4f4f4 56%);
+  box-shadow: inset 0 0 0 1.5px #15131f;
+}
+.combat-balls i.is-down { opacity: .25; filter: grayscale(1); }
+.combat-log { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.combat-log li { padding: 7px 10px; border-radius: 10px; font-size: .8rem; font-weight: 600; color: var(--lg-muted); background: rgba(0, 0, 0, .25); }
+.combat-log li:first-child { color: var(--lg-ink); background: rgba(255, 255, 255, .07); }
+.combat-log li.is-ko { color: #ffb3ad; }
+.combat-log li.is-ko:first-child { color: #ff8a80; }
+.combat-mybet { margin: 0; font-size: .78rem; font-weight: 650; color: #64d2ff; }
+
+.combat-columns { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+.combat-board,
+.combat-card { padding: 14px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .035); }
+.combat-side { display: grid; gap: 14px; }
+.combat-board-head,
+.combat-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 210px; align-items: center; gap: 10px; }
+.combat-board-head { padding: 0 10px 6px; font-size: .7rem; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; color: var(--lg-muted); }
+.combat-odds-head { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+.combat-odds-head i { font-style: normal; }
+.combat-schedule { display: grid; gap: 6px; }
+.combat-row { padding: 8px 10px; border-radius: 14px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .05); }
+.combat-row-time { display: grid; }
+.combat-row-time b { font-size: .92rem; }
+.combat-row-time small { font-size: .68rem; color: var(--lg-muted); font-weight: 650; }
+.combat-row-teams { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.combat-row-teams > i { font-style: normal; font-size: .72rem; color: var(--lg-muted); font-weight: 700; }
+.combat-mini { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.combat-mini .combat-sprite { width: 18px; height: 24px; flex: none; }
+.combat-mini b { font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-mini small { font-size: .66rem; color: #ffd60a; font-weight: 750; }
+.combat-odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+html body .combat-odd {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 11px;
+  color: var(--lg-ink);
+  font: inherit;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .06);
+}
+html body .combat-odd span { font-size: .62rem; font-weight: 750; color: var(--lg-muted); }
+html body .combat-odd b { font-size: .9rem; font-weight: 850; color: #ffd60a; }
+html body .combat-odd:hover { background: rgba(255, 255, 255, .12); }
+html body .combat-odd.is-picked { border-color: #0a84ff; background: rgba(10, 132, 255, .28); }
+html body .combat-odd.is-picked b { color: #fff; }
+
+.combat-empty { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--lg-muted); font-weight: 550; }
+.combat-slip { display: grid; gap: 10px; }
+.combat-slip-head { display: grid; gap: 2px; }
+.combat-slip-head span { font-size: .74rem; color: var(--lg-muted); font-weight: 650; }
+.combat-slip-head strong { font-size: 1rem; }
+.combat-slip-odds { color: #ffd60a; font-size: .9rem; }
+.combat-gain { margin: 0; font-size: .84rem; color: var(--lg-muted); font-weight: 650; }
+.combat-gain b { color: var(--lg-green-ink); }
+.combat-slip-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.combat-slip-actions button { min-height: 44px !important; }
+.combat-bets,
+.combat-results { display: grid; gap: 6px; }
+.combat-bet { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .22); border-left: 3px solid #8e8e93; }
+.combat-bet.is-open { border-left-color: #0a84ff; }
+.combat-bet.is-won { border-left-color: #30d158; }
+.combat-bet.is-lost { border-left-color: #ff453a; opacity: .75; }
+.combat-bet span { display: grid; min-width: 0; }
+.combat-bet b { font-size: .8rem; }
+.combat-bet small { font-size: .68rem; color: var(--lg-muted); font-weight: 650; }
+.combat-bet-num { text-align: right; }
+.combat-bet.is-won .combat-bet-num small { color: #7dffa0; }
+.combat-res { display: grid; grid-template-columns: 40px 1fr 22px 1fr auto; gap: 6px; align-items: center; padding: 6px 8px; border-radius: 10px; font-size: .78rem; background: rgba(0, 0, 0, .2); }
+.combat-res small { color: var(--lg-muted); font-weight: 650; }
+.combat-res span { color: var(--lg-muted); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-res span.is-win { color: var(--lg-ink); font-weight: 800; }
+.combat-res b { text-align: center; color: #ffd60a; }
+.combat-res em { font-style: normal; font-size: .7rem; color: var(--lg-muted); }
+
+@media (max-width: 1100px) {
+  .combat-columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .combat-board-head { display: none; }
+  .combat-row { grid-template-columns: 1fr; }
+  .combat-avatar { width: 72px; height: 80px; }
+  .combat-sprite { width: 45px; height: 60px; }
+}
+
+/* Beaucoup d'incubateurs: la page doit defiler. */
+html body .sleeve-view.view-panel.active {
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  min-height: 0 !important;
+}
+html body .pack-recap.is-session { width: min(94vw, 980px) !important; max-width: 980px !important; }
+html body .pack-recap.is-session .ps-grid.is-top { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)) !important; }

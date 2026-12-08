@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261208a" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261208a" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261208b" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261208b" />
   </head>
   <body>
     <main class="app-shell">
@@ -43,6 +43,7 @@
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
           <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
+          <button class="tab-button combat-tab-button" type="button" data-view="combat">Combats</button>
           <button class="tab-button" type="button" data-view="history">Historique</button>
         </nav>
       </aside>
@@ -345,6 +346,37 @@
         <p class="casino-note">Jeu avec la monnaie du jeu uniquement, sans argent réel.</p>
       </section>
 
+      <section class="combat-view view-panel" data-panel="combat">
+        <header class="view-header">
+          <span>Combats</span>
+          <strong id="combatBalance">0,00 €</strong>
+        </header>
+        <p class="combat-intro">Un combat de dresseurs toutes les 5 minutes, simulé selon la puissance et la forme de chacun. Parie sur la victoire de l'un (1), le match nul (N) ou la victoire de l'autre (2). Les cotes sont fixées à l'avance et ne bougent pas avec les mises.</p>
+        <div id="combatLive" class="combat-live"></div>
+        <div class="combat-columns">
+          <section class="combat-board">
+            <h3>Combats programmés</h3>
+            <div class="combat-board-head"><span>Heure</span><span>Dresseurs</span><span class="combat-odds-head"><i>1</i><i>N</i><i>2</i></span></div>
+            <div id="combatSchedule" class="combat-schedule"></div>
+          </section>
+          <aside class="combat-side">
+            <section class="combat-card">
+              <h3>Ton pari</h3>
+              <div id="combatSlip" class="combat-slip"></div>
+            </section>
+            <section class="combat-card">
+              <h3>Mes paris</h3>
+              <div id="combatBets" class="combat-bets"></div>
+            </section>
+            <section class="combat-card">
+              <h3>Derniers résultats</h3>
+              <div id="combatResults" class="combat-results"></div>
+            </section>
+          </aside>
+        </div>
+        <p class="casino-note">Paris avec la monnaie du jeu uniquement, sans argent réel.</p>
+      </section>
+
       <section class="prestige-view view-panel" data-panel="prestige" hidden>
         <header class="view-header">
           <span>Prestige</span>
@@ -500,6 +532,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261208a" defer></script>
+    <script src="game.js?v=glass-20261208b" defer></script>
   </body>
 </html>

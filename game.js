@@ -26,7 +26,7 @@ const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
 const INCUBATOR_UNLOCK_GROWTH = 1.6;
 const SLEEVE_LEVEL_STEP = 0.5;
-const SLEEVE_UPGRADE_COST_RATE = 0.15;
+const SLEEVE_UPGRADE_BASE_COST = 20;
 const OFFLINE_CAP_HOURS = 24;
 const INCOME_TICK_MS = 1000;
 const SAVE_DEBOUNCE_MS = 400;
@@ -294,7 +294,7 @@ const state = {
   tradeFilter: "",
   upgradeFilter: "",
   upgradeMultiplier: 1.5,
-  upgradeSourceUid: "",
+  upgradeSourceUids: [],
   upgradeTargetId: "",
   upgradeAnimating: false,
   upgradeMessage: "",
@@ -306,6 +306,8 @@ const state = {
   incubatorSlots: 4,
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
+  combatBets: [],
+  combatSlip: null,
   lastConnection: Date.now(),
   lastIncomeAt: Date.now(),
   lastFreeBoosterAt: 0,
@@ -412,6 +414,7 @@ const state = {
   suspenseClicksRemaining: 0,
   suspenseClicksTotal: 0,
   pendingPacks: [],
+  packSession: null,
   summaryMode: false,
   profileAvatar: "letter",
   crashRunning: false,
@@ -903,6 +906,7 @@ function renderActiveView(view = activeView()) {
   if (view === "achievements") renderAchievements({ force: true });
   if (view === "sets") renderCollections();
   if (view === "casino") renderCasino();
+  if (view === "combat") renderCombat();
 }
 
 function renderPlayer() {
@@ -2256,9 +2260,11 @@ function renderTrade() {
 function renderUpgrade() {
   if (!ui.upgradeSourceGrid || !ui.upgradeTargetGrid) return;
   const sourceItems = upgradeSourceEntries();
-  const sourceItem = sourceItems.find((item) => item.uid === state.upgradeSourceUid) || sourceItems[0] || null;
+  const selectedItems = upgradeSelection(sourceItems);
+  const sourceItem = combinedUpgradeSource(selectedItems);
   const sourceCard = sourceItem?.card || null;
-  if (sourceItem && sourceItem.uid !== state.upgradeSourceUid) state.upgradeSourceUid = sourceItem.uid;
+  const selectedSet = new Set(state.upgradeSourceUids);
+  const extraCount = selectedItems.length - 1;
   const targets = sourceItem ? upgradeTargetCandidates(sourceItem) : [];
   const targetCard = state.cardsById.get(state.upgradeTargetId);
   if (!targetCard || !targets.some((card) => card.id === targetCard.id)) {
@@ -2272,11 +2278,12 @@ function renderUpgrade() {
   });
   if (ui.upgradeStatus) {
     ui.upgradeStatus.textContent = state.upgradeMessage || (sourceItem
-      ? `${psaLabel(sourceItem)} • cible ${money(itemFinalValue(sourceItem) * state.upgradeMultiplier)} • chance ${formatPercent(chance)}`
+      ? `${selectedItems.length > 1 ? `${selectedItems.length} cartes • ` : ""}${money(upgradeSourceValue(sourceItem))} • cible ${money(upgradeSourceValue(sourceItem) * state.upgradeMultiplier)} • chance ${formatPercent(chance)}`
       : "Choisis une carte à upgrader");
   }
   ui.upgradeSourceGrid.innerHTML = sourceItems.length ? sourceItems.map((item) => `
-    <button class="upgrade-card ${item.uid === state.upgradeSourceUid ? "selected" : ""}" type="button" data-upgrade-source="${item.uid}">
+    <button class="upgrade-card ${selectedSet.has(item.uid) ? "selected" : ""}" type="button" data-upgrade-source="${item.uid}">
+      ${selectedSet.has(item.uid) ? `<i class="upg-check">${state.upgradeSourceUids.indexOf(item.uid) + 1}</i>` : ""}
       ${thumbImageTag(item.card)}
       <strong>${item.card.name}</strong>
       <span>${psaLabel(item)} • ${money(itemFinalValue(item), item.card.currency)}</span>
@@ -2297,10 +2304,10 @@ function renderUpgrade() {
     ui.upgradePreview.innerHTML = sourceItem ? `
       <div class="upg-pair">
         <article class="upg-slot is-source">
-          <span class="upg-tag">Tu sacrifies</span>
-          <div class="upg-thumb ${psaVisualClass(sourceItem)}">${thumbImageTag(sourceItem.card)}</div>
-          <strong>${sourceItem.card.name}</strong>
-          <small>${psaLabel(sourceItem)} • ${money(itemFinalValue(sourceItem), sourceItem.card.currency)}</small>
+          <span class="upg-tag">Tu sacrifies${extraCount ? ` ${selectedItems.length} cartes` : ""}</span>
+          <div class="upg-thumb ${psaVisualClass(sourceItem)}">${thumbImageTag(sourceItem.card)}${extraCount ? `<em class="upg-more">+${extraCount}</em>` : ""}</div>
+          <strong>${extraCount ? `${sourceItem.card.name} + ${extraCount}` : sourceItem.card.name}</strong>
+          <small>${extraCount ? "Total" : psaLabel(sourceItem)} • ${money(upgradeSourceValue(sourceItem), sourceItem.card.currency)}</small>
         </article>
         <div class="upg-arrow"><b>x${state.upgradeMultiplier}</b>${icon("chart")}</div>
         <article class="upg-slot is-target ${selectedTarget ? "" : "is-empty"}">
@@ -2316,7 +2323,7 @@ function renderUpgrade() {
           <span>de réussite</span>
         </div>
       </div>
-      <p class="upg-note">Si ça rate, ta carte est perdue. Si ça passe, tu gagnes la cible avec le même PSA (${psaLabel(sourceItem)}).</p>
+      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${psaLabel(sourceItem)} (le PSA de ta meilleure carte).</p>
     ` : `<p class="empty">Sélectionne une carte de ta collection.</p>`;
   }
   if (ui.upgradeButton) {
@@ -2337,18 +2344,47 @@ function upgradeSourceEntries() {
     .slice(0, UPGRADE_RENDER_LIMIT);
 }
 
+const UPGRADE_MAX_SOURCES = 8;
+
+// Cartes choisies pour l'upgrade (plusieurs possibles); la plus chere donne son PSA a la cible.
+function upgradeSelection(sourceItems) {
+  const visible = new Map(sourceItems.map((item) => [item.uid, item]));
+  const locked = lockedItemUids();
+  let items = state.upgradeSourceUids
+    .map((uid) => visible.get(uid) || findInventoryItem(uid))
+    .filter((item) => item && !locked.has(item.uid) && itemFinalValue(item) > 0);
+  if (!items.length && sourceItems[0]) items = [sourceItems[0]];
+  state.upgradeSourceUids = items.map((item) => item.uid);
+  return items;
+}
+
+function combinedUpgradeSource(items) {
+  if (!items.length) return null;
+  const primary = [...items].sort((a, b) => itemFinalValue(b) - itemFinalValue(a))[0];
+  return {
+    ...primary,
+    upgradeItems: items,
+    upgradeValue: Math.round(items.reduce((sum, item) => sum + itemFinalValue(item), 0) * 100) / 100
+  };
+}
+
+function upgradeSourceValue(source) {
+  return source?.upgradeValue ?? itemFinalValue(source);
+}
+
 function upgradeTargetValue(sourceItem, targetCard) {
   return Math.round(cardValue(targetCard) * psaById(sourceItem?.psa).multiplier * 100) / 100;
 }
 
 function upgradeTargetCandidates(sourceItem) {
-  const sourceValue = Math.max(0.01, itemFinalValue(sourceItem));
+  const sourceValue = Math.max(0.01, upgradeSourceValue(sourceItem));
   const targetValue = sourceValue * state.upgradeMultiplier;
+  const excluded = new Set((sourceItem.upgradeItems || [sourceItem]).map((item) => item.card.id));
   const min = Math.max(sourceValue * 1.2, targetValue * 0.8);
   const max = targetValue * 1.6;
   return playableCards()
     .filter((card) => {
-      if (card.id === sourceItem.card.id) return false;
+      if (excluded.has(card.id)) return false;
       const value = upgradeTargetValue(sourceItem, card);
       return value >= min && value <= max;
     })
@@ -2363,7 +2399,7 @@ function upgradeCandidateScore(sourceItem, card, targetValue) {
 
 // Chance equitable: esperance = UPGRADE_HOUSE_EDGE x valeur sacrifiee (jamais rentable a coup sur).
 function upgradeChance(sourceItem, targetCard) {
-  const sourceValue = Math.max(0.01, itemFinalValue(sourceItem));
+  const sourceValue = Math.max(0.01, upgradeSourceValue(sourceItem));
   const targetValue = Math.max(0.01, upgradeTargetValue(sourceItem, targetCard));
   return clamp(UPGRADE_HOUSE_EDGE * sourceValue / targetValue, 0.01, UPGRADE_MAX_CHANCE);
 }
@@ -2428,6 +2464,7 @@ function showUpgradeOverlay(sourceItem, target, success, chance) {
   if (!ui.upgradeOverlay || !ui.upgradeOverlayStage) return;
   const source = sourceItem?.card || sourceItem;
   const keptPsa = psaLabel(sourceItem);
+  const extra = (sourceItem?.upgradeItems?.length || 1) - 1;
   const arc = chance * 360;
   // La roue s'arrete dans la zone verte si c'est reussi, dans la zone sombre sinon (marge pour ne pas tomber pile sur le bord).
   const margin = Math.min(6, arc * 0.15, (360 - arc) * 0.15);
@@ -2440,9 +2477,9 @@ function showUpgradeOverlay(sourceItem, target, success, chance) {
     <div class="upg-cine ${success ? "is-success" : "is-fail"}" style="--p:${chance.toFixed(4)};--end:${(1440 + end).toFixed(1)}deg">
       <div class="upg-cine-cards">
         <article class="upg-cine-card is-source">
-          <div class="upg-cine-thumb ${psaVisualClass(sourceItem)}">${thumbImageTag(source)}</div>
-          <strong>${source.name}</strong>
-          <small>${keptPsa} • ${money(itemFinalValue(sourceItem), source.currency)}</small>
+          <div class="upg-cine-thumb ${psaVisualClass(sourceItem)}">${thumbImageTag(source)}${extra ? `<em class="upg-more">+${extra}</em>` : ""}</div>
+          <strong>${extra ? `${source.name} + ${extra}` : source.name}</strong>
+          <small>${extra ? "Total" : keptPsa} • ${money(upgradeSourceValue(sourceItem), source.currency)}</small>
         </article>
         <div class="upg-cine-ring">
           <div class="upg-cine-needle"><i></i></div>
@@ -2459,7 +2496,7 @@ function showUpgradeOverlay(sourceItem, target, success, chance) {
       </div>
       <div class="upg-cine-result">
         <b>${success ? "UPGRADE RÉUSSI" : "UPGRADE RATÉ"}</b>
-        <span>${success ? `${escapeAttr(target.name)} rejoint ta collection en ${keptPsa}` : `${escapeAttr(source.name)} est perdue`}</span>
+        <span>${success ? `${escapeAttr(target.name)} rejoint ta collection en ${keptPsa}` : extra ? `Tes ${extra + 1} cartes sont perdues` : `${escapeAttr(source.name)} est perdue`}</span>
       </div>
     </div>
   `;
@@ -2477,35 +2514,32 @@ function hideUpgradeOverlay() {
 
 function runUpgrade() {
   if (state.upgradeAnimating) return;
-  if (isItemLocked(state.upgradeSourceUid)) return;
-  const sourceEntry = [...state.binder.values()].find((entry) => entry.items?.some((item) => item.uid === state.upgradeSourceUid));
-  const sourceItem = sourceEntry?.items.find((item) => item.uid === state.upgradeSourceUid);
-  const source = sourceItem?.card || null;
+  const items = upgradeSelection(upgradeSourceEntries());
+  if (!items.length || items.some((item) => isItemLocked(item.uid))) return;
+  const sourceItem = combinedUpgradeSource(items);
+  const source = sourceItem.card;
   const target = state.cardsById.get(state.upgradeTargetId);
-  const entry = source ? state.binder.get(source.id) : null;
-  if (!sourceItem || !source || !target || !entry || entry.count <= 0) return;
+  if (!source || !target) return;
   const chance = upgradeChance(sourceItem, target, state.upgradeMultiplier);
   const success = Math.random() < chance;
+  const label = items.length > 1 ? `${items.length} cartes (${money(upgradeSourceValue(sourceItem))})` : `${source.name} ${psaLabel(sourceItem)}`;
   state.upgradeAnimating = true;
   state.upgradeMessage = `Upgrade en cours • ${formatPercent(chance)}`;
   showUpgradeOverlay(sourceItem, target, success, chance);
   renderUpgrade();
-  // On retire la carte tout de suite et on sauvegarde: recharger pendant l'animation ne la duplique plus.
-  removeItemsByUid(entry, new Set([sourceItem.uid]));
+  // On retire les cartes tout de suite et on sauvegarde: recharger pendant l'animation ne les duplique plus.
+  items.forEach((item) => removeItemsByUid(state.binder.get(item.card.id), new Set([item.uid])));
   if (success) addToBinder({ card: target, psa: sourceItem.psa, finish: sourceItem.finish });
+  state.upgradeSourceUids = [];
   flushSave();
   // Les minuteurs demarrent apres le premier affichage de l'animation: le rendu ci-dessus peut
   // bloquer un moment, et sinon le resultat s'afficherait trop tard puis la fenetre se fermerait.
   nextFrame(() => nextFrame(() => window.setTimeout(() => {
-    if (success) {
-      state.upgradeSourceUid = "";
-      state.upgradeTargetId = "";
-      state.upgradeMessage = `Réussi: ${source.name} ${psaLabel(sourceItem)} devient ${target.name}.`;
-    } else {
-      state.upgradeSourceUid = "";
-      state.upgradeTargetId = "";
-      state.upgradeMessage = `Raté: ${source.name} ${psaLabel(sourceItem)} est perdue.`;
-    }
+    state.upgradeSourceUids = [];
+    state.upgradeTargetId = "";
+    state.upgradeMessage = success
+      ? `Réussi: ${label} devient ${target.name}.`
+      : `Raté: ${label} ${items.length > 1 ? "sont perdues" : "est perdue"}.`;
     state.upgradeAnimating = false;
     renderPlayer();
     refreshHeavyViews({ skipSelectedCollection: true });
@@ -3766,6 +3800,7 @@ async function openBooster(times = 1) {
 
   // Les cartes payees sont sauvegardees tout de suite (pendingReveal):
   // fermer l'onglet pendant l'ouverture ne fait plus perdre les cartes.
+  state.packSession = times > 1 ? { items: [], packs: 0, total: times, cost, setId: state.selectedSet.id, shown: false } : null;
   state.pendingPacks = packs.slice(1);
   state.revealPack = packs[0];
   state.revealIndex = -1;
@@ -3834,12 +3869,20 @@ function revealNextFullScreen() {
       startPackReveal(state.pendingPacks.shift());
       return;
     }
+    if (state.packSession && state.packSession.packs > 1 && !state.packSession.shown) {
+      renderSessionRecap(state.packSession);
+      return;
+    }
     closeRevealOverlay();
     return;
   }
 
   state.revealIndex += 1;
   if (state.revealIndex >= state.revealPack.length) {
+    if (state.packSession) {
+      state.packSession.items.push(...state.lastPack);
+      state.packSession.packs += 1;
+    }
     renderPackSummary(state.lastPack);
     rememberBestPack(state.lastPack);
     addXp(packXp(state.lastPack));
@@ -4200,7 +4243,63 @@ function renderPackSummary(pack) {
       </div>
       <footer class="ps-actions">
         ${sellable > 0 ? `<button class="ps-sell" type="button" data-sell-summary>Vendre les doublons <b>+${creditMoney(sellable)}</b></button>` : ""}
-        <button class="ps-next" type="button">${state.pendingPacks.length ? `Booster suivant (${state.pendingPacks.length})` : "Continuer"}</button>
+        <button class="ps-next" type="button">${state.pendingPacks.length ? `Booster suivant (${state.pendingPacks.length})` : state.packSession?.packs > 1 ? "Résumé total" : "Continuer"}</button>
+      </footer>
+    </div>
+  `;
+}
+
+// Resume de toutes les ouvertures d'un coup (x10): total, rentabilite, meilleurs pulls.
+function renderSessionRecap(session) {
+  session.shown = true;
+  const items = session.items;
+  // La vente des doublons du resume total porte sur toutes les cartes de la session.
+  state.lastPack = items;
+  const value = items.reduce((sum, item) => sum + itemFinalValue(item), 0);
+  const diff = value - session.cost;
+  const sorted = [...items].sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
+  const top = sorted.slice(0, 12);
+  const newCount = items.filter((item) => item.isNew).length;
+  const set = collectionById(session.setId);
+  const rarities = new Map();
+  items.forEach((item) => {
+    const key = item.card.rarity || "Autre";
+    rarities.set(key, (rarities.get(key) || 0) + 1);
+  });
+  const rarityList = [...rarities.entries()].sort((a, b) => rarityScore(b[0]) - rarityScore(a[0])).slice(0, 6);
+  const sellable = summarySellableValue(items);
+  ui.revealOverlay.classList.add("is-summary");
+  ui.revealCounter.textContent = "Résumé total";
+  ui.revealStage.innerHTML = `
+    <div class="pack-recap is-session">
+      <header class="ps-head">
+        <div>
+          <span class="ps-kicker">${escapeAttr(set?.displayName || set?.name || "Boosters")} • ${session.packs} boosters • ${items.length} cartes</span>
+          <strong>Résumé total</strong>
+        </div>
+        <div class="ps-total">
+          <b>${creditMoney(value)}</b>
+          <small class="${diff >= 0 ? "is-up" : "is-down"}">${diff >= 0 ? "+" : "−"}${creditMoney(Math.abs(diff))} vs ${creditMoney(session.cost)} dépensés</small>
+        </div>
+      </header>
+      <div class="ps-stats">
+        <div><b>${creditMoney(value / Math.max(1, session.packs))}</b><span>moyenne par booster</span></div>
+        <div><b>${newCount}</b><span>nouvelle${newCount > 1 ? "s" : ""} carte${newCount > 1 ? "s" : ""}</span></div>
+        <div><b>${sorted[0] ? creditMoney(itemFinalValue(sorted[0])) : "—"}</b><span>meilleur pull</span></div>
+        ${rarityList.map(([rarity, count]) => `<div><b>${count}</b><span>${escapeAttr(rarity)}</span></div>`).join("")}
+      </div>
+      <div class="ps-grid is-top">
+        ${top.map((item, index) => `
+          <button class="ps-card ${index === 0 ? "is-best" : ""}" type="button" data-card="${item.card.id}" style="--i:${index}">
+            ${thumbImageTag(item.card, "loading=\"eager\" decoding=\"async\"")}
+            ${item.isNew ? `<i class="ps-new">NEW</i>` : ""}
+            <span>${item.autoSold ? "Vendu" : psaLabel(item)} • ${creditMoney(itemFinalValue(item))}</span>
+          </button>
+        `).join("")}
+      </div>
+      <footer class="ps-actions">
+        ${sellable > 0 ? `<button class="ps-sell" type="button" data-sell-summary>Vendre tous les doublons <b>+${creditMoney(sellable)}</b></button>` : ""}
+        <button class="ps-next" type="button">Terminer</button>
       </footer>
     </div>
   `;
@@ -4256,6 +4355,7 @@ function closeRevealOverlay() {
   window.clearTimeout(state.walkoutBurstTimer);
   state.walkoutPlaying = false;
   state.walkout = null;
+  state.packSession = null;
   ui.revealOverlay.classList.add("hidden");
   ui.revealOverlay.classList.remove("is-summary", "is-walkout");
   state.summaryMode = false;
@@ -4961,9 +5061,8 @@ function showOfflineReport() {
 }
 
 function sleeveUpgradeCost(slot) {
-  const item = sleeveItem(slot);
-  const base = item ? Math.max(10, itemFinalValue(item) * SLEEVE_UPGRADE_COST_RATE) : 25;
-  return Math.round(base * ((slot.level || 1) ** 1.4) * 100) / 100;
+  // Prix fixe: ne depend que du niveau de l'incubateur, jamais de la carte posee dedans.
+  return Math.round(SLEEVE_UPGRADE_BASE_COST * ((slot.level || 1) ** 1.6) * 100) / 100;
 }
 
 function levelGateCost() {
@@ -5376,6 +5475,7 @@ function flushSave() {
     sleeves: state.sleeves,
     incubatorSlots: state.incubatorSlots,
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
+    combatBets: state.combatBets,
     lastConnection: Date.now(),
     lastIncomeAt: state.lastIncomeAt,
     lastFreeBoosterAt: state.lastFreeBoosterAt,
@@ -5448,6 +5548,9 @@ function loadSave() {
       }
     }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
+    state.combatBets = Array.isArray(save.combatBets)
+      ? save.combatBets.filter((bet) => bet && Number.isFinite(bet.slot) && ["a", "b", "draw"].includes(bet.pick) && bet.stake > 0 && bet.odds > 1).slice(-50)
+      : [];
     state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
     state.rewardedLevel = Math.max(Number(save.rewardedLevel) || 1, state.level);
     state.prestige = Math.max(0, Math.min(MAX_PRESTIGE, Number(save.prestige) || 0));
@@ -5527,13 +5630,15 @@ function clearSession() {
   state.summaryMode = false;
   state.upgradeFilter = "";
   state.upgradeMultiplier = 1.5;
-  state.upgradeSourceUid = "";
+  state.upgradeSourceUids = [];
   state.upgradeTargetId = "";
   state.upgradeAnimating = false;
   state.upgradeMessage = "";
   state.economyUpgradeLevels = new Map();
   state.sleeves = normalizeSleeves([]);
   state.sleeveLifetimeEarned = 0;
+  state.combatBets = [];
+  state.combatSlip = null;
   state.profileAvatar = "letter";
   state.lastConnection = Date.now();
   state.lastIncomeAt = Date.now();
@@ -6213,6 +6318,494 @@ function setupCasino() {
 }
 
 setupCasino();
+
+/* ---------- Combats (paris sur des combats de dresseurs simules) ---------- */
+// Le programme est le meme pour tout le monde: chaque combat est tire d'une graine qui ne depend
+// que de son creneau de 5 minutes. Les cotes sont fixes (elles ne bougent pas avec les mises).
+const COMBAT_SLOT_MS = 5 * 60 * 1000;
+const COMBAT_LIVE_MS = 75 * 1000;
+const COMBAT_MARGIN = 1.07;
+const COMBAT_UPCOMING = 8;
+const COMBAT_SALT = "tcg-evo-arena-v1";
+
+const COMBAT_SPRITE = [
+  "....KKKK....",
+  "...KCCCCK...",
+  "..KCCPPCCK..",
+  "..KCCkkCCK..",
+  "..KCCWWCCKK.",
+  "..KKKKKKKKKK",
+  "..KHSSSSHK..",
+  "..KSESSESK..",
+  "..KSSSSSSK..",
+  "...KSMMSK...",
+  "..KTTAATTK..",
+  ".KSTTAATTSK.",
+  ".KSKTTTTKSK.",
+  "...KLLLLK...",
+  "...KLKKLK...",
+  "..KBBK.KBBK."
+];
+
+const COMBAT_TRAINERS = [
+  { name: "Léon", title: "As du Feu", type: "Feu", rating: 88, cap: "#e8452c", hair: "#3b2416", skin: "#f2c29b", shirt: "#f08a24", accent: "#ffd23f", pants: "#2b2f45", shoes: "#1a1a1a" },
+  { name: "Maya", title: "Reine des Marées", type: "Eau", rating: 85, cap: "#2a7de1", hair: "#1d1d3a", skin: "#e9b48a", shirt: "#43b3e8", accent: "#ffffff", pants: "#25325c", shoes: "#3a3a3a" },
+  { name: "Inès", title: "Gardienne Sylve", type: "Plante", rating: 79, cap: "#3fae4a", hair: "#7a3e1d", skin: "#f5cfa8", shirt: "#7ccf5a", accent: "#2f6b2a", pants: "#4a3b2a", shoes: "#2a1d12" },
+  { name: "Hugo", title: "Foudre Vivante", type: "Électrique", rating: 82, cap: "#f5c518", hair: "#f0d27a", skin: "#f2c29b", shirt: "#2d2d2d", accent: "#f5c518", pants: "#3a3a52", shoes: "#111111" },
+  { name: "Noa", title: "Esprit Lunaire", type: "Psy", rating: 90, cap: "#9b59d0", hair: "#e3e3f0", skin: "#f0d0b8", shirt: "#6c3fa0", accent: "#ff7ad9", pants: "#2a2040", shoes: "#1a1430" },
+  { name: "Kenji", title: "Poing de Fer", type: "Combat", rating: 77, cap: "#c0392b", hair: "#111111", skin: "#d9a273", shirt: "#ffffff", accent: "#c0392b", pants: "#1f1f1f", shoes: "#3b2a1a" },
+  { name: "Zoé", title: "Ombre Furtive", type: "Obscurité", rating: 84, cap: "#2c2c3a", hair: "#b03060", skin: "#e8b896", shirt: "#3d3d55", accent: "#b03060", pants: "#141420", shoes: "#0a0a10" },
+  { name: "Rayan", title: "Cœur d'Acier", type: "Métal", rating: 74, cap: "#8a97a8", hair: "#2b1a10", skin: "#c68a5e", shirt: "#5d6b7d", accent: "#d0d8e2", pants: "#2e3440", shoes: "#1c1f26" },
+  { name: "Lina", title: "Dompteuse Draconique", type: "Dragon", rating: 93, cap: "#5b3fd6", hair: "#e05a2a", skin: "#f2c29b", shirt: "#2f2a80", accent: "#ffb43d", pants: "#1c1a40", shoes: "#2a1a10" },
+  { name: "Malo", title: "Brise Légère", type: "Incolore", rating: 68, cap: "#d8d2c4", hair: "#c48a3a", skin: "#f5d3b0", shirt: "#b8a98a", accent: "#ffffff", pants: "#5a5040", shoes: "#3a3226" },
+  { name: "Jade", title: "Fée des Brumes", type: "Fée", rating: 72, cap: "#f27fb8", hair: "#f7e6a8", skin: "#f8d9c0", shirt: "#ffb0d5", accent: "#ffffff", pants: "#8a4a7a", shoes: "#5a2a4a" },
+  { name: "Éli", title: "Vagabond", type: "Combat", rating: 65, cap: "#3d8b7a", hair: "#4a2a1a", skin: "#a8714a", shirt: "#e0a040", accent: "#3d8b7a", pants: "#3a2f28", shoes: "#20180f" }
+];
+
+const COMBAT_MOVES = {
+  Feu: ["Souffle Ardent", "Poing Brasier", "Vague de Chaleur"],
+  Eau: ["Torrent Glacé", "Jet Puissant", "Raz-de-Marée"],
+  Plante: ["Fouet Liane", "Tempête de Pétales", "Rayon Chlorophylle"],
+  "Électrique": ["Décharge", "Éclair Foudroyant", "Choc Statique"],
+  Psy: ["Onde Mentale", "Rayon Psychique", "Distorsion"],
+  Combat: ["Uppercut", "Balayage", "Poing Dynamique"],
+  "Obscurité": ["Morsure Sombre", "Coup Bas", "Nuit Noire"],
+  "Métal": ["Griffe Acier", "Tête de Fer", "Canon Métal"],
+  Dragon: ["Souffle Draconique", "Colère du Dragon", "Météore"],
+  Incolore: ["Charge", "Vive-Attaque", "Coup de Queue"],
+  "Fée": ["Éclat Lunaire", "Vent Féerique", "Baiser Charmeur"]
+};
+
+function combatSeed(text) {
+  let h = 1779033703 ^ text.length;
+  for (let i = 0; i < text.length; i += 1) {
+    h = Math.imul(h ^ text.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+function combatSpriteSvg(trainer, flip = false) {
+  const colors = {
+    K: "#15131f", C: trainer.cap, P: "#ee3b3b", k: "#15131f", W: "#f4f4f4",
+    H: trainer.hair, S: trainer.skin, E: "#15131f", M: "#c0705a",
+    T: trainer.shirt, A: trainer.accent, L: trainer.pants, B: trainer.shoes
+  };
+  const rects = [];
+  COMBAT_SPRITE.forEach((row, y) => {
+    [...row].forEach((char, x) => {
+      if (char === ".") return;
+      rects.push(`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${colors[char]}"/>`);
+    });
+  });
+  return `<svg class="combat-sprite" viewBox="0 0 12 16" shape-rendering="crispEdges" aria-hidden="true"${flip ? ' style="transform:scaleX(-1)"' : ""}>${rects.join("")}</svg>`;
+}
+
+const combatTeamCache = new Map();
+function combatTeam(index) {
+  if (combatTeamCache.has(index)) return combatTeamCache.get(index);
+  if (!state.data?.cards) return ["Pokémon 1", "Pokémon 2", "Pokémon 3"];
+  const trainer = COMBAT_TRAINERS[index];
+  const rng = combatSeed(`${COMBAT_SALT}-team-${index}`);
+  const names = new Set();
+  (state.data?.cards || []).forEach((card) => {
+    if (card.category !== "Pokémon" || !(card.types || []).includes(trainer.type)) return;
+    const clean = String(card.name).replace(/\s*(VMAX|VSTAR|V-UNION|V|GX|EX|ex|-GX|-EX|δ|Lv\.X)\b.*$/u, "").replace(/^(Méga-|Mega |M )/u, "").replace(/[◇☆★♢◆]/gu, "").replace(/[-\s]+$/u, "").trim();
+    if (clean && clean.length <= 16 && !/[&]/.test(clean)) names.add(clean);
+  });
+  const pool = [...names].sort();
+  const team = [];
+  while (team.length < 3 && pool.length) team.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  while (team.length < 3) team.push(["Pyrolynx", "Aquarel", "Florabri"][team.length]);
+  combatTeamCache.set(index, team);
+  return team;
+}
+
+function combatOdds(p) {
+  return Math.max(1.05, Math.floor(100 / (p * COMBAT_MARGIN)) / 100);
+}
+
+const combatMatchCache = new Map();
+function combatMatch(slot) {
+  if (combatMatchCache.has(slot)) return combatMatchCache.get(slot);
+  const rng = combatSeed(`${COMBAT_SALT}-${slot}`);
+  const a = Math.floor(rng() * COMBAT_TRAINERS.length);
+  let b = Math.floor(rng() * (COMBAT_TRAINERS.length - 1));
+  if (b >= a) b += 1;
+  const formA = Math.round((rng() - 0.5) * 10);
+  const formB = Math.round((rng() - 0.5) * 10);
+  const ra = COMBAT_TRAINERS[a].rating + formA;
+  const rb = COMBAT_TRAINERS[b].rating + formB;
+  const diff = ra - rb;
+  const pDraw = 0.24 - Math.min(0.12, Math.abs(diff) * 0.004);
+  const pA = (1 - pDraw) / (1 + 10 ** (-diff / 22));
+  const pB = 1 - pDraw - pA;
+  const roll = rng();
+  const result = roll < pA ? "a" : roll < pA + pDraw ? "draw" : "b";
+  const match = {
+    slot, a, b, ra, rb, formA, formB,
+    kickoff: slot * COMBAT_SLOT_MS,
+    probs: { a: pA, draw: pDraw, b: pB },
+    odds: { a: combatOdds(pA), draw: combatOdds(pDraw), b: combatOdds(pB) },
+    result,
+    events: combatEvents(rng, a, b, result)
+  };
+  if (state.data?.cards) combatMatchCache.set(slot, match);
+  if (combatMatchCache.size > 60) combatMatchCache.delete(combatMatchCache.keys().next().value);
+  return match;
+}
+
+// Deroule du combat coherent avec le resultat tire: liste de K.O. espaces dans le temps.
+function combatEvents(rng, a, b, result) {
+  const teams = { a: combatTeam(a), b: combatTeam(b) };
+  const trainers = { a: COMBAT_TRAINERS[a], b: COMBAT_TRAINERS[b] };
+  let order;
+  if (result === "draw") {
+    order = combatShuffle(["a", "a", "b", "b"], rng);
+    order.push("both");
+  } else {
+    const loser = result === "a" ? "b" : "a";
+    const winner = result;
+    const winnerLosses = rng() < 0.3 ? 0 : rng() < 0.6 ? 1 : 2;
+    order = combatShuffle([...Array(winnerLosses).fill(winner), loser, loser], rng);
+    order.push(loser);
+  }
+  const down = { a: 0, b: 0 };
+  const events = [];
+  const step = (COMBAT_LIVE_MS - 9000) / order.length;
+  order.forEach((side, index) => {
+    const t = Math.round(3000 + step * index + rng() * step * 0.4);
+    const attackerSide = side === "a" ? "b" : side === "b" ? "a" : (rng() < 0.5 ? "a" : "b");
+    const attacker = trainers[attackerSide];
+    const moves = COMBAT_MOVES[attacker.type] || COMBAT_MOVES.Incolore;
+    const move = moves[Math.floor(rng() * moves.length)];
+    const attackerMon = teams[attackerSide][Math.min(2, down[attackerSide])];
+    events.push({ t, kind: "attack", side: attackerSide, text: `${attackerMon} utilise ${move} !` });
+    if (side === "both") {
+      down.a += 1;
+      down.b += 1;
+      events.push({ t: t + 2600, kind: "ko", side: "both", down: { ...down }, text: "Double K.O. ! Les deux derniers Pokémon tombent en même temps." });
+    } else {
+      const mon = teams[side][down[side]];
+      down[side] += 1;
+      events.push({ t: t + 2600, kind: "ko", side, down: { ...down }, text: `${mon} ${/^[AEIOUYÉÈÊÂÎÔ]/i.test(trainers[side].name) ? "d'" : "de "}${trainers[side].name} est K.O. !` });
+    }
+  });
+  return events;
+}
+
+function combatShuffle(list, rng) {
+  for (let i = list.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+function combatCurrentSlot(now = Date.now()) {
+  return Math.floor(now / COMBAT_SLOT_MS);
+}
+
+function combatPickLabel(match, pick) {
+  if (pick === "draw") return "Match nul";
+  return `Victoire ${COMBAT_TRAINERS[pick === "a" ? match.a : match.b].name}`;
+}
+
+function combatResultLabel(match) {
+  return match.result === "draw" ? "Match nul" : `Victoire de ${COMBAT_TRAINERS[match.result === "a" ? match.a : match.b].name}`;
+}
+
+function combatClock(ms) {
+  return new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function combatCountdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function settleCombatBets(now = Date.now()) {
+  if (!Array.isArray(state.combatBets) || !state.combatBets.length) return;
+  let changed = false;
+  state.combatBets.forEach((bet) => {
+    if (bet.status !== "open") return;
+    const match = combatMatch(bet.slot);
+    if (now < match.kickoff + COMBAT_LIVE_MS) return;
+    changed = true;
+    if (match.result === bet.pick) {
+      bet.status = "won";
+      bet.payout = Math.round(bet.stake * bet.odds * 100) / 100;
+      addCoins(bet.payout);
+      showToast(`<strong>Pari gagné !</strong><span>${combatPickLabel(match, bet.pick)} • +${creditMoney(bet.payout)}</span>`, { kind: "income" });
+    } else {
+      bet.status = "lost";
+      bet.payout = 0;
+    }
+  });
+  if (!changed) return;
+  const open = state.combatBets.filter((bet) => bet.status === "open");
+  const done = state.combatBets.filter((bet) => bet.status !== "open").slice(-25);
+  state.combatBets = [...done, ...open];
+  renderPlayer();
+  saveGame();
+}
+
+function placeCombatBet() {
+  const slip = state.combatSlip;
+  if (!slip) return;
+  const match = combatMatch(slip.slot);
+  if (Date.now() >= match.kickoff) {
+    showToast("<strong>Paris fermés</strong><span>Ce combat a déjà commencé.</span>");
+    state.combatSlip = null;
+    renderCombat();
+    return;
+  }
+  if (state.combatBets.filter((bet) => bet.status === "open").length >= 20) {
+    showToast("<strong>Trop de paris en cours</strong><span>Attends que certains combats se terminent.</span>");
+    return;
+  }
+  const stake = takeBet("combatBet");
+  if (!stake) return;
+  state.combatBets.push({
+    id: `${slip.slot}-${slip.pick}-${Date.now().toString(36)}`,
+    slot: slip.slot,
+    pick: slip.pick,
+    stake,
+    odds: match.odds[slip.pick],
+    status: "open",
+    payout: 0,
+    at: Date.now()
+  });
+  showToast(`<strong>Pari placé</strong><span>${creditMoney(stake)} sur ${combatPickLabel(match, slip.pick)} @ ${match.odds[slip.pick].toFixed(2).replace(".", ",")}</span>`);
+  state.combatSlip = null;
+  renderPlayer();
+  saveGame();
+  renderCombat();
+}
+
+function combatOddsButtons(match, open) {
+  const pickClass = (pick) => (state.combatSlip?.slot === match.slot && state.combatSlip.pick === pick ? "is-picked" : "");
+  const button = (pick, label) => `
+    <button type="button" class="combat-odd ${pickClass(pick)}" data-combat-pick="${pick}" data-combat-slot="${match.slot}" ${open ? "" : "disabled"}>
+      <span>${label}</span><b>${match.odds[pick].toFixed(2).replace(".", ",")}</b>
+    </button>`;
+  return `<div class="combat-odds">${button("a", "1")}${button("draw", "N")}${button("b", "2")}</div>`;
+}
+
+function combatFighter(match, side) {
+  const index = side === "a" ? match.a : match.b;
+  const trainer = COMBAT_TRAINERS[index];
+  const form = side === "a" ? match.formA : match.formB;
+  return `
+    <div class="combat-fighter is-${side}">
+      <div class="combat-avatar" style="--tc:${trainer.cap}">${combatSpriteSvg(trainer, side === "b")}</div>
+      <strong>${trainer.name}</strong>
+      <small>${trainer.title} • ${trainer.type}</small>
+      <em>Puissance ${side === "a" ? match.ra : match.rb}${form ? ` (forme ${form > 0 ? "+" : ""}${form})` : ""}</em>
+    </div>`;
+}
+
+function renderCombatLive(now = Date.now()) {
+  const box = document.getElementById("combatLive");
+  if (!box) return;
+  const slot = combatCurrentSlot(now);
+  const match = combatMatch(slot);
+  const elapsed = now - match.kickoff;
+  const live = elapsed < COMBAT_LIVE_MS;
+  const shown = match.events.filter((event) => event.t <= elapsed);
+  const lastKo = [...shown].reverse().find((event) => event.kind === "ko");
+  const down = lastKo?.down || { a: 0, b: 0 };
+  const balls = (side) => {
+    const team = combatTeam(side === "a" ? match.a : match.b);
+    return `<div class="combat-balls">${team.map((mon, i) => `<i class="${i < down[side] ? "is-down" : ""}" title="${escapeAttr(mon)}"></i>`).join("")}</div>`;
+  };
+  const myBets = state.combatBets.filter((bet) => bet.slot === slot);
+  const next = combatMatch(slot + 1);
+  box.innerHTML = `
+    <div class="combat-live-head">
+      <span class="combat-live-tag ${live ? "is-live" : ""}">${live ? "EN DIRECT" : "TERMINÉ"}</span>
+      <span>${live ? `Combat de ${combatClock(match.kickoff)} • ${combatCountdown(COMBAT_LIVE_MS - elapsed)}` : `${combatResultLabel(match)} • prochain combat dans ${combatCountdown(next.kickoff - now)}`}</span>
+    </div>
+    <div class="combat-arena">
+      <div>${combatFighter(match, "a")}${balls("a")}</div>
+      <div class="combat-vs">
+        <b>VS</b>
+        ${live ? "" : `<span class="combat-result is-${match.result}">${combatResultLabel(match)}</span>`}
+      </div>
+      <div>${combatFighter(match, "b")}${balls("b")}</div>
+    </div>
+    <ol class="combat-log">
+      ${shown.length ? shown.slice(-5).reverse().map((event) => `<li class="is-${event.kind} side-${event.side}">${escapeAttr(event.text)}</li>`).join("") : `<li class="is-start">Les dresseurs envoient leur premier Pokémon...</li>`}
+    </ol>
+    ${myBets.length ? `<p class="combat-mybet">Tes paris sur ce combat : ${myBets.map((bet) => `${combatPickLabel(match, bet.pick)} (${creditMoney(bet.stake)})`).join(", ")}</p>` : ""}
+  `;
+}
+
+function renderCombat() {
+  const view = document.querySelector(".combat-view");
+  if (!view) return;
+  const now = Date.now();
+  settleCombatBets(now);
+  renderCombatLive(now);
+  const slot = combatCurrentSlot(now);
+  const balance = document.getElementById("combatBalance");
+  if (balance) balance.textContent = creditMoney(state.coins);
+  const schedule = document.getElementById("combatSchedule");
+  if (schedule) {
+    const rows = [];
+    for (let i = 1; i <= COMBAT_UPCOMING; i += 1) {
+      const match = combatMatch(slot + i);
+      const ta = COMBAT_TRAINERS[match.a];
+      const tb = COMBAT_TRAINERS[match.b];
+      rows.push(`
+        <article class="combat-row">
+          <div class="combat-row-time"><b>${combatClock(match.kickoff)}</b><small data-combat-countdown="${match.kickoff}">dans ${combatCountdown(match.kickoff - now)}</small></div>
+          <div class="combat-row-teams">
+            <span class="combat-mini">${combatSpriteSvg(ta)}<b>${ta.name}</b><small>${match.ra}</small></span>
+            <i>vs</i>
+            <span class="combat-mini">${combatSpriteSvg(tb, true)}<b>${tb.name}</b><small>${match.rb}</small></span>
+          </div>
+          ${combatOddsButtons(match, true)}
+        </article>`);
+    }
+    schedule.innerHTML = rows.join("");
+    schedule.dataset.slot = slot;
+  }
+  renderCombatSlip();
+  renderCombatBets();
+  renderCombatResults(slot, now);
+}
+
+function renderCombatSlip() {
+  const box = document.getElementById("combatSlip");
+  if (!box) return;
+  const slip = state.combatSlip;
+  if (!slip) {
+    box.innerHTML = `<p class="combat-empty">Clique sur une cote (1 = victoire du premier dresseur, N = match nul, 2 = victoire du second) pour préparer ton pari.</p>`;
+    return;
+  }
+  const match = combatMatch(slip.slot);
+  const odds = match.odds[slip.pick];
+  const prev = document.getElementById("combatBet")?.value || "1";
+  box.innerHTML = `
+    <div class="combat-slip-head">
+      <span>${combatClock(match.kickoff)} • ${COMBAT_TRAINERS[match.a].name} vs ${COMBAT_TRAINERS[match.b].name}</span>
+      <strong>${combatPickLabel(match, slip.pick)}</strong>
+      <b class="combat-slip-odds">@ ${odds.toFixed(2).replace(".", ",")}</b>
+    </div>
+    <div class="bet-box">
+      <label>Mise<input id="combatBet" type="text" inputmode="decimal" value="${escapeAttr(prev)}" autocomplete="off" /></label>
+      <div class="bet-chips">
+        <button type="button" data-bet-target="combatBet" data-bet-adjust="half">½</button>
+        <button type="button" data-bet-target="combatBet" data-bet-adjust="double">x2</button>
+        <button type="button" data-bet-target="combatBet" data-bet-adjust="1">+1</button>
+        <button type="button" data-bet-target="combatBet" data-bet-adjust="10">+10</button>
+        <button type="button" data-bet-target="combatBet" data-bet-adjust="max">Max</button>
+      </div>
+    </div>
+    <p class="combat-gain">Gain possible : <b id="combatGain">${creditMoney(readBet("combatBet") * odds || 0)}</b></p>
+    <div class="combat-slip-actions">
+      <button type="button" class="ghost-button" data-combat-cancel>Annuler</button>
+      <button type="button" class="primary-button" data-combat-place>Parier</button>
+    </div>
+  `;
+  const gain = document.getElementById("combatGain");
+  if (gain) gain.textContent = creditMoney((readBet("combatBet") || 0) * odds);
+}
+
+function renderCombatBets() {
+  const box = document.getElementById("combatBets");
+  if (!box) return;
+  const bets = [...state.combatBets].reverse().slice(0, 12);
+  box.innerHTML = bets.length ? bets.map((bet) => {
+    const match = combatMatch(bet.slot);
+    const status = bet.status === "open" ? (Date.now() >= match.kickoff ? "En direct" : "En attente") : bet.status === "won" ? `Gagné +${creditMoney(bet.payout)}` : "Perdu";
+    return `
+      <div class="combat-bet is-${bet.status}">
+        <span><b>${combatPickLabel(match, bet.pick)}</b><small>${combatClock(match.kickoff)} • ${COMBAT_TRAINERS[match.a].name} vs ${COMBAT_TRAINERS[match.b].name}</small></span>
+        <span class="combat-bet-num"><b>${creditMoney(bet.stake)} @ ${bet.odds.toFixed(2).replace(".", ",")}</b><small>${status}</small></span>
+      </div>`;
+  }).join("") : `<p class="combat-empty">Aucun pari pour l'instant.</p>`;
+}
+
+function renderCombatResults(slot, now) {
+  const box = document.getElementById("combatResults");
+  if (!box) return;
+  const rows = [];
+  for (let i = 0; i < 6; i += 1) {
+    const match = combatMatch(slot - i);
+    if (now < match.kickoff + COMBAT_LIVE_MS) continue;
+    rows.push(`
+      <div class="combat-res">
+        <small>${combatClock(match.kickoff)}</small>
+        <span class="${match.result === "a" ? "is-win" : ""}">${COMBAT_TRAINERS[match.a].name}</span>
+        <b>${match.result === "draw" ? "N" : match.result === "a" ? "1" : "2"}</b>
+        <span class="${match.result === "b" ? "is-win" : ""}">${COMBAT_TRAINERS[match.b].name}</span>
+        <em>@ ${match.odds[match.result].toFixed(2).replace(".", ",")}</em>
+      </div>`);
+  }
+  box.innerHTML = rows.join("") || `<p class="combat-empty">Pas encore de résultat.</p>`;
+}
+
+function setupCombat() {
+  const view = document.querySelector(".combat-view");
+  if (!view) return;
+  if (!Array.isArray(state.combatBets)) state.combatBets = [];
+  view.addEventListener("click", (event) => {
+    const odd = event.target.closest("[data-combat-pick]");
+    if (odd) {
+      state.combatSlip = { slot: Number(odd.dataset.combatSlot), pick: odd.dataset.combatPick };
+      renderCombat();
+      document.getElementById("combatSlip")?.scrollIntoView({ block: "nearest", behavior: isLowPerf() ? "auto" : "smooth" });
+      return;
+    }
+    const adjust = event.target.closest("[data-bet-adjust]");
+    if (adjust) {
+      adjustBet(adjust.dataset.betTarget, adjust.dataset.betAdjust);
+      renderCombatSlip();
+      return;
+    }
+    if (event.target.closest("[data-combat-cancel]")) {
+      state.combatSlip = null;
+      renderCombat();
+      return;
+    }
+    if (event.target.closest("[data-combat-place]")) placeCombatBet();
+  });
+  view.addEventListener("input", (event) => {
+    if (event.target.id !== "combatBet" || !state.combatSlip) return;
+    const gain = document.getElementById("combatGain");
+    const odds = combatMatch(state.combatSlip.slot).odds[state.combatSlip.pick];
+    if (gain) gain.textContent = creditMoney((readBet("combatBet") || 0) * odds);
+  });
+  let lastSlot = combatCurrentSlot();
+  window.setInterval(() => {
+    const now = Date.now();
+    settleCombatBets(now);
+    if (activeView() !== "combat") return;
+    const slot = combatCurrentSlot(now);
+    if (slot !== lastSlot) {
+      lastSlot = slot;
+      if (state.combatSlip && state.combatSlip.slot <= slot) state.combatSlip = null;
+      renderCombat();
+      return;
+    }
+    renderCombatLive(now);
+    document.querySelectorAll("[data-combat-countdown]").forEach((el) => {
+      el.textContent = `dans ${combatCountdown(Number(el.dataset.combatCountdown) - now)}`;
+    });
+    const balance = document.getElementById("combatBalance");
+    if (balance) balance.textContent = creditMoney(state.coins);
+  }, 1000);
+}
+
 
 /* ===================== Comptes joueurs + sauvegarde cloud ===================== */
 // Le compte stocke la sauvegarde complete (compressee) + l'identite Hotel des ventes,
@@ -7298,7 +7891,7 @@ ui.sellFilteredDupes?.addEventListener("click", sellFilteredDuplicates);
 
 ui.upgradeSearch?.addEventListener("input", (event) => {
   state.upgradeFilter = event.target.value;
-  state.upgradeSourceUid = "";
+  state.upgradeSourceUids = [];
   state.upgradeTargetId = "";
   renderUpgrade();
 });
@@ -7315,7 +7908,16 @@ ui.upgradeMultiplierButtons.forEach((button) => {
 ui.upgradeSourceGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-upgrade-source]");
   if (!button) return;
-  state.upgradeSourceUid = button.dataset.upgradeSource;
+  const uid = button.dataset.upgradeSource;
+  const list = state.upgradeSourceUids;
+  if (list.includes(uid)) {
+    if (list.length > 1) state.upgradeSourceUids = list.filter((value) => value !== uid);
+  } else if (list.length >= UPGRADE_MAX_SOURCES) {
+    showToast(`<strong>Maximum ${UPGRADE_MAX_SOURCES} cartes</strong><span>Retire une carte avant d'en ajouter une autre.</span>`);
+    return;
+  } else {
+    state.upgradeSourceUids = [...list, uid];
+  }
   state.upgradeTargetId = "";
   state.upgradeMessage = "";
   renderUpgrade();
@@ -7625,6 +8227,7 @@ ui.clearSession?.addEventListener("click", () => {
 setupAhEvents();
 setupTilt();
 setupPerfMode();
+setupCombat();
 
 init().catch((error) => {
   console.error(error);
