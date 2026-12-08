@@ -3836,8 +3836,11 @@ function startPackReveal(pack) {
 }
 
 function revealNextFullScreen(options = {}) {
-  // Le walkout ne se saute pas: les clics sont ignores tant que la carte n'est pas arrivee.
-  if (state.walkoutPlaying) return;
+  // Un clic pendant le walkout le saute: la carte s'affiche directement.
+  if (state.walkoutPlaying) {
+    skipWalkout();
+    return;
+  }
   if (state.packOpeningBusy) return;
   ui.revealOverlay.classList.remove("is-walkout");
 
@@ -3969,6 +3972,7 @@ function renderWalkout(item, level) {
       <div class="wo-beams" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="wo-rays" aria-hidden="true"></div>
       <div class="wo-flash" aria-hidden="true"></div>
+      <span class="wo-skip-hint">Clique pour passer</span>
       <div class="wo-clues">
         <div class="wo-clue wo-clue-1">
           ${logo ? `<img src="${escapeAttr(logo)}" alt="" />` : `<b>${escapeAttr(set?.displayName || set?.name || "")}</b>`}
@@ -5552,7 +5556,7 @@ function loadSave() {
     }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
     state.parisBets = Array.isArray(save.parisBets)
-      ? save.parisBets.filter((bet) => bet && Number.isFinite(bet.fixtureId) && ["home", "away", "draw"].includes(bet.pick) && bet.stake > 0 && bet.odds > 1).slice(-60)
+      ? save.parisBets.map(normalizeParisBet).filter(Boolean).slice(-80)
       : [];
     // L'ancien onglet Combats a disparu: les paris encore en attente sont rembourses.
     const combatRefund = Array.isArray(save.combatBets)
@@ -6326,25 +6330,48 @@ function setupCasino() {
 
 setupCasino();
 
-/* ---------- Paris (vrais matchs de foot, cotes reelles) ---------- */
-// Les matchs et cotes viennent de /api/football (API-Football, cache serveur d'une heure).
-// Paris d'avant-match uniquement: ils ferment au coup d'envoi et se reglent au resultat final (90 min).
+/* ---------- Paris (vrais matchs, cotes reelles, plusieurs sports) ---------- */
+// Matchs et cotes via /api/football (api-sports.io, cache serveur d'une heure par sport).
+// Paris d'avant-match uniquement, simples ou combines; reglement au resultat final.
 const PARIS_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
   ? "https://tcg-evolutions.vercel.app/api/football"
   : "/api/football";
 const PARIS_POLL_MS = 10 * 60 * 1000;
 const PARIS_CLOSE_BEFORE_MS = 60 * 1000;
-const PARIS_MAX_OPEN = 30;
+const PARIS_MAX_OPEN = 40;
+const PARIS_MAX_LEGS = 12;
+const PARIS_SPORT_ICONS = { football: "⚽", basketball: "🏀", hockey: "🏒", americanFootball: "🏈", baseball: "⚾" };
+const PARIS_SPORT_LABELS = { football: "Football", basketball: "Basket", hockey: "Hockey", americanFootball: "Foot US", baseball: "Baseball" };
 
 const paris = {
   data: null,
   loading: false,
   error: "",
   day: 1,
+  sport: "all",
   league: "all",
-  slip: null,
+  slip: [],
   fetchedAt: 0
 };
+
+// Anciens paris (un seul match, id numerique de foot) -> format a plusieurs selections.
+function normalizeParisBet(bet) {
+  if (!bet || !(bet.stake > 0) || !(bet.odds > 1)) return null;
+  if (Array.isArray(bet.legs) && bet.legs.length) return bet;
+  if (!["home", "away", "draw"].includes(bet.pick)) return null;
+  const fixtureId = typeof bet.fixtureId === "number" ? `football:${bet.fixtureId}` : String(bet.fixtureId || "");
+  if (!fixtureId) return null;
+  return {
+    id: bet.id,
+    stake: bet.stake,
+    odds: bet.odds,
+    status: bet.status,
+    payout: bet.payout || 0,
+    at: bet.at || Date.now(),
+    kickoff: bet.kickoff,
+    legs: [{ fixtureId, pick: bet.pick, odds: bet.odds, home: bet.home, away: bet.away, league: bet.league, sport: "football", kickoff: bet.kickoff, status: bet.status === "open" ? "open" : bet.status, score: bet.score || "" }]
+  };
+}
 
 async function fetchParis({ force = false } = {}) {
   if (paris.loading) return;
@@ -6377,9 +6404,9 @@ function parisOpen(fixture) {
   return fixture && fixture.status === "NS" && fixture.odds && Date.now() < fixture.ts - PARIS_CLOSE_BEFORE_MS;
 }
 
-function parisPickLabel(bet) {
-  if (bet.pick === "draw") return "Match nul";
-  return `Victoire ${bet.pick === "home" ? bet.home : bet.away}`;
+function parisLegLabel(leg) {
+  if (leg.pick === "draw") return "Match nul";
+  return `Victoire ${leg.pick === "home" ? leg.home : leg.away}`;
 }
 
 function parisOdd(value) {
@@ -6404,40 +6431,78 @@ function settleParisBets() {
   let changed = false;
   state.parisBets.forEach((bet) => {
     if (bet.status !== "open") return;
-    const result = results[bet.fixtureId];
-    if (!result) return;
+    bet.legs.forEach((leg) => {
+      if (leg.status !== "open") return;
+      const result = results[leg.fixtureId];
+      if (!result) return;
+      changed = true;
+      leg.score = result.outcome === "void" ? "" : `${result.home}-${result.away}`;
+      leg.status = result.outcome === "void" ? "void" : result.outcome === leg.pick ? "won" : "lost";
+    });
+    const title = bet.legs.length > 1 ? `Combiné x${bet.legs.length}` : `${bet.legs[0].home} - ${bet.legs[0].away}`;
+    if (bet.legs.some((leg) => leg.status === "lost")) {
+      if (bet.status === "open") {
+        bet.status = "lost";
+        bet.payout = 0;
+        changed = true;
+      }
+      return;
+    }
+    if (bet.legs.some((leg) => leg.status === "open")) return;
     changed = true;
-    bet.score = result.outcome === "void" ? "" : `${result.home}-${result.away}`;
-    if (result.outcome === "void") {
+    const won = bet.legs.filter((leg) => leg.status === "won");
+    if (!won.length) {
       bet.status = "void";
       bet.payout = bet.stake;
       addCoins(bet.stake);
-      showToast(`<strong>Pari remboursé</strong><span>${escapeAttr(bet.home)} - ${escapeAttr(bet.away)} n'a pas eu lieu • +${creditMoney(bet.stake)}</span>`);
-    } else if (result.outcome === bet.pick) {
-      bet.status = "won";
-      bet.payout = Math.round(bet.stake * bet.odds * 100) / 100;
-      addCoins(bet.payout);
-      showToast(`<strong>Pari gagné !</strong><span>${escapeAttr(bet.home)} ${bet.score} ${escapeAttr(bet.away)} • +${creditMoney(bet.payout)}</span>`, { kind: "income" });
-    } else {
-      bet.status = "lost";
-      bet.payout = 0;
+      showToast(`<strong>Pari remboursé</strong><span>${escapeAttr(title)} • +${creditMoney(bet.stake)}</span>`);
+      return;
     }
+    // Un match annule dans un combine compte pour une cote de 1.
+    const odds = won.reduce((product, leg) => product * leg.odds, 1);
+    bet.status = "won";
+    bet.payout = Math.round(bet.stake * odds * 100) / 100;
+    addCoins(bet.payout);
+    showToast(`<strong>Pari gagné !</strong><span>${escapeAttr(title)} • +${creditMoney(bet.payout)}</span>`, { kind: "income" });
   });
   if (!changed) return;
   const open = state.parisBets.filter((bet) => bet.status === "open");
-  const done = state.parisBets.filter((bet) => bet.status !== "open").slice(-30);
+  const done = state.parisBets.filter((bet) => bet.status !== "open").slice(-40);
   state.parisBets = [...done, ...open];
   renderPlayer();
   saveGame();
 }
 
+function parisSlipLegs() {
+  return paris.slip
+    .map((selection) => ({ selection, fixture: parisFixture(selection.fixtureId) }))
+    .filter(({ fixture }) => parisOpen(fixture));
+}
+
+function parisSlipOdds(legs) {
+  return Math.round(legs.reduce((product, { selection, fixture }) => product * fixture.odds[selection.pick], 1) * 100) / 100;
+}
+
+function toggleParisSelection(fixtureId, pick) {
+  const existing = paris.slip.find((selection) => selection.fixtureId === fixtureId);
+  if (existing && existing.pick === pick) {
+    paris.slip = paris.slip.filter((selection) => selection !== existing);
+  } else if (existing) {
+    existing.pick = pick;
+  } else if (paris.slip.length >= PARIS_MAX_LEGS) {
+    showToast(`<strong>Combiné complet</strong><span>Maximum ${PARIS_MAX_LEGS} matchs dans un ticket.</span>`);
+    return;
+  } else {
+    paris.slip.push({ fixtureId, pick });
+  }
+}
+
 function placeParisBet() {
-  const slip = paris.slip;
-  const fixture = slip && parisFixture(slip.fixtureId);
-  if (!fixture) return;
-  if (!parisOpen(fixture)) {
-    showToast("<strong>Paris fermés</strong><span>Ce match a déjà commencé.</span>");
-    paris.slip = null;
+  const legs = parisSlipLegs();
+  if (!legs.length) return;
+  if (legs.length !== paris.slip.length) {
+    showToast("<strong>Ticket mis à jour</strong><span>Un match a commencé, il a été retiré du ticket.</span>");
+    paris.slip = legs.map(({ selection }) => selection);
     renderParis();
     return;
   }
@@ -6447,24 +6512,31 @@ function placeParisBet() {
   }
   const stake = takeBet("parisBet");
   if (!stake) return;
-  const odds = fixture.odds[slip.pick];
+  const odds = parisSlipOdds(legs);
   const bet = {
-    id: `${fixture.id}-${slip.pick}-${Date.now().toString(36)}`,
-    fixtureId: fixture.id,
-    pick: slip.pick,
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     stake,
     odds,
-    home: fixture.home.name,
-    away: fixture.away.name,
-    league: fixture.league.name,
-    kickoff: fixture.ts,
     status: "open",
     payout: 0,
-    at: Date.now()
+    at: Date.now(),
+    kickoff: Math.min(...legs.map(({ fixture }) => fixture.ts)),
+    legs: legs.map(({ selection, fixture }) => ({
+      fixtureId: fixture.id,
+      pick: selection.pick,
+      odds: fixture.odds[selection.pick],
+      home: fixture.home.name,
+      away: fixture.away.name,
+      league: fixture.league.name,
+      sport: fixture.sport,
+      kickoff: fixture.ts,
+      status: "open",
+      score: ""
+    }))
   };
   state.parisBets.push(bet);
-  showToast(`<strong>Pari placé</strong><span>${creditMoney(stake)} sur ${escapeAttr(parisPickLabel(bet))} @ ${parisOdd(odds)}</span>`);
-  paris.slip = null;
+  showToast(`<strong>${legs.length > 1 ? `Combiné x${legs.length} placé` : "Pari placé"}</strong><span>${creditMoney(stake)} @ ${parisOdd(odds)} • gain possible ${creditMoney(stake * odds)}</span>`);
+  paris.slip = [];
   renderPlayer();
   saveGame();
   renderParis();
@@ -6478,38 +6550,37 @@ function parisCrest(team) {
 }
 
 function parisStatusCell(fixture) {
-  const scored = fixture.goals.home != null && fixture.goals.away != null;
-  if (["FT", "AET", "PEN"].includes(fixture.status)) return `<span class="paris-state is-done">Terminé</span>`;
-  if (["PST", "CANC", "ABD", "AWD", "WO"].includes(fixture.status)) return `<span class="paris-state is-void">${fixture.status === "PST" ? "Reporté" : "Annulé"}</span>`;
+  if (["FT", "AET", "PEN", "AOT", "AP"].includes(fixture.status)) return `<span class="paris-state is-done">Terminé</span>`;
+  if (["PST", "CANC", "ABD", "AWD", "WO", "POST"].includes(fixture.status)) return `<span class="paris-state is-void">${["PST", "POST"].includes(fixture.status) ? "Reporté" : "Annulé"}</span>`;
   if (fixture.status !== "NS" && fixture.status !== "TBD") {
-    return `<span class="paris-state is-live">${fixture.status === "HT" ? "Mi-temps" : `${fixture.elapsed ?? ""}'`}</span>`;
+    const label = fixture.status === "HT" ? "Mi-temps" : fixture.sport === "football" && fixture.elapsed != null ? `${fixture.elapsed}'` : "En cours";
+    return `<span class="paris-state is-live">${label}</span>`;
   }
-  void scored;
   return `<span class="paris-state">${parisTime(fixture.ts)}</span>`;
 }
 
 function parisMatchRow(fixture) {
   const open = parisOpen(fixture);
   const scored = fixture.goals.home != null && fixture.goals.away != null;
-  const mine = state.parisBets.filter((bet) => bet.fixtureId === fixture.id);
+  const mine = state.parisBets.some((bet) => bet.legs.some((leg) => leg.fixtureId === fixture.id));
   const result = paris.data?.results?.[fixture.id];
+  const selected = paris.slip.find((selection) => selection.fixtureId === fixture.id);
+  const threeWay = fixture.sport === "football";
   const oddsCell = (pick, label) => {
     const value = fixture.odds?.[pick];
-    const picked = paris.slip?.fixtureId === fixture.id && paris.slip.pick === pick;
-    const winner = result && result.outcome === pick;
-    return `<button type="button" class="paris-odd ${picked ? "is-picked" : ""} ${winner ? "is-winner" : ""}" data-paris-fixture="${fixture.id}" data-paris-pick="${pick}" ${open ? "" : "disabled"}>
+    return `<button type="button" class="paris-odd ${selected?.pick === pick ? "is-picked" : ""} ${result?.outcome === pick ? "is-winner" : ""}" data-paris-fixture="${escapeAttr(fixture.id)}" data-paris-pick="${pick}" ${open ? "" : "disabled"}>
       <span>${label}</span><b>${value ? parisOdd(value) : "—"}</b>
     </button>`;
   };
   return `
-    <article class="paris-match ${open ? "" : "is-closed"} ${mine.length ? "has-bet" : ""}">
+    <article class="paris-match ${open ? "" : "is-closed"} ${mine ? "has-bet" : ""}">
       <div class="paris-when">${parisStatusCell(fixture)}</div>
       <div class="paris-teams">
         <div class="paris-team">${parisCrest(fixture.home)}<b>${escapeAttr(fixture.home.name)}</b>${scored ? `<em>${fixture.goals.home}</em>` : ""}</div>
         <div class="paris-team">${parisCrest(fixture.away)}<b>${escapeAttr(fixture.away.name)}</b>${scored ? `<em>${fixture.goals.away}</em>` : ""}</div>
       </div>
-      <div class="paris-odds">${oddsCell("home", "1")}${oddsCell("draw", "N")}${oddsCell("away", "2")}</div>
-      ${mine.length ? `<span class="paris-mine" title="Tu as parié sur ce match">${icon("tag")}${mine.length}</span>` : ""}
+      <div class="paris-odds">${oddsCell("home", "1")}${threeWay ? oddsCell("draw", "N") : `<span class="paris-odd-gap"></span>`}${oddsCell("away", "2")}</div>
+      ${mine ? `<span class="paris-mine" title="Tu as parié sur ce match">${icon("tag")}</span>` : ""}
     </article>`;
 }
 
@@ -6523,48 +6594,66 @@ function renderParis() {
   const status = document.getElementById("parisStatus");
   if (status) {
     status.innerHTML = data?.updatedAt
-      ? `<i class="paris-dot"></i>Cotes ${escapeAttr(data.bookmaker || "")} • mis à jour ${parisAgo(data.updatedAt)} • prochaine mise à jour vers ${parisTime(data.nextUpdate)}`
+      ? `<i class="paris-dot"></i>Cotes réelles • mis à jour ${parisAgo(data.updatedAt)} • prochaine mise à jour vers ${parisTime(data.nextUpdate)}`
       : paris.loading ? "Chargement des matchs..." : "";
   }
+  const sportFilter = (fixture) => paris.sport === "all" || fixture.sport === paris.sport;
   const tabs = document.getElementById("parisDays");
   if (tabs) {
     tabs.innerHTML = days.map((day, index) => `
       <button type="button" class="${index === paris.day ? "active" : ""}" data-paris-day="${index}">
-        ${day.label}<small>${day.fixtures.length}</small>
+        ${day.label}<small>${day.fixtures.filter(sportFilter).length}</small>
       </button>`).join("");
   }
   const day = days[paris.day] || { fixtures: [] };
+  const sportsBox = document.getElementById("parisSports");
+  if (sportsBox) {
+    const counts = new Map();
+    day.fixtures.forEach((fixture) => counts.set(fixture.sport, (counts.get(fixture.sport) || 0) + 1));
+    const sportIds = Object.keys(PARIS_SPORT_LABELS);
+    sportsBox.innerHTML = [`<button type="button" class="${paris.sport === "all" ? "active" : ""}" data-paris-sport="all"><i>🏆</i>Tous<small>${day.fixtures.length}</small></button>`]
+      .concat(sportIds.map((sport) => `
+        <button type="button" class="${paris.sport === sport ? "active" : ""} ${counts.get(sport) ? "" : "is-empty"}" data-paris-sport="${sport}">
+          <i>${PARIS_SPORT_ICONS[sport]}</i>${PARIS_SPORT_LABELS[sport]}<small>${counts.get(sport) || 0}</small>
+        </button>`)).join("");
+  }
   const leagues = new Map();
-  day.fixtures.forEach((fixture) => {
-    if (!leagues.has(fixture.league.id)) leagues.set(fixture.league.id, { ...fixture.league, fixtures: [] });
-    leagues.get(fixture.league.id).fixtures.push(fixture);
+  day.fixtures.filter(sportFilter).forEach((fixture) => {
+    const key = `${fixture.sport}:${fixture.league.id}`;
+    if (!leagues.has(key)) leagues.set(key, { ...fixture.league, key, sport: fixture.sport, fixtures: [] });
+    leagues.get(key).fixtures.push(fixture);
   });
-  if (paris.league !== "all" && !leagues.has(Number(paris.league))) paris.league = "all";
+  if (paris.league !== "all" && !leagues.has(paris.league)) paris.league = "all";
   const chips = document.getElementById("parisLeagues");
   if (chips) {
-    chips.innerHTML = leagues.size > 1 ? [`<button type="button" class="${paris.league === "all" ? "active" : ""}" data-paris-league="all">Toutes</button>`]
+    chips.innerHTML = leagues.size > 1 ? [`<button type="button" class="${paris.league === "all" ? "active" : ""}" data-paris-league="all">Toutes les compétitions</button>`]
       .concat([...leagues.values()].map((league) => `
-        <button type="button" class="${String(league.id) === String(paris.league) ? "active" : ""}" data-paris-league="${league.id}">
-          ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : ""}${escapeAttr(league.name)}
+        <button type="button" class="${league.key === paris.league ? "active" : ""}" data-paris-league="${escapeAttr(league.key)}">
+          ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : `<i>${PARIS_SPORT_ICONS[league.sport]}</i>`}${escapeAttr(league.name)}
         </button>`)).join("") : "";
   }
   const list = document.getElementById("parisList");
   if (list) {
-    const shown = [...leagues.values()].filter((league) => paris.league === "all" || String(league.id) === String(paris.league));
+    const shown = [...leagues.values()].filter((league) => paris.league === "all" || league.key === paris.league);
+    const failing = (data?.sports || []).filter((sport) => sport.error && (paris.sport === "all" || sport.id === paris.sport));
+    const notice = failing.length && day.fixtures.length
+      ? `<p class="paris-notice">${failing.map((sport) => `${PARIS_SPORT_ICONS[sport.id]} ${escapeAttr(sport.label)} indisponible : ${escapeAttr(sport.error)}`).join("<br>")}</p>`
+      : "";
     if (paris.error && !day.fixtures.length) {
       list.innerHTML = `<div class="paris-empty">${icon("bolt")}<strong>Matchs indisponibles</strong><span>${escapeAttr(paris.error)}</span></div>`;
     } else if (!data && paris.loading) {
       list.innerHTML = `<div class="paris-empty"><strong>Chargement des matchs...</strong></div>`;
     } else if (!shown.length) {
-      list.innerHTML = `<div class="paris-empty"><strong>Aucun match ${paris.day === 2 ? "demain" : paris.day === 0 ? "hier" : "aujourd'hui"}</strong><span>Dans les championnats suivis (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, coupes d'Europe...).</span></div>`;
+      const errorText = failing.map((sport) => `${sport.label} : ${sport.error}`).join(" • ");
+      list.innerHTML = `${notice}<div class="paris-empty"><strong>Aucun match ${paris.day === 2 ? "demain" : paris.day === 0 ? "hier" : "aujourd'hui"}${paris.sport !== "all" ? ` en ${PARIS_SPORT_LABELS[paris.sport]}` : ""}</strong><span>${escapeAttr(errorText || "Essaie un autre jour ou un autre sport.")}</span></div>`;
     } else {
-      list.innerHTML = shown.map((league) => `
+      list.innerHTML = notice + shown.sort((a, b) => Math.min(...a.fixtures.map((f) => f.ts)) - Math.min(...b.fixtures.map((f) => f.ts))).map((league) => `
         <section class="paris-league">
           <header>
-            ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : ""}
+            ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : `<span class="paris-league-icon">${PARIS_SPORT_ICONS[league.sport]}</span>`}
             <strong>${escapeAttr(league.name)}</strong>
-            <small>${escapeAttr(league.country || "")}${league.round ? ` • ${escapeAttr(String(league.round).replace("Regular Season - ", "Journée "))}` : ""}</small>
-            <span class="paris-cols"><i>1</i><i>N</i><i>2</i></span>
+            <small>${PARIS_SPORT_LABELS[league.sport]} • ${escapeAttr(league.country || "")}${league.round ? ` • ${escapeAttr(String(league.round).replace("Regular Season - ", "Journée "))}` : ""}</small>
+            <span class="paris-cols"><i>1</i><i>${league.sport === "football" ? "N" : ""}</i><i>2</i></span>
           </header>
           ${league.fixtures.sort((a, b) => a.ts - b.ts).map(parisMatchRow).join("")}
         </section>`).join("");
@@ -6577,22 +6666,30 @@ function renderParis() {
 function renderParisSlip() {
   const box = document.getElementById("parisSlip");
   if (!box) return;
-  const fixture = paris.slip && parisFixture(paris.slip.fixtureId);
-  if (!fixture || !parisOpen(fixture)) {
-    paris.slip = null;
-    box.innerHTML = `<p class="paris-hint">Clique sur une cote pour parier : <b>1</b> = victoire de l'équipe à domicile, <b>N</b> = match nul, <b>2</b> = victoire de l'équipe à l'extérieur. Le résultat compte à la fin du temps réglementaire (90 min).</p>`;
+  const legs = parisSlipLegs();
+  paris.slip = legs.map(({ selection }) => selection);
+  const title = document.getElementById("parisSlipTitle");
+  if (title) title.textContent = legs.length > 1 ? `Combiné • ${legs.length} matchs` : "Ton ticket";
+  if (!legs.length) {
+    box.innerHTML = `<p class="paris-hint">Clique sur une cote pour l'ajouter : <b>1</b> = victoire de l'équipe à domicile, <b>N</b> = match nul (foot), <b>2</b> = victoire de l'équipe à l'extérieur.<br><br>Ajoute plusieurs matchs pour faire un <b>combiné</b> : les cotes se multiplient, mais il faut tout gagner.</p>`;
     return;
   }
-  const pick = paris.slip.pick;
-  const odds = fixture.odds[pick];
+  const odds = parisSlipOdds(legs);
   const prev = document.getElementById("parisBet")?.value || "1";
-  const label = pick === "draw" ? "Match nul" : `Victoire ${pick === "home" ? fixture.home.name : fixture.away.name}`;
   box.innerHTML = `
-    <div class="paris-ticket">
-      <span class="paris-ticket-league">${escapeAttr(fixture.league.name)} • ${new Date(fixture.ts).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} ${parisTime(fixture.ts)}</span>
-      <div class="paris-ticket-match">${parisCrest(fixture.home)}<b>${escapeAttr(fixture.home.name)}</b><i>vs</i><b>${escapeAttr(fixture.away.name)}</b>${parisCrest(fixture.away)}</div>
-      <div class="paris-ticket-pick"><strong>${escapeAttr(label)}</strong><b>${parisOdd(odds)}</b></div>
+    <div class="paris-ticket-legs">
+      ${legs.map(({ selection, fixture }) => `
+        <div class="paris-leg">
+          <span class="paris-leg-sport">${PARIS_SPORT_ICONS[fixture.sport]}</span>
+          <span class="paris-leg-main">
+            <strong>${escapeAttr(parisLegLabel({ pick: selection.pick, home: fixture.home.name, away: fixture.away.name }))}</strong>
+            <small>${escapeAttr(fixture.home.name)} - ${escapeAttr(fixture.away.name)} • ${new Date(fixture.ts).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })} ${parisTime(fixture.ts)}</small>
+          </span>
+          <b>${parisOdd(fixture.odds[selection.pick])}</b>
+          <button type="button" class="paris-leg-remove" data-paris-remove="${escapeAttr(fixture.id)}" aria-label="Retirer">${icon("cross")}</button>
+        </div>`).join("")}
     </div>
+    <div class="paris-total-odds"><span>${legs.length > 1 ? "Cote totale du combiné" : "Cote"}</span><b>${parisOdd(odds)}</b></div>
     <div class="bet-box">
       <label>Mise<input id="parisBet" type="text" inputmode="decimal" value="${escapeAttr(prev)}" autocomplete="off" /></label>
       <div class="bet-chips">
@@ -6605,8 +6702,8 @@ function renderParisSlip() {
     </div>
     <p class="paris-gain">Gain possible <b id="parisGain">${creditMoney((readBet("parisBet") || 0) * odds)}</b></p>
     <div class="paris-slip-actions">
-      <button type="button" class="ghost-button" data-paris-cancel>Annuler</button>
-      <button type="button" class="primary-button" data-paris-place>Valider le pari</button>
+      <button type="button" class="ghost-button" data-paris-clear>Vider</button>
+      <button type="button" class="primary-button" data-paris-place>${legs.length > 1 ? "Valider le combiné" : "Valider le pari"}</button>
     </div>
   `;
   const gain = document.getElementById("parisGain");
@@ -6616,20 +6713,29 @@ function renderParisSlip() {
 function renderParisBets() {
   const box = document.getElementById("parisBets");
   if (!box) return;
-  const bets = [...state.parisBets].reverse().slice(0, 15);
+  const bets = [...state.parisBets].reverse().slice(0, 30);
   const statusText = (bet) => {
     if (bet.status === "won") return `Gagné +${creditMoney(bet.payout)}`;
     if (bet.status === "lost") return "Perdu";
     if (bet.status === "void") return "Remboursé";
+    const done = bet.legs.filter((leg) => leg.status !== "open").length;
+    if (bet.legs.length > 1 && done) return `${done}/${bet.legs.length} terminés`;
     return Date.now() >= bet.kickoff ? "En cours" : `Le ${new Date(bet.kickoff).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${parisTime(bet.kickoff)}`;
   };
   box.innerHTML = bets.length ? bets.map((bet) => `
     <div class="paris-bet is-${bet.status}">
-      <span>
-        <b>${escapeAttr(parisPickLabel(bet))}</b>
-        <small>${escapeAttr(bet.home)} ${bet.score ? `<em>${bet.score}</em>` : "-"} ${escapeAttr(bet.away)}</small>
-      </span>
-      <span class="paris-bet-num"><b>${creditMoney(bet.stake)} @ ${parisOdd(bet.odds)}</b><small>${statusText(bet)}</small></span>
+      <div class="paris-bet-top">
+        <b>${bet.legs.length > 1 ? `Combiné x${bet.legs.length}` : escapeAttr(parisLegLabel(bet.legs[0]))}</b>
+        <span class="paris-bet-num"><b>${creditMoney(bet.stake)} @ ${parisOdd(bet.odds)}</b><small>${statusText(bet)}</small></span>
+      </div>
+      <ul>
+        ${bet.legs.map((leg) => `
+          <li class="leg-${leg.status}">
+            <i>${PARIS_SPORT_ICONS[leg.sport] || "⚽"}</i>
+            <span>${bet.legs.length > 1 ? `<b>${escapeAttr(parisLegLabel(leg))}</b> • ` : ""}${escapeAttr(leg.home)} ${leg.score ? `<em>${leg.score}</em>` : "-"} ${escapeAttr(leg.away)}</span>
+            ${bet.legs.length > 1 ? `<small>${parisOdd(leg.odds)}</small>` : ""}
+          </li>`).join("")}
+      </ul>
     </div>`).join("") : `<p class="paris-hint">Aucun pari pour l'instant.</p>`;
 }
 
@@ -6644,6 +6750,13 @@ function setupParis() {
       renderParis();
       return;
     }
+    const sport = event.target.closest("[data-paris-sport]");
+    if (sport) {
+      paris.sport = sport.dataset.parisSport;
+      paris.league = "all";
+      renderParis();
+      return;
+    }
     const league = event.target.closest("[data-paris-league]");
     if (league) {
       paris.league = league.dataset.parisLeague;
@@ -6652,9 +6765,14 @@ function setupParis() {
     }
     const odd = event.target.closest("[data-paris-pick]");
     if (odd) {
-      paris.slip = { fixtureId: Number(odd.dataset.parisFixture), pick: odd.dataset.parisPick };
+      toggleParisSelection(odd.dataset.parisFixture, odd.dataset.parisPick);
       renderParis();
-      if (window.matchMedia?.("(max-width: 1100px)").matches) document.getElementById("parisSlip")?.scrollIntoView({ block: "center", behavior: isLowPerf() ? "auto" : "smooth" });
+      return;
+    }
+    const remove = event.target.closest("[data-paris-remove]");
+    if (remove) {
+      paris.slip = paris.slip.filter((selection) => selection.fixtureId !== remove.dataset.parisRemove);
+      renderParis();
       return;
     }
     const adjust = event.target.closest("[data-bet-adjust]");
@@ -6663,25 +6781,25 @@ function setupParis() {
       renderParisSlip();
       return;
     }
-    if (event.target.closest("[data-paris-cancel]")) {
-      paris.slip = null;
+    if (event.target.closest("[data-paris-clear]")) {
+      paris.slip = [];
       renderParis();
       return;
     }
     if (event.target.closest("[data-paris-place]")) placeParisBet();
   });
   view.addEventListener("input", (event) => {
-    if (event.target.id !== "parisBet" || !paris.slip) return;
-    const fixture = parisFixture(paris.slip.fixtureId);
+    if (event.target.id !== "parisBet") return;
+    const legs = parisSlipLegs();
     const gain = document.getElementById("parisGain");
-    if (gain && fixture?.odds) gain.textContent = creditMoney((readBet("parisBet") || 0) * fixture.odds[paris.slip.pick]);
+    if (gain && legs.length) gain.textContent = creditMoney((readBet("parisBet") || 0) * parisSlipOdds(legs));
   });
   // Reglement des paris meme hors de l'onglet: verification au lancement puis toutes les 10 minutes.
   window.setTimeout(() => {
     if (state.parisBets.some((bet) => bet.status === "open")) fetchParis();
   }, 4000);
   window.setInterval(() => {
-    if (activeView() === "paris" || state.parisBets.some((bet) => bet.status === "open" && Date.now() > bet.kickoff + 100 * 60000)) fetchParis();
+    if (activeView() === "paris" || state.parisBets.some((bet) => bet.status === "open" && Date.now() > bet.kickoff + 2 * 3600000)) fetchParis();
   }, PARIS_POLL_MS);
 }
 
