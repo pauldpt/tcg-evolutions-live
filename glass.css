@@ -3046,3 +3046,91 @@ html body .account-card .close-modal { color: var(--lg-ink) !important; backgrou
   html body .upgrade-layout > .upgrade-panel { flex: 0 0 auto !important; }
   html body .upgrade-view { grid-template-rows: auto auto auto !important; height: auto; }
 }
+
+/* =====================================================================
+   Mode low perf (petits PC): aucune animation, aucun flou, aucune ombre.
+   :not(#lp) donne a ces regles une specificite d'id pour battre tout le reste.
+   ===================================================================== */
+.perf-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 14px;
+  color: var(--lg-muted);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .03);
+}
+.perf-chip .ui-icon { width: 16px; height: 16px; color: #ffd60a; flex: none; }
+.perf-chip span { flex: 1; color: var(--lg-ink); }
+.perf-chip small { font-size: .7rem; opacity: .7; }
+.perf-chip.is-low .ui-icon { color: #30d158; }
+
+html body .perf-card {
+  width: min(92vw, 460px) !important;
+  max-width: 460px !important;
+  padding: 26px !important;
+  display: grid !important;
+  gap: 14px !important;
+}
+html body .perf-card h3 { margin: 0; font-size: 1.35rem; color: var(--lg-ink); }
+.perf-intro { margin: 0; font-size: .86rem; line-height: 1.45; color: var(--lg-muted); font-weight: 550; }
+.perf-options { display: grid; gap: 10px; }
+html body .perf-options button {
+  position: static !important;
+  display: grid !important;
+  gap: 4px;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 14px 16px !important;
+  border: 1px solid rgba(255, 255, 255, .12) !important;
+  border-radius: 16px !important;
+  color: var(--lg-ink) !important;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .05) !important;
+}
+html body .perf-options button:hover { background: rgba(255, 255, 255, .1) !important; }
+html body .perf-options button.is-current { border-color: #0a84ff !important; background: rgba(10, 132, 255, .16) !important; }
+.perf-options b { font-size: 1rem; }
+.perf-options span { font-size: .8rem; line-height: 1.4; color: var(--lg-muted); font-weight: 550; }
+
+html.low-perf:not(#lp) *,
+html.low-perf:not(#lp) *::before,
+html.low-perf:not(#lp) *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  will-change: auto !important;
+  scroll-behavior: auto !important;
+}
+html.low-perf:not(#lp) body::before {
+  background: #0d0c1f !important;
+  background-image: none !important;
+  transform: none !important;
+}
+html.low-perf:not(#lp) body::after,
+html.low-perf:not(#lp) .holo-glare,
+html.low-perf:not(#lp) .pack-burst,
+html.low-perf:not(#lp) .coin-float { display: none !important; }
+html.low-perf:not(#lp) .sidebar,
+html.low-perf:not(#lp) .modal-card,
+html.low-perf:not(#lp) .toast { background: #17152e !important; }
+html.low-perf:not(#lp) *::before,
+html.low-perf:not(#lp) *::after,
+html.low-perf:not(#lp) img { filter: none !important; }
+html.low-perf:not(#lp) .dex-card.missing img { filter: grayscale(1) brightness(.6) opacity(.45) !important; }

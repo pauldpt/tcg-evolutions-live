@@ -7,8 +7,9 @@
     <meta name="theme-color" content="#1888ff" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=glass-20261120f" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261120f" />
+    <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
+    <link rel="stylesheet" href="styles.css?v=glass-20261208a" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261208a" />
   </head>
   <body>
     <main class="app-shell">
@@ -29,6 +30,7 @@
         </div>
 
         <button id="accountButton" class="account-chip is-guest" type="button"></button>
+        <button id="perfButton" class="perf-chip" type="button"></button>
 
         <nav class="app-tabs" aria-label="Navigation">
           <button class="tab-button active" type="button" data-view="opener">Booster</button>
@@ -466,6 +468,17 @@
       </div>
     </div>
 
+    <div id="perfModal" class="card-modal perf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="perfModalTitle">
+      <div class="modal-card perf-card">
+        <h3 id="perfModalTitle">Mode d'affichage</h3>
+        <p class="perf-intro"></p>
+        <div class="perf-options">
+          <button type="button" data-perf="normal"><b>Normal</b><span>Animations, reflets holo, effets de verre. Pour un PC correct.</span></button>
+          <button type="button" data-perf="low"><b>Low perf</b><span>Aucune animation, aucun flou ni ombre, ouvertures instantanées. Pour les petits PC.</span></button>
+        </div>
+      </div>
+    </div>
+
     <div id="sleevePicker" class="card-modal hidden">
       <div class="modal-card sleeve-picker-card">
         <button id="closeSleevePicker" type="button" aria-label="Fermer"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
@@ -487,6 +500,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261120f" defer></script>
+    <script src="game.js?v=glass-20261208a" defer></script>
   </body>
 </html>

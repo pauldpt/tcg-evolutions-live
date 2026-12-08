@@ -1027,6 +1027,52 @@ function preloadImage(url) {
   });
 }
 
+const PERF_KEY = "tcg-evolutions-perf";
+function isLowPerf() {
+  return document.documentElement.classList.contains("low-perf");
+}
+function readPerfChoice() {
+  try { return localStorage.getItem(PERF_KEY) || ""; } catch { return ""; }
+}
+function applyPerfMode(mode) {
+  try { localStorage.setItem(PERF_KEY, mode); } catch {}
+  document.documentElement.classList.toggle("low-perf", mode === "low");
+  tilts.forEach((entry, el) => {
+    el.style.removeProperty("transform");
+    if (entry.glare) entry.glare.style.opacity = "0";
+  });
+  tilts.clear();
+  renderPerfChip();
+}
+function renderPerfChip() {
+  const chip = document.getElementById("perfButton");
+  if (!chip) return;
+  const low = isLowPerf();
+  chip.classList.toggle("is-low", low);
+  chip.title = "Changer le mode d'affichage";
+  chip.innerHTML = `${icon("bolt")}<span>${low ? "Mode low perf" : "Mode normal"}</span>`;
+}
+function openPerfModal(firstLaunch = false) {
+  const modal = document.getElementById("perfModal");
+  if (!modal) return;
+  const current = readPerfChoice() || "normal";
+  modal.querySelector(".perf-intro").textContent = firstLaunch
+    ? "Choisis comment le jeu tourne sur ton PC. Tu pourras changer à tout moment avec le bouton sous ton profil."
+    : "Change le mode d'affichage. Le choix est gardé sur cet appareil.";
+  modal.querySelectorAll("[data-perf]").forEach((button) => button.classList.toggle("is-current", !firstLaunch && button.dataset.perf === current));
+  modal.classList.remove("hidden");
+}
+function setupPerfMode() {
+  const modal = document.getElementById("perfModal");
+  document.getElementById("perfButton")?.addEventListener("click", () => openPerfModal(false));
+  modal?.querySelectorAll("[data-perf]").forEach((button) => button.addEventListener("click", () => {
+    applyPerfMode(button.dataset.perf);
+    modal.classList.add("hidden");
+  }));
+  renderPerfChip();
+  if (!readPerfChoice()) openPerfModal(true);
+}
+
 function wait(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
@@ -2466,7 +2512,7 @@ function runUpgrade() {
     renderUpgrade();
     saveGame();
     window.setTimeout(hideUpgradeOverlay, UPGRADE_RESULT_HOLD_MS);
-  }, UPGRADE_ANIMATION_MS)));
+  }, isLowPerf() ? 300 : UPGRADE_ANIMATION_MS)));
 }
 
 async function createTradeOffer() {
@@ -3768,12 +3814,13 @@ function revealNextFullScreen() {
     state.packOpeningBusy = true;
     ui.revealCounter.textContent = "Ouverture";
     ui.revealStage.innerHTML = renderPackOpening(state.revealPack, true);
-    window.setTimeout(() => packBurst(ui.revealStage.querySelector(".open-pack")), PACK_CRACK_MS - 160);
+    const crackMs = isLowPerf() ? 0 : PACK_CRACK_MS;
+    if (crackMs) window.setTimeout(() => packBurst(ui.revealStage.querySelector(".open-pack")), crackMs - 160);
     window.setTimeout(() => {
       state.packOpeningBusy = false;
       prepareWalkout(state.revealPack);
       revealNextFullScreen();
-    }, PACK_CRACK_MS);
+    }, crackMs);
     return;
   }
 
@@ -3901,7 +3948,7 @@ function playWalkout(item, level) {
   ui.revealStage.innerHTML = renderWalkout(item, level);
   state.walkoutPlaying = true;
   const k = level === "icon" ? 1.25 : 1;
-  const landAt = Math.round(3200 * k);
+  const landAt = isLowPerf() ? 0 : Math.round(3200 * k);
   window.clearTimeout(state.walkoutTimer);
   window.clearTimeout(state.walkoutBurstTimer);
   state.walkoutBurstTimer = window.setTimeout(() => {
@@ -3909,7 +3956,7 @@ function playWalkout(item, level) {
     if (root) root.dataset.burst = "1";
     packBurst(root?.querySelector(".wo-card"));
   }, landAt);
-  state.walkoutTimer = window.setTimeout(finishWalkout, landAt + 900);
+  state.walkoutTimer = window.setTimeout(finishWalkout, isLowPerf() ? 300 : landAt + 900);
 }
 
 function skipWalkout() {
@@ -5664,7 +5711,7 @@ function setupTilt() {
     kickTilt();
   };
   document.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch" || isLowPerf()) return;
     let el = event.target.closest?.(TILT_SELECTOR) || null;
     if (el?.classList.contains("is-cracking")) el = null;
     if (el !== current) {
@@ -5907,7 +5954,7 @@ function bjStand() {
     if (total < 17) {
       bj.dealer.push({ ...bjDraw(), fresh: true });
       renderBlackjack();
-      window.setTimeout(step, 650);
+      window.setTimeout(step, isLowPerf() ? 150 : 650);
       return;
     }
     const player = bjTotal(bj.player).total;
@@ -5916,7 +5963,7 @@ function bjStand() {
     else if (player === total) bjFinish("push", bj.bet);
     else bjFinish("lose", 0, `Le croupier gagne (${total} contre ${player})`);
   };
-  window.setTimeout(step, 700);
+  window.setTimeout(step, isLowPerf() ? 150 : 700);
 }
 
 function bjFinish(result, payout, reason = "") {
@@ -7117,7 +7164,7 @@ let coinAnimFrame = 0;
 
 function animateCoins(target) {
   if (!ui.coins) return;
-  if (coinDisplayValue === null || Math.abs(target - coinDisplayValue) < 0.005) {
+  if (coinDisplayValue === null || isLowPerf() || Math.abs(target - coinDisplayValue) < 0.005) {
     coinDisplayValue = target;
     ui.coins.textContent = creditMoney(target);
     return;
@@ -7141,6 +7188,7 @@ function animateCoins(target) {
 }
 
 function coinBurst(amount, anchor = ui.coins) {
+  if (isLowPerf()) return;
   if (!anchor || !Number.isFinite(amount) || Math.abs(amount) < 0.01) return;
   const rect = anchor.getBoundingClientRect();
   const float = document.createElement("span");
@@ -7153,7 +7201,7 @@ function coinBurst(amount, anchor = ui.coins) {
 }
 
 function packBurst(element) {
-  if (!element) return;
+  if (!element || isLowPerf()) return;
   const rect = element.getBoundingClientRect();
   const layer = document.createElement("div");
   layer.className = "pack-burst";
@@ -7576,6 +7624,7 @@ ui.clearSession?.addEventListener("click", () => {
 
 setupAhEvents();
 setupTilt();
+setupPerfMode();
 
 init().catch((error) => {
   console.error(error);
