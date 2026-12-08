@@ -216,7 +216,7 @@ const ui = {
   upgradePreview: document.getElementById("upgradePreview"),
   upgradeButton: document.getElementById("upgradeButton"),
   upgradeSearch: document.getElementById("upgradeSearch"),
-  upgradeMultiplierButtons: document.querySelectorAll("[data-upgrade-multiplier]"),
+  upgradeMultiplierButtons: document.querySelectorAll("[data-upgrade-range]"),
   rarityLabStatus: document.getElementById("rarityLabStatus"),
   variantUpgradeGrid: document.getElementById("variantUpgradeGrid"),
   economyUpgradeGrid: document.getElementById("economyUpgradeGrid"),
@@ -294,6 +294,10 @@ const state = {
   tradeFilter: "",
   upgradeFilter: "",
   upgradeMultiplier: 1.5,
+  upgradeRange: "all",
+  upgradeTargetQuery: "",
+  upgradeMinPrice: "",
+  upgradeMaxPrice: "",
   upgradeSourceUids: [],
   upgradeTargetId: "",
   upgradeAnimating: false,
@@ -307,6 +311,9 @@ const state = {
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
   parisBets: [],
+  shop: null,
+  shopPreview: "",
+  shopQuery: "",
   lastConnection: Date.now(),
   lastIncomeAt: Date.now(),
   lastFreeBoosterAt: 0,
@@ -905,6 +912,7 @@ function renderActiveView(view = activeView()) {
   if (view === "achievements") renderAchievements({ force: true });
   if (view === "sets") renderCollections();
   if (view === "casino") renderCasino();
+  if (view === "shop") renderShop();
   if (view === "paris") {
     renderParis();
     fetchParis();
@@ -2276,11 +2284,13 @@ function renderUpgrade() {
   const chance = sourceItem && selectedTarget ? upgradeChance(sourceItem, selectedTarget, state.upgradeMultiplier) : 0;
 
   ui.upgradeMultiplierButtons.forEach((button) => {
-    button.classList.toggle("active", Number(button.dataset.upgradeMultiplier) === Number(state.upgradeMultiplier));
+    button.classList.toggle("active", button.dataset.upgradeRange === state.upgradeRange);
   });
+  const targetCount = document.getElementById("upgradeTargetCount");
+  if (targetCount) targetCount.textContent = sourceItem ? `${state.upgradeTargetTotal || 0} possibles` : "";
   if (ui.upgradeStatus) {
     ui.upgradeStatus.textContent = state.upgradeMessage || (sourceItem
-      ? `${selectedItems.length > 1 ? `${selectedItems.length} cartes • ` : ""}${money(upgradeSourceValue(sourceItem))} • cible ${money(upgradeSourceValue(sourceItem) * state.upgradeMultiplier)} • chance ${formatPercent(chance)}`
+      ? `${selectedItems.length > 1 ? `${selectedItems.length} cartes • ` : ""}${money(upgradeSourceValue(sourceItem))} ${selectedTarget ? ` → ${money(upgradeTargetValue(sourceItem, selectedTarget))} • chance ${formatPercent(chance)}` : ""}`
       : "Choisis une carte à upgrader");
   }
   ui.upgradeSourceGrid.innerHTML = sourceItems.length ? sourceItems.map((item) => `
@@ -2311,7 +2321,7 @@ function renderUpgrade() {
           <strong>${extraCount ? `${sourceItem.card.name} + ${extraCount}` : sourceItem.card.name}</strong>
           <small>${extraCount ? "Total" : psaLabel(sourceItem)} • ${money(upgradeSourceValue(sourceItem), sourceItem.card.currency)}</small>
         </article>
-        <div class="upg-arrow"><b>x${state.upgradeMultiplier}</b>${icon("chart")}</div>
+        <div class="upg-arrow"><b>${selectedTarget ? `x${(upgradeTargetValue(sourceItem, selectedTarget) / Math.max(0.01, upgradeSourceValue(sourceItem))).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}` : "?"}</b>${icon("chart")}</div>
         <article class="upg-slot is-target ${selectedTarget ? "" : "is-empty"}">
           <span class="upg-tag">Tu peux gagner</span>
           <div class="upg-thumb">${selectedTarget ? thumbImageTag(selectedTarget) : ""}</div>
@@ -2378,20 +2388,44 @@ function upgradeTargetValue(sourceItem, targetCard) {
   return Math.round(cardValue(targetCard) * psaById(sourceItem?.psa).multiplier * 100) / 100;
 }
 
+// Fourchettes de chance (comme les upgrades des serveurs Minecraft gambling).
+const UPGRADE_RANGES = {
+  all: [0.01, UPGRADE_MAX_CHANCE],
+  r60: [0.6, UPGRADE_MAX_CHANCE],
+  r30: [0.3, 0.6],
+  r10: [0.1, 0.3],
+  r3: [0.03, 0.1],
+  r1: [0.01, 0.03]
+};
+
+function upgradeRawChance(sourceValue, targetValue) {
+  return UPGRADE_HOUSE_EDGE * sourceValue / Math.max(0.01, targetValue);
+}
+
+// N'importe quelle carte du jeu peut etre visee, tant que la chance reste entre 1 % et le maximum
+// (en dessous de 1 % la chance serait arrondie a la hausse et l'upgrade deviendrait rentable a coup sur).
 function upgradeTargetCandidates(sourceItem) {
   const sourceValue = Math.max(0.01, upgradeSourceValue(sourceItem));
-  const targetValue = sourceValue * state.upgradeMultiplier;
   const excluded = new Set((sourceItem.upgradeItems || [sourceItem]).map((item) => item.card.id));
-  const min = Math.max(sourceValue * 1.2, targetValue * 0.8);
-  const max = targetValue * 1.6;
-  return playableCards()
-    .filter((card) => {
-      if (excluded.has(card.id)) return false;
-      const value = upgradeTargetValue(sourceItem, card);
-      return value >= min && value <= max;
-    })
-    .sort((a, b) => upgradeCandidateScore(sourceItem, a, targetValue) - upgradeCandidateScore(sourceItem, b, targetValue))
-    .slice(0, UPGRADE_RENDER_LIMIT);
+  const [low, high] = UPGRADE_RANGES[state.upgradeRange] || UPGRADE_RANGES.all;
+  const query = normalize(state.upgradeTargetQuery || "");
+  const min = Number(String(state.upgradeMinPrice || "").replace(",", ".")) || 0;
+  const max = Number(String(state.upgradeMaxPrice || "").replace(",", ".")) || Infinity;
+  const list = [];
+  for (const card of playableCards()) {
+    if (excluded.has(card.id)) continue;
+    const value = upgradeTargetValue(sourceItem, card);
+    if (value < min || value > max) continue;
+    const chance = upgradeRawChance(sourceValue, value);
+    if (chance < low || chance > high || chance < 0.01 || chance > UPGRADE_MAX_CHANCE) continue;
+    if (query && !normalize(`${card.name} ${card.setName}`).includes(query)) continue;
+    list.push({ card, value });
+  }
+  state.upgradeTargetTotal = list.length;
+  return list
+    .sort((a, b) => a.value - b.value || effectiveRarityScore(b.card) - effectiveRarityScore(a.card))
+    .slice(0, UPGRADE_RENDER_LIMIT)
+    .map((entry) => entry.card);
 }
 
 function upgradeCandidateScore(sourceItem, card, targetValue) {
@@ -2522,6 +2556,7 @@ function runUpgrade() {
   const source = sourceItem.card;
   const target = state.cardsById.get(state.upgradeTargetId);
   if (!source || !target) return;
+  if (upgradeRawChance(upgradeSourceValue(sourceItem), upgradeTargetValue(sourceItem, target)) < 0.01) return;
   const chance = upgradeChance(sourceItem, target, state.upgradeMultiplier);
   const success = Math.random() < chance;
   const label = items.length > 1 ? `${items.length} cartes (${money(upgradeSourceValue(sourceItem))})` : `${source.name} ${psaLabel(sourceItem)}`;
@@ -2830,7 +2865,7 @@ async function mergeCloudState(name) {
   (remoteCards || []).forEach((row) => {
     const card = state.cardsById.get(row.card_id);
     if (!card) return;
-    const current = state.binder.get(card.id)?.count || 0;
+    const current = shopOwned(card.id);
     state.binder.set(card.id, { card, count: Math.max(current, Number(row.count) || 0) });
   });
   await syncCloudState();
@@ -3836,11 +3871,8 @@ function startPackReveal(pack) {
 }
 
 function revealNextFullScreen(options = {}) {
-  // Un clic pendant le walkout le saute: la carte s'affiche directement.
-  if (state.walkoutPlaying) {
-    skipWalkout();
-    return;
-  }
+  // La grosse animation ne se saute jamais (ni clic, ni Espace maintenu): c'est le moment fort.
+  if (state.walkoutPlaying) return;
   if (state.packOpeningBusy) return;
   ui.revealOverlay.classList.remove("is-walkout");
 
@@ -3972,7 +4004,6 @@ function renderWalkout(item, level) {
       <div class="wo-beams" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="wo-rays" aria-hidden="true"></div>
       <div class="wo-flash" aria-hidden="true"></div>
-      <span class="wo-skip-hint">Clique pour passer</span>
       <div class="wo-clues">
         <div class="wo-clue wo-clue-1">
           ${logo ? `<img src="${escapeAttr(logo)}" alt="" />` : `<b>${escapeAttr(set?.displayName || set?.name || "")}</b>`}
@@ -5483,6 +5514,7 @@ function flushSave() {
     incubatorSlots: state.incubatorSlots,
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
     parisBets: state.parisBets,
+    shop: state.shop,
     lastConnection: Date.now(),
     lastIncomeAt: state.lastIncomeAt,
     lastFreeBoosterAt: state.lastFreeBoosterAt,
@@ -5555,6 +5587,9 @@ function loadSave() {
       }
     }
     state.sleeveLifetimeEarned = Number(save.sleeveLifetimeEarned) || 0;
+    state.shop = save.shop && typeof save.shop === "object" && typeof save.shop.day === "string"
+      ? { day: save.shop.day, setId: String(save.shop.setId || ""), bought: Array.isArray(save.shop.bought) ? save.shop.bought.map(String).slice(0, SHOP_MAX_BUYS) : [] }
+      : null;
     state.parisBets = Array.isArray(save.parisBets)
       ? save.parisBets.map(normalizeParisBet).filter(Boolean).slice(-80)
       : [];
@@ -5650,6 +5685,7 @@ function clearSession() {
   state.sleeves = normalizeSleeves([]);
   state.sleeveLifetimeEarned = 0;
   state.parisBets = [];
+  state.shop = null;
   state.profileAvatar = "letter";
   state.lastConnection = Date.now();
   state.lastIncomeAt = Date.now();
@@ -6329,6 +6365,194 @@ function setupCasino() {
 }
 
 setupCasino();
+
+/* ---------- Shop: une serie par jour, cartes a leur vrai prix ---------- */
+// Chaque jour le joueur choisit UNE serie (n'importe laquelle) et peut y acheter quelques cartes
+// a leur prix (PSA 6, multiplicateur 1). Le choix est bloque jusqu'a minuit.
+const SHOP_MAX_BUYS = 3;
+const SHOP_PSA = "psa6";
+const SHOP_RENDER_LIMIT = 120;
+
+function shopToday() {
+  return new Date().toLocaleDateString("en-CA");
+}
+
+function shopState() {
+  if (!state.shop || state.shop.day !== shopToday()) state.shop = { day: shopToday(), setId: "", bought: [] };
+  return state.shop;
+}
+
+function shopCards(setId) {
+  return (state.cardsBySet.get(setId) || []).filter((card) => cardValue(card) > 0);
+}
+
+function shopOwned(cardId) {
+  const entry = state.binder.get(cardId);
+  return entry?.items?.length || entry?.count || 0;
+}
+
+function shopResetIn() {
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  const minutes = Math.max(1, Math.round((midnight - Date.now()) / 60000));
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} min`;
+}
+
+function chooseShopSet(setId) {
+  const shop = shopState();
+  if (shop.setId || !collectionById(setId)) return;
+  shop.setId = setId;
+  state.shopPreview = "";
+  state.shopQuery = "";
+  saveGame();
+  renderShop();
+}
+
+function buyShopCard(cardId) {
+  const shop = shopState();
+  const card = state.cardsById.get(cardId);
+  if (!card || card.setId !== shop.setId) return;
+  if (shop.bought.length >= SHOP_MAX_BUYS) {
+    showToast(`<strong>Limite atteinte</strong><span>${SHOP_MAX_BUYS} achats par jour. Reviens demain.</span>`);
+    return;
+  }
+  const price = Math.round(cardValue(card) * psaById(SHOP_PSA).multiplier * 100) / 100;
+  if (state.coins < price) {
+    pulseNoMoney();
+    showToast(`<strong>Pas assez d'argent</strong><span>Il te manque ${creditMoney(price - state.coins)}.</span>`);
+    return;
+  }
+  state.coins = Math.round((state.coins - price) * 100) / 100;
+  queueCoinBurst(-price);
+  addToBinder({ card, psa: SHOP_PSA, finish: "normal" });
+  shop.bought.push(card.id);
+  showToast(`<strong>Carte achetée</strong><span>${escapeAttr(card.name)} (${psaById(SHOP_PSA).label}) • −${creditMoney(price)}</span>`);
+  renderPlayer();
+  refreshHeavyViews({ skipSelectedCollection: true });
+  flushSave();
+  renderShop();
+}
+
+function shopSetCard(collection, selected) {
+  const cards = shopCards(collection.id);
+  const top = [...cards].sort((a, b) => cardValue(b) - cardValue(a))[0];
+  const logo = collection.logo || collection.symbol || "";
+  return `
+    <button type="button" class="shop-set ${selected ? "is-selected" : ""}" data-shop-preview="${collection.id}">
+      <span class="shop-set-logo">${logo ? `<img src="${escapeAttr(logo)}" alt="" loading="lazy">` : collection.id.slice(0, 3).toUpperCase()}</span>
+      <strong>${escapeAttr(collection.displayName || collection.name)}</strong>
+      <small>${cards.length} cartes${top ? ` • top ${creditMoney(cardValue(top))}` : ""}</small>
+    </button>`;
+}
+
+function shopCardTile(card, { buyable, owned, bought }) {
+  const price = cardValue(card) * psaById(SHOP_PSA).multiplier;
+  return `
+    <article class="shop-card ${bought ? "is-bought" : ""}">
+      <button type="button" class="shop-card-art" data-card="${card.id}">${thumbImageTag(card)}</button>
+      <div class="shop-card-info">
+        <strong>${escapeAttr(card.name)}</strong>
+        <small>${escapeAttr(card.rarity || "")}${owned ? ` • tu en as ${owned}` : ""}</small>
+      </div>
+      ${buyable === null ? `<span class="shop-price">${creditMoney(price)}</span>` : `<button type="button" class="shop-buy" data-shop-buy="${card.id}" ${buyable ? "" : "disabled"}>${bought ? "Acheté" : creditMoney(price)}</button>`}
+    </article>`;
+}
+
+function renderShop() {
+  const body = document.getElementById("shopBody");
+  if (!body || !state.data) return;
+  const shop = shopState();
+  const balance = document.getElementById("shopBalance");
+  if (balance) balance.textContent = creditMoney(state.coins);
+  const query = normalize(state.shopQuery || "");
+  if (!shop.setId) {
+    const previewId = state.shopPreview || "";
+    const preview = previewId ? collectionById(previewId) : null;
+    const sets = pricedCollections()
+      .filter((collection) => !query || normalize(collection.displayName || collection.name).includes(query))
+      .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name, "fr"));
+    const previewCards = preview ? [...shopCards(preview.id)].sort((a, b) => cardValue(b) - cardValue(a)).slice(0, 12) : [];
+    body.innerHTML = `
+      <div class="shop-banner">
+        <div>
+          <span class="shop-kicker">Série du jour</span>
+          <strong>Choisis une série pour aujourd'hui</strong>
+          <p>Une seule série par jour, n'importe laquelle. Tu pourras y acheter <b>${SHOP_MAX_BUYS} cartes</b> au prix du marché (en ${psaById(SHOP_PSA).label}). Ton choix est bloqué jusqu'à minuit.</p>
+        </div>
+      </div>
+      ${preview ? `
+        <section class="shop-preview">
+          <header>
+            <div><span class="shop-kicker">Aperçu</span><strong>${escapeAttr(preview.displayName || preview.name)}</strong></div>
+            <div class="shop-preview-actions">
+              <button type="button" class="ghost-button" data-shop-preview="">Retour</button>
+              <button type="button" class="primary-button" data-shop-choose="${preview.id}">Choisir cette série pour aujourd'hui</button>
+            </div>
+          </header>
+          <div class="shop-grid">${previewCards.map((card) => shopCardTile(card, { buyable: null, owned: shopOwned(card.id) })).join("")}</div>
+        </section>` : ""}
+      <input id="shopSearch" class="shop-search" type="search" placeholder="Chercher une série..." value="${escapeAttr(state.shopQuery || "")}" autocomplete="off" />
+      <div class="shop-sets">${sets.map((collection) => shopSetCard(collection, collection.id === previewId)).join("")}</div>
+    `;
+    return;
+  }
+  const collection = collectionById(shop.setId);
+  const left = SHOP_MAX_BUYS - shop.bought.length;
+  const cards = shopCards(shop.setId)
+    .filter((card) => !query || normalize(card.name).includes(query))
+    .sort((a, b) => cardValue(b) - cardValue(a))
+    .slice(0, SHOP_RENDER_LIMIT);
+  body.innerHTML = `
+    <div class="shop-banner is-chosen">
+      <span class="shop-set-logo">${collection?.logo ? `<img src="${escapeAttr(collection.logo)}" alt="">` : ""}</span>
+      <div>
+        <span class="shop-kicker">Série du jour</span>
+        <strong>${escapeAttr(collection?.displayName || collection?.name || "")}</strong>
+        <p>Prix du marché en ${psaById(SHOP_PSA).label}. Nouvelle série possible dans ${shopResetIn()}.</p>
+      </div>
+      <div class="shop-left"><b>${left}</b><span>achat${left > 1 ? "s" : ""} restant${left > 1 ? "s" : ""}</span></div>
+    </div>
+    <input id="shopSearch" class="shop-search" type="search" placeholder="Chercher une carte de la série..." value="${escapeAttr(state.shopQuery || "")}" autocomplete="off" />
+    <div class="shop-grid">${cards.map((card) => {
+      const price = cardValue(card) * psaById(SHOP_PSA).multiplier;
+      return shopCardTile(card, {
+        buyable: left > 0 && state.coins >= price,
+        owned: shopOwned(card.id),
+        bought: shop.bought.includes(card.id)
+      });
+    }).join("")}</div>
+  `;
+}
+
+function setupShop() {
+  const view = document.querySelector(".shop-view");
+  if (!view) return;
+  view.addEventListener("click", (event) => {
+    const choose = event.target.closest("[data-shop-choose]");
+    if (choose) return chooseShopSet(choose.dataset.shopChoose);
+    const preview = event.target.closest("[data-shop-preview]");
+    if (preview) {
+      state.shopPreview = preview.dataset.shopPreview;
+      renderShop();
+      if (state.shopPreview) view.scrollTo({ top: 0, behavior: isLowPerf() ? "auto" : "smooth" });
+      return;
+    }
+    const buy = event.target.closest("[data-shop-buy]");
+    if (buy) return buyShopCard(buy.dataset.shopBuy);
+  });
+  let timer = 0;
+  view.addEventListener("input", (event) => {
+    if (event.target.id !== "shopSearch") return;
+    state.shopQuery = event.target.value;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      renderShop();
+      const input = document.getElementById("shopSearch");
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    }, 200);
+  });
+}
 
 /* ---------- Paris (vrais matchs, cotes reelles, plusieurs sports) ---------- */
 // Matchs et cotes via /api/football (api-sports.io, cache serveur d'une heure par sport).
@@ -7908,12 +8132,27 @@ ui.upgradeSearch?.addEventListener("input", (event) => {
 
 ui.upgradeMultiplierButtons.forEach((button) => {
   button.addEventListener("click", () => {
-    state.upgradeMultiplier = Number(button.dataset.upgradeMultiplier) || 1.5;
+    state.upgradeRange = button.dataset.upgradeRange || "all";
     state.upgradeTargetId = "";
     state.upgradeMessage = "";
     renderUpgrade();
   });
 });
+
+{
+  let filterTimer = 0;
+  const bindFilter = (id, key) => document.getElementById(id)?.addEventListener("input", (event) => {
+    state[key] = event.target.value;
+    window.clearTimeout(filterTimer);
+    filterTimer = window.setTimeout(() => {
+      state.upgradeTargetId = "";
+      renderUpgrade();
+    }, 180);
+  });
+  bindFilter("upgradeTargetSearch", "upgradeTargetQuery");
+  bindFilter("upgradeMinPrice", "upgradeMinPrice");
+  bindFilter("upgradeMaxPrice", "upgradeMaxPrice");
+}
 
 ui.upgradeSourceGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-upgrade-source]");
@@ -8238,6 +8477,7 @@ setupAhEvents();
 setupTilt();
 setupPerfMode();
 setupParis();
+setupShop();
 
 init().catch((error) => {
   console.error(error);

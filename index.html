@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261208f" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261208f" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261208g" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261208g" />
   </head>
   <body>
     <main class="app-shell">
@@ -41,6 +41,7 @@
           <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
+          <button class="tab-button shop-tab-button" type="button" data-view="shop">Shop</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
           <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
           <button class="tab-button paris-tab-button" type="button" data-view="paris">Paris</button>
@@ -203,11 +204,13 @@
         </header>
         <div class="upgrade-toolbar">
           <input id="upgradeSearch" type="search" placeholder="Chercher une carte à upgrade" autocomplete="off" />
-          <div class="upgrade-multipliers" role="group" aria-label="Multiplicateur upgrade">
-            <button class="active" type="button" data-upgrade-multiplier="1.5">x1.5</button>
-            <button type="button" data-upgrade-multiplier="2">x2</button>
-            <button type="button" data-upgrade-multiplier="5">x5</button>
-            <button type="button" data-upgrade-multiplier="10">x10</button>
+          <div class="upgrade-multipliers upgrade-ranges" role="group" aria-label="Chance de réussite">
+            <button class="active" type="button" data-upgrade-range="all">Toutes</button>
+            <button type="button" data-upgrade-range="r60">60-80 %</button>
+            <button type="button" data-upgrade-range="r30">30-60 %</button>
+            <button type="button" data-upgrade-range="r10">10-30 %</button>
+            <button type="button" data-upgrade-range="r3">3-10 %</button>
+            <button type="button" data-upgrade-range="r1">1-3 %</button>
           </div>
         </div>
         <div class="upgrade-layout">
@@ -220,7 +223,15 @@
             <button id="upgradeButton" class="primary-button" type="button" disabled>Upgrade</button>
           </section>
           <section class="upgrade-panel">
-            <h3>Cibles</h3>
+            <h3>Cibles <small id="upgradeTargetCount"></small></h3>
+            <div class="upgrade-target-filters">
+              <input id="upgradeTargetSearch" type="search" placeholder="N'importe quelle carte..." autocomplete="off" />
+              <div class="upgrade-price-range">
+                <input id="upgradeMinPrice" type="text" inputmode="decimal" placeholder="Prix min €" autocomplete="off" />
+                <span>à</span>
+                <input id="upgradeMaxPrice" type="text" inputmode="decimal" placeholder="Prix max €" autocomplete="off" />
+              </div>
+            </div>
             <div id="upgradeTargetGrid" class="upgrade-grid"></div>
           </section>
         </div>
@@ -344,6 +355,14 @@
           </div>
         </div>
         <p class="casino-note">Jeu avec la monnaie du jeu uniquement, sans argent réel.</p>
+      </section>
+
+      <section class="shop-view view-panel" data-panel="shop">
+        <header class="view-header">
+          <span>Shop</span>
+          <strong id="shopBalance">0,00 €</strong>
+        </header>
+        <div id="shopBody" class="shop-body"></div>
       </section>
 
       <section class="paris-view view-panel" data-panel="paris">
@@ -534,6 +553,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261208f" defer></script>
+    <script src="game.js?v=glass-20261208g" defer></script>
   </body>
 </html>
