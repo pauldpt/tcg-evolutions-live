@@ -6381,7 +6381,7 @@ function setupCasino() {
 
 setupCasino();
 
-/* ---------- Combat: coinflips entre joueurs + jackpot global toutes les 5 min ---------- */
+/* ---------- Combat: coinflips entre joueurs + jackpot global toutes les 2 min 30 ---------- */
 const FLIP_COLORS = ["#ff4f8b", "#2ee08a", "#2b8cff", "#ffc400", "#8c5cff", "#ff7a1a", "#00e0d0", "#e84cff", "#9be15d", "#ff5a5a", "#5ad1ff", "#ffd1dc"];
 const FLIP_SIDE_COLORS = { a: "#ff9f1a", b: "#2b8cff" };
 const FLIP_JACKPOT_MAX = 5;
@@ -6601,7 +6601,7 @@ function renderJackpot() {
   return `
     <section class="flip-jackpot">
       <header class="flip-section-head">
-        <div><span class="flip-kicker">Global • toutes les 5 min</span><strong>Jackpot</strong></div>
+        <div><span class="flip-kicker">Global • toutes les 2 min 30</span><strong>Jackpot</strong></div>
         <button type="button" class="flip-cta" data-flip-open="jackpot" ${spin || closed || myCards >= FLIP_JACKPOT_MAX ? "disabled" : ""}>
           ${myCards >= FLIP_JACKPOT_MAX ? "5/5 cartes misées" : closed ? "Mises fermées" : `Miser des cartes (${myCards}/${FLIP_JACKPOT_MAX})`}
         </button>
