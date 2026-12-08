@@ -3564,3 +3564,6 @@ html body .paris-view.view-panel.active { overflow-y: auto !important; overscrol
 }
 .paris-bet li span { display: block !important; }
 .paris-bet li span b, .paris-bet li span em { display: inline; }
+.paris-state.is-date { display: grid; line-height: 1.15; }
+.paris-state.is-date small { font-size: .66rem; font-weight: 700; color: var(--lg-muted); text-transform: capitalize; }
+html body .paris-days { flex-wrap: wrap; }

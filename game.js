@@ -6558,6 +6558,10 @@ function parisStatusCell(fixture) {
       : fixture.elapsed != null ? `${fixture.elapsed}'` : "En cours";
     return `<span class="paris-state is-live">${label}</span>`;
   }
+  // Onglet "Cette semaine": on affiche aussi le jour.
+  if (paris.day === 3) {
+    return `<span class="paris-state is-date"><small>${new Date(fixture.ts).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</small>${parisTime(fixture.ts)}</span>`;
+  }
   return `<span class="paris-state">${parisTime(fixture.ts)}</span>`;
 }
 
@@ -6647,7 +6651,7 @@ function renderParis() {
       list.innerHTML = `<div class="paris-empty"><strong>Chargement des matchs...</strong></div>`;
     } else if (!shown.length) {
       const errorText = failing.map((sport) => `${sport.label} : ${sport.error}`).join(" • ");
-      list.innerHTML = `${notice}<div class="paris-empty"><strong>Aucun match ${paris.day === 2 ? "demain" : paris.day === 0 ? "hier" : "aujourd'hui"}${paris.sport !== "all" ? ` en ${PARIS_SPORT_LABELS[paris.sport]}` : ""}</strong><span>${escapeAttr(errorText || "Essaie un autre jour ou un autre sport.")}</span></div>`;
+      list.innerHTML = `${notice}<div class="paris-empty"><strong>Aucun match ${["hier", "aujourd'hui", "demain", "cette semaine"][paris.day] || ""}${paris.sport !== "all" ? ` en ${PARIS_SPORT_LABELS[paris.sport]}` : ""}</strong><span>${escapeAttr(errorText || "Essaie un autre jour ou un autre sport.")}</span></div>`;
     } else {
       // En direct d'abord, puis les matchs a venir, les matchs termines a la fin.
       const rank = (fixture) => (fixture.status === "NS" || fixture.status === "TBD" ? 1 : ["FT", "AET", "PEN", "AOT", "AP", "PST", "CANC", "ABD", "AWD", "WO", "POST"].includes(fixture.status) ? 2 : 0);
