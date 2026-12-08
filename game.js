@@ -4039,6 +4039,7 @@ function playWalkout(item, level) {
   ui.revealOverlay.classList.add("is-walkout");
   ui.revealStage.innerHTML = renderWalkout(item, level);
   state.walkoutPlaying = true;
+  state.walkoutHoldBlock = true;
   const k = level === "icon" ? 1.25 : 1;
   const landAt = isLowPerf() ? 0 : Math.round(3200 * k);
   window.clearTimeout(state.walkoutTimer);
@@ -9306,8 +9307,15 @@ document.addEventListener("keydown", (event) => {
   const tag = document.activeElement?.tagName?.toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select") return;
   event.preventDefault();
-  if (event.repeat) return; // rester appuye ne fait jamais defiler les cartes
+  // Espace maintenu = defilement rapide des cartes, SAUF la grosse animation: elle se joue en entier,
+  // puis il faut relacher Espace pour passer la carte (sinon on ne la verrait jamais).
+  if (event.repeat && state.walkoutHoldBlock) return;
+  if (!event.repeat) state.walkoutHoldBlock = false;
   revealNextFullScreen();
+});
+
+document.addEventListener("keyup", (event) => {
+  if (event.code === "Space" && !state.walkoutPlaying) state.walkoutHoldBlock = false;
 });
 
 
