@@ -315,9 +315,6 @@ const state = {
   wishlist: [],
   flipHistory: [],
   favorites: [],
-  favMode: "all",
-  favSort: "recent",
-  favQuery: "",
   topMode: "top",
   shopPreview: "",
   shopQuery: "",
@@ -922,7 +919,6 @@ function renderActiveView(view = activeView()) {
   if (view === "casino") renderCasino();
   if (view === "shop") renderShop();
   if (view === "top") renderTop();
-  if (view === "favorites") renderFavorites();
   if (view === "flip") {
     renderFlip();
     refreshFlip();
@@ -1452,7 +1448,7 @@ function renderBinder() {
     return;
   }
   state.binderDirty = false;
-  const filtered = filteredBinderEntries().sort(compareBinderEntries);
+  const filtered = filteredBinderEntries().sort((a, b) => Number(isFav(b.card.id)) - Number(isFav(a.card.id)) || compareBinderEntries(a, b));
   const sellable = filtered.reduce((sum, entry) => sum + sellableInventoryItems(entry).length, 0);
   const sellableValue = filtered.reduce((sum, entry) => sum + duplicateSellValueForEntry(entry), 0);
   if (ui.binderProgress) ui.binderProgress.textContent = `${ownedPlayableCardsCount()}/${playableCardsCount()} cartes`;
@@ -1518,6 +1514,7 @@ function renderOwnedCard(card, count) {
   const entry = state.binder.get(card.id);
   return `
     <button class="owned-card ${isFav(card.id) ? "is-fav" : ""}" type="button" data-card="${card.id}">
+      ${isFav(card.id) ? `<i class="fav-star" aria-label="Favori">★</i>` : ""}
       ${thumbImageTag(card)}
       <b>x${count}</b>
     </button>
@@ -1528,6 +1525,7 @@ function renderDexCard(card) {
   const count = ownedCount(card.id);
   return `
     <button class="owned-card dex-card ${count ? "owned" : "missing"} ${isFav(card.id) ? "is-fav" : ""}" type="button" data-card="${card.id}">
+      ${isFav(card.id) ? `<i class="fav-star" aria-label="Favori">★</i>` : ""}
       ${thumbImageTag(card)}
       <b>${count ? `x${count}` : ""}</b>
     </button>
@@ -1545,7 +1543,7 @@ function renderCollectionSeries() {
   const matchingCards = query.length >= 2
     ? playableCards()
       .filter((card) => normalize(card.name).includes(query))
-      .sort(compareDexCards)
+      .sort((a, b) => Number(isFav(b.id)) - Number(isFav(a.id)) || compareDexCards(a, b))
       .slice(0, COLLECTION_CARD_RENDER_LIMIT)
     : [];
   if (matchingCards.length) {
@@ -1603,7 +1601,7 @@ function renderCollectionSetCards() {
   const query = normalize(state.fullCollectionFilter);
   const cards = (state.cardsBySet.get(set.id) || [])
     .filter((card) => normalize(card.name).includes(query) || normalize(card.rarity).includes(query))
-    .sort(compareDexCards);
+    .sort((a, b) => Number(isFav(b.id)) - Number(isFav(a.id)) || compareDexCards(a, b));
   if (ui.fullCollectionTitle) ui.fullCollectionTitle.textContent = set.displayName || set.name;
   if (ui.fullCollectionProgress) ui.fullCollectionProgress.textContent = `${ownedInSet(set.id)}/${(state.cardsBySet.get(set.id) || []).length}`;
   if (ui.collectionBack) ui.collectionBack.classList.remove("hidden");
@@ -7166,9 +7164,10 @@ function toggleFav(cardId) {
     const label = button.querySelector("em");
     if (label) label.textContent = on ? "En favori" : "Ajouter aux favoris";
   });
-  document.querySelectorAll(`.owned-card[data-card="${CSS.escape(cardId)}"]`).forEach((tile) => tile.classList.toggle("is-fav", on));
-  updateFavBadge();
-  if (activeView() === "favorites") renderFavorites();
+  // Les favoris sont epingles en haut de l'inventaire et des series: on redessine.
+  state.binderDirty = true;
+  if (activeView() === "inventory") renderBinder();
+  else if (activeView() === "collection") renderFullCollection();
 }
 
 function favButton(cardId, { big = false } = {}) {
@@ -7179,52 +7178,6 @@ function favButton(cardId, { big = false } = {}) {
   </button>`;
 }
 
-function updateFavBadge() {
-  const count = document.getElementById("favCount");
-  if (count) count.textContent = String((state.favorites || []).length);
-}
-
-function renderFavorites() {
-  const body = document.getElementById("favBody");
-  if (!body || !state.data) return;
-  updateFavBadge();
-  const mode = state.favMode || "all";
-  const query = normalize(state.favQuery || "");
-  document.querySelectorAll("[data-fav-mode]").forEach((button) => button.classList.toggle("active", button.dataset.favMode === mode));
-  const cards = (state.favorites || [])
-    .map((id) => state.cardsById.get(id))
-    .filter(Boolean)
-    .filter((card) => mode === "all" || (mode === "owned" ? ownedCount(card.id) > 0 : ownedCount(card.id) === 0))
-    .filter((card) => !query || normalize(card.name).includes(query) || normalize(card.setName || "").includes(query))
-    .sort((a, b) => {
-      const sort = state.favSort || "recent";
-      if (sort === "price") return cardValue(b) - cardValue(a);
-      if (sort === "name") return a.name.localeCompare(b.name, "fr");
-      return 0;
-    });
-  if (!cards.length) {
-    body.innerHTML = `<div class="top-empty"><strong>${(state.favorites || []).length ? "Aucun favori ici" : "Pas encore de favoris"}</strong><span>Ouvre n'importe quelle carte (inventaire, séries, Top 50…) et appuie sur l'étoile pour l'ajouter.</span></div>`;
-    return;
-  }
-  body.innerHTML = cards.map((card) => {
-    const owned = ownedCount(card.id);
-    const set = collectionById(card.setId);
-    return `
-      <article class="top-card fav-card ${owned ? "is-owned" : "is-missing"}">
-        ${favButton(card.id)}
-        <button type="button" class="top-card-art" data-card="${card.id}">${thumbImageTag(card)}</button>
-        <div class="top-card-info">
-          <strong>${escapeAttr(card.name)}</strong>
-          <small>${escapeAttr(set?.displayName || set?.name || card.setName || "")}</small>
-          <div class="top-card-foot">
-            <b>${money(cardValue(card), card.currency)}</b>
-            ${owned ? `<span class="top-owned">x${owned}</span>` : `<span class="fav-missing">Pas à toi</span>`}
-          </div>
-        </div>
-      </article>`;
-  }).join("");
-}
-
 function setupFavorites() {
   document.addEventListener("click", (event) => {
     const fav = event.target.closest("[data-fav]");
@@ -7233,34 +7186,6 @@ function setupFavorites() {
     event.stopPropagation();
     toggleFav(fav.dataset.fav);
   }, true);
-  const view = document.querySelector(".fav-view");
-  if (!view) return;
-  view.addEventListener("click", (event) => {
-    const mode = event.target.closest("[data-fav-mode]");
-    if (mode) {
-      state.favMode = mode.dataset.favMode;
-      renderFavorites();
-      return;
-    }
-    const art = event.target.closest("[data-card]");
-    if (art) {
-      const card = state.cardsById.get(art.dataset.card);
-      if (card) showCardInfo(card);
-    }
-  });
-  let timer = 0;
-  view.addEventListener("input", (event) => {
-    if (event.target.id !== "favSearch") return;
-    state.favQuery = event.target.value;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(renderFavorites, 160);
-  });
-  view.addEventListener("change", (event) => {
-    if (event.target.id !== "favSort") return;
-    state.favSort = event.target.value;
-    renderFavorites();
-  });
-  updateFavBadge();
 }
 
 /* ---------- Top marche + wishlist ---------- */

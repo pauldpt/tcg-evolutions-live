@@ -3894,7 +3894,8 @@ html body .modal-card .fav-button.is-big { position: static !important; top: aut
 .fav-card.is-missing .top-card-art img { filter: grayscale(.6) brightness(.75); }
 .fav-missing { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.1); opacity: .8; }
 .owned-card { position: relative; }
-.owned-card.is-fav::after {
-  content: "★"; position: absolute; z-index: 2; top: 4px; right: 6px; font-size: 16px; line-height: 1; color: #ffc400;
-  text-shadow: 0 1px 3px rgba(0,0,0,.8);
+html body .owned-card .fav-star {
+  position: absolute; z-index: 4; top: 6px; left: 6px; display: grid; place-items: center; width: 24px; height: 24px;
+  border-radius: 50%; font-style: normal; font-size: 14px; line-height: 1; color: #ffc400; background: rgba(0,0,0,.65);
+  border: 1px solid rgba(255,196,0,.6); pointer-events: none;
 }
