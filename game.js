@@ -8871,8 +8871,9 @@ function mutationLabLevel(index) {
 function mutationDurationMs(index = 0, level = mutationLabLevel(index)) {
   return Math.round((11 - clamp(level, 1, LAB_LEVEL_MAX)) * 60 * 1000);
 }
+// Meme prix que l'amelioration d'un incubateur au meme niveau.
 function mutationLabUpgradeCost(index) {
-  return Math.round(3000 * mutationLabLevel(index) ** 1.6 / 100) * 100;
+  return sleeveUpgradeCost({ level: mutationLabLevel(index) });
 }
 function upgradeMutationLab(index) {
   ensureMutationLabs();
