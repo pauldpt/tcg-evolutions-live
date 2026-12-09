@@ -3105,9 +3105,9 @@ html body .perf-options button.is-current { border-color: #0a84ff !important; ba
 .perf-options span { font-size: .8rem; line-height: 1.4; color: var(--lg-muted); font-weight: 550; }
 
 /* La grosse animation d'ouverture (walkout) reste complete meme en mode basse performance. */
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *),
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::before,
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::after {
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *, .mut-fx, .mut-fx *, .has-mut img),
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *, .mut-fx, .mut-fx *, .has-mut img)::before,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *, .mut-fx, .mut-fx *, .has-mut img)::after {
   animation-duration: 1ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
@@ -3131,8 +3131,8 @@ html.low-perf:not(#lp) .coin-float { display: none !important; }
 html.low-perf:not(#lp) .sidebar,
 html.low-perf:not(#lp) .modal-card,
 html.low-perf:not(#lp) .toast { background: #17152e !important; }
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::before,
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::after,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *, .mut-fx, .mut-fx *, .has-mut img)::before,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *, .mut-fx, .mut-fx *, .has-mut img)::after,
 html.low-perf:not(#lp) img:not(.walkout img) { filter: none !important; }
 html.low-perf:not(#lp) .dex-card.missing img { filter: grayscale(1) brightness(.6) opacity(.45) !important; }
 
@@ -3856,3 +3856,8 @@ html.low-perf:not(#lp) .slot-strip { will-change: auto; }
 .duel-recap span { display: grid; gap: 2px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); border-left: 4px solid var(--c); }
 .duel-recap em { font-style: normal; font-size: 20px; font-weight: 900; color: var(--c); }
 .duel-recap small { font-size: 11px; opacity: .7; }
+
+/* Les effets de mutation restent animes meme en mode low perf (c'est tout l'interet d'une mutation). */
+html.low-perf:not(#lp) body .has-mut { box-shadow: 0 0 0 2px var(--mc), 0 0 16px color-mix(in srgb, var(--mc) 55%, transparent) !important; }
+html.low-perf:not(#lp) body .has-mut.mut-tier-8, html.low-perf:not(#lp) body .has-mut.mut-tier-9, html.low-perf:not(#lp) body .has-mut.mut-tier-10, html.low-perf:not(#lp) body .has-mut.mut-tier-11,
+html.low-perf:not(#lp) body .has-mut.mut-tier-12, html.low-perf:not(#lp) body .has-mut.mut-tier-13, html.low-perf:not(#lp) body .has-mut.mut-tier-14, html.low-perf:not(#lp) body .has-mut.mut-tier-15 { box-shadow: 0 0 0 3px var(--mc), 0 0 34px color-mix(in srgb, var(--mc) 85%, transparent) !important; }

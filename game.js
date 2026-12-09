@@ -1032,8 +1032,9 @@ function renderActiveView(view = activeView()) {
   }
   if (view === "sleeve") {
     renderSleeves();
-    if (state.incTab === "mut") renderMutations();
+
   }
+  if (view === "mutation") renderMutations();
   if (view === "prestige") renderPrestigeView();
   if (view === "dungeon") renderDungeons();
   if (view === "achievements") renderAchievements({ force: true });
@@ -1924,6 +1925,16 @@ function lockedItemUids() {
   });
   (state.dungeons || []).forEach((run) => (run?.team || []).forEach((uid) => locked.add(uid)));
   return locked;
+}
+
+// Cartes occupees ailleurs qu'en incubateur (labo de mutation, donjon): interdites dans les incubateurs.
+function busyOutsideSleeves() {
+  const busy = new Set();
+  (state.mutationLabs || []).forEach((lab) => {
+    if (lab?.itemUid) busy.add(lab.itemUid);
+  });
+  (state.dungeons || []).forEach((run) => (run?.team || []).forEach((uid) => busy.add(uid)));
+  return busy;
 }
 
 function isItemLocked(uid) {
@@ -5142,7 +5153,7 @@ function sleeveItem(slot) {
   const items = sortedInventoryItems(entry);
   const item = slot?.itemUid
     ? items.find((ownedItem) => ownedItem.uid === slot.itemUid)
-    : bestInventoryItem(entry);
+    : items.find((ownedItem) => !busyOutsideSleeves().has(ownedItem.uid)) || null;
   if (!item) return null;
   if (slot.itemUid !== item.uid) {
     slot.itemUid = item.uid;
@@ -5172,8 +5183,15 @@ function totalSleeveHourlyGain() {
 function ensureSleeves() {
   const count = sleeveSlotCount();
   if (state.sleeves.length !== count) state.sleeves = normalizeSleeves(state.sleeves);
+  const busy = busyOutsideSleeves();
   state.sleeves.forEach((slot) => {
     if (!slot?.cardId) return;
+    // Carte deja dans un labo de mutation / un donjon: elle sort de l'incubateur (pas de double usage).
+    if (slot.itemUid && busy.has(slot.itemUid)) {
+      slot.cardId = "";
+      slot.itemUid = "";
+      return;
+    }
     if (!sleeveItem(slot)) {
       slot.cardId = "";
       slot.itemUid = "";
@@ -5290,9 +5308,10 @@ function unlockIncubator() {
 function autoEquipIncubators() {
   ensureSleeves();
   accrueSleeveIncome(Date.now());
+  const busy = busyOutsideSleeves();
   const candidates = [...state.binder.values()]
     .flatMap((entry) => sortedInventoryItems(entry))
-    .filter((item) => itemFinalValue(item) > 0)
+    .filter((item) => itemFinalValue(item) > 0 && !busy.has(item.uid))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
   const used = new Set();
   const picked = [];
@@ -5485,6 +5504,7 @@ function equipSleeve(slotIndex, itemUid) {
     .flatMap((entry) => sortedInventoryItems(entry))
     .find((item) => item.uid === itemUid);
   if (!selectedItem) return;
+  if (busyOutsideSleeves().has(selectedItem.uid)) return showToast("<strong>Carte occupée</strong><span>Elle est dans un labo de mutation ou en donjon.</span>");
   const duplicatePsa = state.sleeves.some((otherSlot, index) => {
     if (index === slotIndex) return false;
     const otherItem = sleeveItem(otherSlot);
@@ -5627,6 +5647,7 @@ function renderSleevePicker() {
   if (!ui.sleevePickerGrid) return;
   const index = state.sleevePickerSlot;
   if (ui.sleevePickerTitle) ui.sleevePickerTitle.textContent = `Poser une carte dans l'incubateur ${index + 1}`;
+  const busy = busyOutsideSleeves();
   const slottedByCardAndPsa = new Set(
     state.sleeves
       .map((slot, slotIndex) => slotIndex === index ? null : sleeveItem(slot))
@@ -5635,7 +5656,7 @@ function renderSleevePicker() {
   );
   const items = [...state.binder.values()]
     .flatMap((entry) => sortedInventoryItems(entry))
-    .filter((item) => !slottedByCardAndPsa.has(`${item.card.id}:${psaById(item.psa).id}`))
+    .filter((item) => !slottedByCardAndPsa.has(`${item.card.id}:${psaById(item.psa).id}`) && !busy.has(item.uid))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a) || a.card.name.localeCompare(b.card.name, "fr"))
     .slice(0, 180);
   ui.sleevePickerGrid.innerHTML = items.length ? items.map((item) => {
@@ -9065,7 +9086,7 @@ function resolveMutationLabs() {
   if (changed) {
     touchBinder();
     saveGame();
-    if (activeView() === "sleeve") renderMutations();
+    if (activeView() === "mutation") renderMutations();
   }
 }
 
@@ -9320,25 +9341,70 @@ function collectDungeon(slot) {
   renderDungeons();
 }
 
-// Boosters gratuits (donjons): meme ouverture qu'un achat, sans payer.
-async function openFreePacks(set, count) {
-  state.selectedSet = set;
-  const packs = [];
+// Boosters des donjons: tout est ouvert d'un coup, puis un resume trie de la plus rare a la moins rare (puis par prix).
+function openFreePacks(set, count) {
+  const items = [];
   for (let i = 0; i < count; i += 1) {
-    packs.push(generatePack(set.id));
+    const pack = generatePack(set.id);
+    settlePack(pack, pack);
+    items.push(...pack);
     state.opened += 1;
   }
-  state.packSession = count > 1 ? { items: [], packs: 0, total: count, cost: 0, setId: set.id, shown: false } : null;
-  state.pendingPacks = packs.slice(1);
-  state.revealPack = packs[0];
-  state.revealIndex = -1;
-  state.summaryMode = false;
+  touchBinder();
   renderPlayer();
   flushSave();
-  state.packOpeningBusy = true;
-  await Promise.race([preloadRevealPack(packs[0]), wait(1800)]);
-  state.packOpeningBusy = false;
-  startPackReveal(packs[0]);
+  renderDungeonRecap(items, set, count);
+}
+
+function renderDungeonRecap(items, set, packs) {
+  const sorted = [...items].sort((a, b) => effectiveRarityScore(b.card) - effectiveRarityScore(a.card) || itemFinalValue(b) - itemFinalValue(a));
+  const value = items.reduce((sum, item) => sum + itemFinalValue(item), 0);
+  const newCount = items.filter((item) => item.isNew).length;
+  const rarities = new Map();
+  items.forEach((item) => {
+    const key = item.card.rarity || "Autre";
+    rarities.set(key, (rarities.get(key) || 0) + 1);
+  });
+  const rarityList = [...rarities.entries()].sort((a, b) => rarityScore(b[0]) - rarityScore(a[0])).slice(0, 6);
+  state.lastPack = items;
+  state.revealPack = [];
+  state.pendingPacks = [];
+  state.summaryMode = true;
+  state.packSession = { items, packs, total: packs, cost: 0, setId: set.id, shown: true };
+  const sellable = summarySellableValue(items);
+  ui.revealOverlay.classList.remove("hidden", "is-walkout");
+  ui.revealOverlay.classList.add("is-summary");
+  ui.revealCounter.textContent = "Donjon";
+  ui.revealStage.innerHTML = `
+    <div class="pack-recap is-session is-dungeon">
+      <header class="ps-head">
+        <div>
+          <span class="ps-kicker">${escapeAttr(set.displayName || set.name)} • ${packs} booster${packs > 1 ? "s" : ""} • ${items.length} cartes</span>
+          <strong>Butin du donjon</strong>
+        </div>
+        <div class="ps-total"><b>${creditMoney(value)}</b><small class="is-up">gratuit</small></div>
+      </header>
+      <div class="ps-stats">
+        <div><b>${newCount}</b><span>nouvelle${newCount > 1 ? "s" : ""} carte${newCount > 1 ? "s" : ""}</span></div>
+        <div><b>${sorted[0] ? creditMoney(itemFinalValue(sorted[0])) : "—"}</b><span>${escapeAttr(sorted[0]?.card.rarity || "meilleure carte")}</span></div>
+        ${rarityList.map(([rarity, count]) => `<div><b>${count}</b><span>${escapeAttr(rarity)}</span></div>`).join("")}
+      </div>
+      <div class="ps-grid is-top">
+        ${sorted.map((item, index) => `
+          <div class="ps-cell" style="--i:${Math.min(index, 30)}">
+          <button class="ps-card ${index === 0 ? "is-best" : ""}" type="button" data-card="${item.card.id}" style="--i:${Math.min(index, 30)}">
+            ${thumbImageTag(item.card, index < 24 ? "loading=\"eager\" decoding=\"async\"" : "loading=\"lazy\" decoding=\"async\"")}
+            ${item.isNew ? `<i class="ps-new">NEW</i>` : ""}
+            <span>${item.autoSold ? "Vendu" : psaLabel(item)} • ${creditMoney(itemFinalValue(item))}</span>
+          </button>
+          ${wishButton(item.card.id)}
+          </div>`).join("")}
+      </div>
+      <footer class="ps-actions">
+        ${sellable > 0 ? `<button class="ps-sell" type="button" data-sell-summary>Vendre tous les doublons <b>+${creditMoney(sellable)}</b></button>` : ""}
+        <button class="ps-next" type="button">Terminer</button>
+      </footer>
+    </div>`;
 }
 
 function dungeonTeamThumbs(uids) {
@@ -9375,7 +9441,7 @@ function renderDungeons() {
     <section class="dg-hero">
       <span class="px-kicker">Prestige ${DUNGEON_PRESTIGE} • Donjons</span>
       <h2>Donjons</h2>
-      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum. Au retour, tu ouvres les boosters <b>gratuitement</b>. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide (de 20 s à 15 min par booster). Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
+      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures sont mises d'office). Au retour, tous les boosters sont ouverts <b>gratuitement</b> d'un coup, avec le résumé des cartes de la plus rare à la moins rare. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide (de 20 s à 15 min par booster). Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
     </section>
     <div class="dg-slots">${slots}</div>
     ${dungeonUi.slot !== null && !runs[dungeonUi.slot] ? renderDungeonSetup() : ""}`;
@@ -9407,6 +9473,7 @@ function renderDungeonSetup() {
         <article><b>x${speed.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}</b><span>Vitesse</span></article>
         <article><b>${formatDungeonTime(ms)}</b><span>Durée</span></article>
       </div>
+      <button type="button" class="flip-cta dg-go" data-dg-go ${team.length ? "" : "disabled"}>Lancer l'expédition • ${formatDungeonTime(ms)}</button>
       <div class="dg-field"><span>Équipe (${team.length}/${DUNGEON_TEAM_MAX}) • touche une carte pour l'ajouter ou la retirer</span>
         <div class="dg-team dg-team-pick">${dungeonTeamThumbs(dungeonUi.team) || `<small>Aucune carte</small>`}</div>
       </div>
@@ -9417,7 +9484,6 @@ function renderDungeonSetup() {
           <span>${escapeAttr(item.card.name)}</span>
           <small>${psaById(item.psa).label} • ${money(itemFinalValue(item))}</small>
         </button>`).join("") || `<p class="flip-empty">Aucune carte libre.</p>`}</div>
-      <button type="button" class="flip-cta dg-go" data-dg-go ${team.length ? "" : "disabled"}>Lancer l'expédition • ${formatDungeonTime(ms)}</button>
     </section>`;
 }
 
@@ -9518,7 +9584,8 @@ function moneyPrestigeCost(p = state.prestige || 0) {
 
 function canPrestige() {
   if ((state.prestige || 0) >= PRESTIGE_MAX) return false;
-  if (isMoneyPrestige()) return state.coins >= moneyPrestigeCost();
+  // Prestige = niveau 75 + payer le prix. On repart niveau 1 mais on garde tout le reste.
+  if (isMoneyPrestige()) return state.level >= PRESTIGE_LEVEL && state.coins >= moneyPrestigeCost();
   return state.level >= PRESTIGE_LEVEL;
 }
 
@@ -9544,7 +9611,8 @@ function renderPrestigeView() {
   const moneyMode = isMoneyPrestige(p);
   const newSets = pricedCollections().filter((set) => unlockPrestige(set) === p + 1).sort((a, b) => unlockRank(a) - unlockRank(b));
   const cost = moneyPrestigeCost(p);
-  const levelPct = moneyMode ? Math.min(100, Math.floor(state.coins / cost * 100)) : Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
+  const levelPct = Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
+  const moneyPct = Math.min(100, Math.floor(state.coins / Math.max(1, cost) * 100));
   const nextIncome = 1 + (p + 1) * 0.25;
   const gains = maxed ? "" : `
     <div class="px-gains">
@@ -9570,27 +9638,30 @@ function renderPrestigeView() {
       <div class="px-hero-text">
         <span class="px-kicker">Prestige ${p} / ${PRESTIGE_MAX}</span>
         <h2>${maxed ? "Prestige maximum" : ready ? `Prestige ${p + 1} disponible` : "Prestige"}</h2>
-        <p>${maxed ? "Toutes les mutations sont débloquées. Tu es au sommet." : moneyMode ? `Tu gardes tout : il suffit de payer ${money(cost)}.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
+        <p>${maxed ? "Toutes les mutations sont débloquées. Tu es au sommet." : moneyMode ? `Atteins le niveau ${PRESTIGE_LEVEL} et paie ${money(cost)}. Tu repars niveau 1 mais tu gardes tout le reste.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
         ${maxed ? "" : `<div class="px-level">
           <div class="px-level-bar"><i style="width:${levelPct}%"></i></div>
-          <span>${moneyMode ? `${money(Math.min(state.coins, cost))} / ${money(cost)}` : ready ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
+          <span>${state.level >= PRESTIGE_LEVEL ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
+          ${moneyMode ? `<div class="px-level-bar"><i style="width:${moneyPct}%"></i></div>
+          <span>${money(Math.min(state.coins, cost))} / ${money(cost)}</span>` : ""}
         </div>`}
       </div>
     </section>
     ${gains}
     <section class="px-explain">
       <strong>Comment marche le Prestige ?</strong>
-      <p>Le Prestige ne te fait <b>plus rien perdre</b> : tu gardes ton niveau, toutes tes cartes, ton argent, tes incubateurs, tes labos de mutation et leurs améliorations. Tu paies juste le prix du prestige suivant.</p>
+      <p>Pour passer un Prestige, il faut être <b>niveau ${PRESTIGE_LEVEL}</b> et payer son prix. Tu <b>repars au niveau 1</b>, mais tu gardes tout le reste : toutes tes cartes, ton argent restant, tes incubateurs, tes labos de mutation et leurs améliorations.</p>
       <ul>
-        <li><b>Mutations</b> : chaque prestige débloque 2 nouvelles mutations (onglet Incubateurs → Mutations).</li>
+        <li><b>Mutations</b> : chaque prestige débloque 2 nouvelles mutations (onglet Mutations).</li>
         <li><b>Séries</b> : à partir du Prestige 3, chaque prestige débloque 8 séries plus chères.</li>
         <li><b>Donjons</b> : débloqués au Prestige 4. Envoie tes meilleures cartes ramener des boosters.</li>
         <li><b>Bonus permanents</b> : revenus des incubateurs, XP gagnée et niveau max du Bonus XP augmentent.</li>
       </ul>
       <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} ${money(c).replace(",00", "")}</span>`).join("")}</p>
     </section>
-    ${maxed ? "" : moneyMode ? `<div class="px-loses px-keeps"><b>Tu gardes tout :</b><span>Niveau et XP</span><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
-    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span></div>
+    ${maxed ? "" : moneyMode ? `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP (retour niveau 1)</span></div>
+    <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
+    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : state.level < PRESTIGE_LEVEL ? `Niveau ${PRESTIGE_LEVEL} requis` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span></div>
     <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Incubateurs, leurs améliorations et leurs cartes</span><span>Labos de mutation et leurs cartes (en cours compris)</span><span>Améliorations des labos</span></div>`}
     <ol class="px-path">${path}</ol>
     ${maxed || moneyMode ? "" : `
@@ -9613,18 +9684,29 @@ function renderPrestigeView() {
 function doPrestige() {
   if (isMoneyPrestige()) {
     const cost = moneyPrestigeCost();
+    if (state.level < PRESTIGE_LEVEL) return showToast(`<strong>Prestige</strong><span>Atteins le niveau ${PRESTIGE_LEVEL} d'abord.</span>`);
     if (state.coins < cost) return pulseNoMoney();
-    if (!window.confirm(`Prestige ${state.prestige + 1} pour ${money(cost)}.\nTu ne perds rien : cartes, niveau, argent restant, incubateurs et labos sont gardés.\nContinuer ?`)) return;
+    if (!window.confirm(`Prestige ${state.prestige + 1} pour ${money(cost)}.\nTu repars au niveau 1.\nTu gardes tes cartes, ton argent restant, tes incubateurs et tes labos.\nContinuer ?`)) return;
     accrueSleeveIncome(Date.now(), { force: true });
     state.coins = Math.round((state.coins - cost) * 100) / 100;
     queueCoinBurst(-cost);
     state.prestige = (state.prestige || 0) + 1;
+    state.level = 1;
+    state.rewardedLevel = 1;
+    state.xp = 0;
+    state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
     state.prestigeKeep = [];
+    if (!isSetUnlocked(state.selectedSet)) {
+      const first = collectionById(pricedCollections().find((set) => isSetUnlocked(set))?.id);
+      if (first) state.selectedSet = first;
+    }
     ensureMutationLabs();
+    touchBinder();
     renderAll();
+    renderPrestigeView();
     flushSave();
     updatePrestigeTabs();
-    showToast(`<strong>Prestige ${state.prestige} !</strong><span>Nouvelles mutations débloquées, et tu as tout gardé.</span>`, { kind: "level", duration: 6000 });
+    showToast(`<strong>Prestige ${state.prestige} !</strong><span>Retour au niveau 1, et tu as gardé tes cartes, ton argent et tes incubateurs.</span>`, { kind: "level", duration: 6000 });
     return;
   }
   if (!canPrestige()) return;
@@ -9663,7 +9745,7 @@ function doPrestige() {
   renderAll();
   flushSave();
   updatePrestigeTabs();
-  showToast(`<strong>Prestige ${state.prestige} !</strong><span>Nouvelles mutations débloquées. Va dans l'onglet Incubateurs, partie Mutations.</span>`, { kind: "level", duration: 6000 });
+  showToast(`<strong>Prestige ${state.prestige} !</strong><span>Nouvelles mutations débloquées. Va dans l'onglet Mutations.</span>`, { kind: "level", duration: 6000 });
 }
 
 function setIncubatorTab(tab) {

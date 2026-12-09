@@ -8,11 +8,11 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261210u" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261210u" />
-    <link rel="stylesheet" href="noel.css?v=noel-19" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261210v" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261210v" />
+    <link rel="stylesheet" href="noel.css?v=noel-20" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
-    <link rel="stylesheet" href="mobile.css?v=m15" />
+    <link rel="stylesheet" href="mobile.css?v=m16" />
   </head>
   <body>
     <main class="app-shell">
@@ -43,6 +43,7 @@
           <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
           <button class="tab-button loto-tab-button" type="button" data-view="loto">Loto</button>
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
+          <button class="tab-button" type="button" data-view="mutation" hidden>Mutations</button>
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
           <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
@@ -286,10 +287,6 @@
           <span>Incubateurs</span>
           <strong id="sleeveStatus">0/4 occupés</strong>
         </header>
-        <div class="casino-switch inc-switch" role="tablist" aria-label="Incubateurs">
-          <button type="button" class="active" data-inc-tab="inc">Incubateurs</button>
-          <button type="button" data-inc-tab="mut">Mutations <b id="mutTabLock">🔒</b></button>
-        </div>
         <div class="inc-pane active" data-inc-pane="inc">
         <div class="incubator-hero">
           <div class="incubator-stats">
@@ -314,16 +311,17 @@
         <p id="sleeveOffline" class="sleeve-note">Pose une carte dans un incubateur : elle produit de l'argent en continu, même quand le jeu est fermé. Plus la carte vaut cher, plus elle produit. L'argent reste dans l'incubateur jusqu'à ce que tu le récupères (un incubateur se remplit en 24 h). Une carte posée est protégée.</p>
         <div id="sleeveGrid" class="incubator-grid"></div>
         </div>
-        <section class="top-view mutation-view mutation-in-incubator inc-pane" data-inc-pane="mut" id="mutationSection">
-          <header class="top-hero mutation-hero">
-            <div>
-              <span class="top-kicker">Laboratoire • après prestige</span>
-              <strong>Mutations</strong>
-              <p>Fais muter tes cartes pour multiplier leur valeur. Chaque prestige débloque 2 nouvelles mutations.</p>
-            </div>
-          </header>
-          <div id="mutationBody" class="mutation-body"></div>
-        </section>
+      </section>
+
+      <section class="top-view mutation-view view-panel" data-panel="mutation" id="mutationSection">
+        <header class="top-hero mutation-hero">
+          <div>
+            <span class="top-kicker">Laboratoire • Prestige 1</span>
+            <strong>Mutations</strong>
+            <p>Fais muter tes cartes pour multiplier leur valeur. Chaque prestige débloque 2 nouvelles mutations.</p>
+          </div>
+        </header>
+        <div id="mutationBody" class="mutation-body"></div>
       </section>
 
       <section class="casino-view view-panel" data-panel="casino">
@@ -636,6 +634,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261210u" defer></script>
+    <script src="game.js?v=glass-20261210v" defer></script>
   </body>
 </html>
