@@ -10,13 +10,15 @@ const nativeNow = globalThis.Date.now.bind(globalThis.Date);
 // L'horloge peut etre figee le temps d'une action (meme heure cote serveur et cote client).
 const SIM = Boolean(globalThis.__TCG_SIM__);
 let frozenNow = null;
+// Navigateur: decalage avec l'horloge du serveur (toutes les durees du jeu suivent l'heure du serveur).
+let clockSkew = 0;
 const Date = class extends globalThis.Date {
   constructor(...args) {
-    if (!args.length && frozenNow != null) super(frozenNow);
+    if (!args.length) super(frozenNow ?? nativeNow() + clockSkew);
     else super(...args);
   }
   static now() {
-    return frozenNow ?? nativeNow();
+    return frozenNow ?? nativeNow() + clockSkew;
   }
 };
 // Hasard "logique" du jeu (drops, PSA, upgrade, casino...), separe du hasard visuel (neige, etincelles).
@@ -934,6 +936,7 @@ async function init() {
   loadPlayerIdentity();
   if (SIM) {
     loadSave();
+    state.selectedSet = pickDefaultCollection();
     return;
   }
   await setupTabGuard();
@@ -6731,7 +6734,7 @@ function randomCrashPointFair() {
 const crashMp = { data: { round: null, history: [] }, offset: 0, raf: 0, busy: false, lastFetch: Date.now(), myRound: "" };
 
 function crashServerNow() {
-  return Date.now() + (SIM ? 0 : server.clockOffset || 0);
+  return Date.now();
 }
 
 function crashPaidSet() {
@@ -8826,6 +8829,7 @@ function toggleFav(cardId) {
   const on = !isFav(cardId);
   state.favorites = on ? [cardId, ...state.favorites].slice(0, 2000) : state.favorites.filter((id) => id !== cardId);
   saveGame();
+  syncPrefs();
   document.querySelectorAll(`[data-fav="${CSS.escape(cardId)}"]`).forEach((button) => {
     button.classList.toggle("is-on", on);
     button.setAttribute("aria-pressed", String(on));
@@ -9010,7 +9014,16 @@ function startMutation(labIndex, uid) {
 }
 
 // Resultat tire une seule fois a la fin du minuteur: reussite -> mutation suivante, echec -> un cran en dessous.
+let mutationResolveAllowed = false;
 function resolveMutationLabs() {
+  // Le tirage de la mutation est fait par le serveur (action resolveMutations), jamais en local.
+  if (!mutationResolveAllowed) {
+    if (!SIM && (state.mutationLabs || []).some((lab) => lab.itemUid && !lab.result && Date.now() >= lab.endsAt) && !server.pending && Date.now() - (server.mutationAsk || 0) > 3000) {
+      server.mutationAsk = Date.now();
+      serverCall("resolveMutations");
+    }
+    return;
+  }
   let changed = false;
   (state.mutationLabs || []).forEach((lab) => {
     if (!lab.itemUid || lab.result || Date.now() < lab.endsAt) return;
@@ -9263,7 +9276,10 @@ function doPrestige() {
   if (!canPrestige()) return;
   const keep = state.prestigeKeep.map(findInventoryItem).filter(Boolean).slice(0, prestigeKeepCount());
   const names = keep.map((item) => item.card.name).join(", ") || "aucune carte";
-  if (!window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}.\nContinuer ?`)) return;
+  if (!SIM && frozenNow == null) {
+    if (window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}.\nContinuer ?`)) serverCall("doPrestige");
+    return;
+  }
   // Prestige = tout l'argent est perdu (portefeuille + argent stocke dans les incubateurs).
   state.coins = STARTING_CREDITS;
   state.prestige = (state.prestige || 0) + 1;
@@ -9354,7 +9370,7 @@ function setupPrestigeMutations() {
   const mutationView = document.querySelector(".mutation-view");
   mutationView?.addEventListener("click", (event) => {
     const target = event.target;
-    if (target.closest("[data-mut-buy]")) return buyMutationLab();
+    if (target.closest("[data-mut-buy]")) return serverCall("buyMutationLab");
     const open = target.closest("[data-mut-open]");
     if (open) {
       state.mutationPicker = Number(open.dataset.mutOpen);
@@ -9366,11 +9382,11 @@ function setupPrestigeMutations() {
       return renderMutations();
     }
     const pick = target.closest("[data-mut-pick]");
-    if (pick) return startMutation(state.mutationPicker, pick.dataset.mutPick);
+    if (pick) return serverCall("startMutation", [state.mutationPicker, pick.dataset.mutPick]);
     const collect = target.closest("[data-mut-collect]");
-    if (collect) return collectMutationLab(Number(collect.dataset.mutCollect));
+    if (collect) return serverCall("collectMutationLab", [Number(collect.dataset.mutCollect)]);
     const retry = target.closest("[data-mut-retry]");
-    if (retry) return retryMutationLab(Number(retry.dataset.mutRetry));
+    if (retry) return serverCall("retryMutationLab", [Number(retry.dataset.mutRetry)]);
   });
   let mutationTimer = 0;
   mutationView?.addEventListener("input", (event) => {
@@ -9402,6 +9418,7 @@ function toggleWish(cardId) {
   const wished = isWished(cardId);
   state.wishlist = wished ? state.wishlist.filter((id) => id !== cardId) : [cardId, ...state.wishlist].slice(0, 300);
   saveGame();
+  syncPrefs();
   document.querySelectorAll(`[data-wish="${CSS.escape(cardId)}"]`).forEach((button) => {
     button.classList.toggle("is-on", !wished);
     button.setAttribute("aria-pressed", String(!wished));
@@ -9632,6 +9649,7 @@ function setShowcase(index, uid) {
   if (uid && already >= 0) next[already] = next[index] || "";
   next[index] = uid || "";
   state.showcase = next;
+  syncPrefs();
   profileUi.picking = -1;
   profileUi.query = "";
   renderProfile();
@@ -11395,19 +11413,19 @@ ui.upgradeButton?.addEventListener("click", () => {
 ui.economyUpgradeGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-upgrade-economy]");
   if (!button) return;
-  buyEconomyUpgrade(button.dataset.upgradeEconomy);
+  serverCall("buyEconomyUpgrade", [button.dataset.upgradeEconomy]);
 });
 
-ui.sleeveGate?.addEventListener("click", payLevelGate);
-ui.prestigeButton?.addEventListener("click", payLevelGate);
+ui.sleeveGate?.addEventListener("click", () => serverCall("payLevelGate"));
+ui.prestigeButton?.addEventListener("click", () => serverCall("payLevelGate"));
 
 ui.sleeveGrid?.addEventListener("click", (event) => {
   const target = event.target.closest("[data-inc-upgrade], [data-inc-remove], [data-inc-collect], [data-inc-pick], [data-inc-unlock]");
   if (!target || target.disabled) return;
   const ds = target.dataset;
-  if ("incUnlock" in ds) return unlockIncubator();
-  if (ds.incUpgrade !== undefined) return upgradeSleeve(Number(ds.incUpgrade));
-  if (ds.incRemove !== undefined) return removeFromIncubator(Number(ds.incRemove));
+  if ("incUnlock" in ds) return serverCall("unlockIncubator");
+  if (ds.incUpgrade !== undefined) return serverCall("upgradeSleeve", [Number(ds.incUpgrade)]);
+  if (ds.incRemove !== undefined) return serverCall("removeFromIncubator", [Number(ds.incRemove)]);
   if (ds.incCollect !== undefined) {
     const index = Number(ds.incCollect);
     const box = target.closest(".incubator");
@@ -11417,14 +11435,8 @@ ui.sleeveGrid?.addEventListener("click", (event) => {
       showToast(`<strong>Pas encore prêt</strong><span>Récolte possible dans ${Math.ceil(left)} min.</span>`);
       return;
     }
-    const got = collectIncubator(index, target);
-    if (got > 0) {
-      box?.classList.remove("is-collected");
-      void box?.offsetWidth;
-      box?.classList.add("is-collected");
-      updateIncubatorCounters();
-      renderPlayer();
-      saveGame();
+    if ((Number(slotNow?.stored) || 0) >= 0.01 && incubatorReady(slotNow)) {
+      serverCall("collectIncubator", [index]);
     } else {
       const card = state.cardsById.get(state.sleeves[index]?.cardId);
       if (card) showCardInfo(card, { allowSell: false });
@@ -11441,13 +11453,13 @@ ui.sleeveGrid?.addEventListener("click", (event) => {
   }
 });
 
-ui.sleeveCollectAll?.addEventListener("click", collectAllIncubators);
-document.getElementById("sleeveAutoEquip")?.addEventListener("click", autoEquipIncubators);
+ui.sleeveCollectAll?.addEventListener("click", () => serverCall("collectAllIncubators"));
+document.getElementById("sleeveAutoEquip")?.addEventListener("click", () => serverCall("autoEquipIncubators"));
 
 ui.sleevePickerGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-sleeve-card]");
   if (!button) return;
-  equipSleeve(state.sleevePickerSlot, button.dataset.sleeveCard);
+  serverCall("equipSleeve", [state.sleevePickerSlot, button.dataset.sleeveCard]);
 });
 
 ui.closeSleevePicker?.addEventListener("click", () => {
@@ -11458,10 +11470,10 @@ ui.closeSleevePicker?.addEventListener("click", () => {
 ui.achievementsGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-claim-achievement]");
   if (!button) return;
-  claimAchievement(button.dataset.claimAchievement);
+  serverCall("claimAchievement", [button.dataset.claimAchievement]);
 });
 
-ui.claimAllAchievements?.addEventListener("click", claimAllAchievements);
+ui.claimAllAchievements?.addEventListener("click", () => serverCall("claimAllAchievements"));
 
 ui.fullCollectionSearch?.addEventListener("input", (event) => {
   state.fullCollectionFilter = event.target.value;
@@ -11710,6 +11722,7 @@ ui.profileAvatar?.addEventListener("click", () => {
   state.profileAvatar = choices[(index + 1) % choices.length];
   renderPlayer();
   saveGame();
+  syncPrefs();
 });
 
 ui.clearSession?.addEventListener("click", () => {
@@ -11792,12 +11805,16 @@ async function connectServerGame() {
   }
 }
 
+function setServerClock(serverNow) {
+  clockSkew = serverNow - nativeNow();
+}
+
 function storeServerSave(data) {
   if (data.save) writeSignedSave(data.save);
   else window.localStorage.removeItem(SAVE_KEY);
   if (data.player?.id) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(data.player));
   server.expectedDigest = data.digest || "";
-  if (Number(data.now)) server.clockOffset = Number(data.now) - Date.now();
+  if (Number(data.now)) setServerClock(Number(data.now));
   if (data.casino) casinoStateImport(data.casino);
 }
 
@@ -11820,13 +11837,15 @@ function serverCall(name, args = []) {
       requestResync();
       return response;
     }
-    if (Number(response.now)) server.clockOffset = Number(response.now) - Date.now();
+    if (Number(response.now)) setServerClock(Number(response.now));
     if (response.hidden) {
       server.expectedDigest = response.digest || server.expectedDigest;
       await applyHiddenCasino(name, response);
       scheduleDigestCheck();
       return response;
     }
+    // Le serveur a deja range tout booster en cours: on termine la revelation locale avant de rejouer.
+    if (!SERVER_CALLS[name]?.keepsReveal && (state.revealPack.length || unrevealedPacks().length)) closeRevealOverlay();
     const go = prepareServerCall(name, args, ui);
     const rolls = Array.isArray(response.rolls) ? response.rolls.slice() : [];
     rngTap = () => (rolls.length ? rolls.shift() : Math.random());
@@ -11920,6 +11939,10 @@ const SERVER_ARG = {
   times: (value) => (value === 1 || value === 10 ? value : undefined),
   countOrAll: (value) => (value === "all" || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 1e5) ? value : undefined),
   uids: (value) => (Array.isArray(value) && value.length <= 400 && value.every((uid) => typeof uid === "string" && uid.length <= 80) ? value : undefined),
+  ids300: (value) => (Array.isArray(value) && value.length <= 300 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
+  ids2000: (value) => (Array.isArray(value) && value.length <= 2000 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
+  showcase: (value) => (Array.isArray(value) && value.length <= 10 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
+  avatar: (value) => (["letter", "brand", "set"].includes(value) ? value : undefined),
   bet: (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e9 ? Math.round(value * 100) / 100 : undefined)
 };
 
@@ -11951,7 +11974,7 @@ const SERVER_CALLS = {
     ui: { cardFilter: "str", cardTypeFilter: "str", cardRarityFilter: "str", cardDuplicateFilter: "str" },
     run: () => sellFilteredDuplicates()
   },
-  sellPackDuplicates: { args: ["uids"], run: (uids) => sellPackDuplicates(uids) },
+  sellPackDuplicates: { args: ["uids"], keepsReveal: true, run: (uids) => sellPackDuplicates(uids) },
   runUpgrade: {
     args: [],
     ui: { upgradeSourceUids: "uids", upgradeTargetId: "str", upgradeRange: "str", upgradeFilter: "str", upgradeDupesOnly: "bool" },
@@ -11967,7 +11990,63 @@ const SERVER_CALLS = {
   bjStand: { args: [], hidden: true, run: () => bjUntilSettled(bjStand) },
   bjDouble: { args: [], hidden: true, run: () => bjUntilSettled(bjDouble) },
   crashStart: { args: ["bet", "bet"], hidden: true, run: (bet, auto) => withBets({ crashBet: bet, crashAuto: auto }, () => crashStart()) },
-  crashCashOut: { args: [], hidden: true, run: () => crashCashOut() }
+  crashCashOut: { args: [], hidden: true, run: () => crashCashOut() },
+  // Incubateurs
+  collectIncubator: {
+    args: ["int"],
+    run: (index) => {
+      const box = ui.sleeveGrid?.querySelector(`[data-incubator="${index}"]`);
+      const got = collectIncubator(index, box?.querySelector(".inc-dome"));
+      if (got > 0) {
+        box?.classList.remove("is-collected");
+        void box?.offsetWidth;
+        box?.classList.add("is-collected");
+        updateIncubatorCounters();
+        renderPlayer();
+        saveGame();
+      }
+      return got;
+    }
+  },
+  collectAllIncubators: { args: [], run: () => collectAllIncubators() },
+  unlockIncubator: { args: [], run: () => unlockIncubator() },
+  upgradeSleeve: { args: ["int"], run: (index) => upgradeSleeve(index) },
+  removeFromIncubator: { args: ["int"], run: (index) => removeFromIncubator(index) },
+  equipSleeve: { args: ["int", "str"], run: (index, cardId) => equipSleeve(index, cardId) },
+  autoEquipIncubators: { args: [], run: () => autoEquipIncubators() },
+  // Progression
+  buyEconomyUpgrade: { args: ["str"], run: (id) => buyEconomyUpgrade(id) },
+  payLevelGate: { args: [], run: () => payLevelGate() },
+  doPrestige: { args: [], ui: { prestigeKeep: "uids" }, run: () => doPrestige() },
+  claimAchievement: { args: ["str"], run: (id) => claimAchievement(id) },
+  claimAllAchievements: { args: [], run: () => claimAllAchievements() },
+  // Mutations
+  buyMutationLab: { args: [], run: () => buyMutationLab() },
+  startMutation: { args: ["int", "str"], run: (index, uid) => startMutation(index, uid) },
+  collectMutationLab: { args: ["int"], run: (index) => collectMutationLab(index) },
+  retryMutationLab: { args: ["int"], run: (index) => retryMutationLab(index) },
+  // Preferences (la wishlist compte pour la vente auto des boosters: elle doit etre la meme partout).
+  setPrefs: {
+    args: [],
+    allowNoop: true,
+    keepsReveal: true,
+    ui: { wishlist: "ids300", favorites: "ids2000", showcase: "showcase", profileAvatar: "avatar" },
+    run: () => {
+      saveGame();
+      return 1;
+    }
+  },
+  resolveMutations: {
+    args: [],
+    run: () => {
+      mutationResolveAllowed = true;
+      try {
+        resolveMutationLabs();
+      } finally {
+        mutationResolveAllowed = false;
+      }
+    }
+  }
 };
 
 // Le croupier joue avec des minuteurs: on attend la fin de sa main.
@@ -12007,6 +12086,12 @@ function casinoBetOk(inputId) {
   if (bet >= 0.1 && bet <= state.coins) return true;
   takeBet(inputId);
   return false;
+}
+
+// Envoie les preferences au serveur (dans la file des actions: avant le prochain booster).
+function syncPrefs() {
+  if (SIM || frozenNow != null) return;
+  serverCall("setPrefs");
 }
 
 function serverSlotSpin() {
@@ -12171,8 +12256,10 @@ if (SIM) {
     digest: (raw) => economyDigest(JSON.parse(raw)),
     currentDigest: () => economyDigest(JSON.parse(JSON.stringify(buildSaveObject()))),
     prepareCall: (name, args, ui) => prepareServerCall(name, args, ui),
+    allowNoop: (name) => Boolean(Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) && SERVER_CALLS[name].allowNoop),
     isHidden: (name) => Boolean(Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) && SERVER_CALLS[name].hidden),
     casinoExport: () => JSON.stringify(casinoStateExport()),
+    fingerprint: () => JSON.stringify(buildSaveObject()) + JSON.stringify(casinoStateExport()),
     casinoImport: (raw) => casinoStateImport(raw ? JSON.parse(raw) : null),
     casinoView: () => JSON.stringify(casinoPublicView()),
     startEffects: () => { casinoEffects = []; },
