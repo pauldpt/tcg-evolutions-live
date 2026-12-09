@@ -2046,8 +2046,8 @@ function renderRarityLab() {
           <small>Niveau ${level}/${max} • durée d'une mutation</small>
           <em>${formatLabDuration(mutationDurationMs(level))}${level < max ? ` → ${formatLabDuration(mutationDurationMs(level + 1))}` : " max"}</em>
         </div>
-        <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${level >= max || state.coins < cost ? "disabled" : ""}>
-          ${level >= max ? "Max" : `Améliorer ${money(cost)}`}
+        <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${!state.prestige || level >= max || state.coins < cost ? "disabled" : ""}>
+          ${!state.prestige ? "Débloqué au Prestige 1" : level >= max ? "Max" : `Améliorer ${money(cost)}`}
         </button>
       </article>`;
     }
@@ -2080,6 +2080,8 @@ function economyUpgradeCost(upgradeId) {
 }
 
 function buyEconomyUpgrade(upgradeId) {
+  // Les mutations ne s'ouvrent qu'au Prestige 1: pas d'achat de vitesse avant.
+  if (upgradeId === "labSpeed" && !state.prestige) return;
   const level = economyLevel(upgradeId);
   if (level >= economyMaxLevel(upgradeId)) return;
   const cost = economyUpgradeCost(upgradeId);
