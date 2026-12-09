@@ -608,9 +608,9 @@ function economyLevel(upgradeId) {
   return Math.max(1, Math.min(economyMaxLevel(upgradeId), Number(state.economyUpgradeLevels.get(upgradeId)) || 1));
 }
 
-// +10 % d'XP par prestige.
+// (Le +10 % d'XP par prestige est retire: seul le Bonus XP gagne +5 niveaux max par prestige.)
 function prestigeXpMultiplier() {
-  return 1 + 0.1 * Math.max(0, state.prestige || 0);
+  return 1;
 }
 
 function economyBonus(upgradeId) {
@@ -2062,7 +2062,7 @@ function renderRarityLab() {
         </div>
         <div>
           <strong>${upgrade.label}</strong>
-          <small>Niveau ${level}/${max}${upgrade.id === "xpBoost" ? ` • +5 niv. max par prestige${state.prestige ? ` • Prestige +${Math.round((prestigeXpMultiplier() - 1) * 100)} % XP` : ""}` : ""}</small>
+          <small>Niveau ${level}/${max}${upgrade.id === "xpBoost" ? " • +5 niv. max par prestige" : ""}</small>
           <em>+${bonus.toFixed(1)}%${level < max ? ` → +${nextBonus.toFixed(1)}%` : " max"}</em>
         </div>
         <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${level >= max || state.coins < nextCost ? "disabled" : ""}>
@@ -5464,7 +5464,7 @@ function renderPrestige() {
   if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
   if (ui.prestigeDescription) {
     ui.prestigeDescription.textContent = ready
-      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs et ton argent. En échange, tes incubateurs produisent plus, tu gagnes +10 % d'XP et le Bonus XP monte de 5 niveaux de plus, pour toujours."
+      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs et ton argent. En échange, tes incubateurs produisent plus et le Bonus XP monte de 5 niveaux de plus, pour toujours."
       : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur permanent sur tes incubateurs.`;
   }
   if (ui.prestigeCurrent) ui.prestigeCurrent.textContent = state.prestige;
@@ -8415,6 +8415,17 @@ function mutationLabUids() {
   return new Set((state.mutationLabs || []).map((lab) => lab.itemUid).filter(Boolean));
 }
 
+// Prix fixe par mutation visee (pas selon la carte). Base: valeur moyenne d'une carte qu'on fait muter
+// (~60 €: moyenne des cartes >= 5 € x PSA moyen), x multiplicateur vise, + 15 % par cran de difficulte.
+const MUTATION_REF_VALUE = 60;
+function mutationCost(mutation) {
+  if (!mutation) return 0;
+  const index = MUTATION_INDEX.get(mutation.id) || 0;
+  const raw = MUTATION_REF_VALUE * mutation.mult * (1 + index * 0.15) * 0.5;
+  const step = raw >= 1000 ? 50 : raw >= 200 ? 10 : 5;
+  return Math.round(raw / step) * step;
+}
+
 function startMutation(labIndex, uid) {
   ensureMutationLabs();
   const lab = state.mutationLabs[labIndex];
@@ -8423,6 +8434,14 @@ function startMutation(labIndex, uid) {
   if (isItemLocked(uid) || state.tradeSelected.includes(uid)) return;
   const target = nextMutationFor(item);
   if (!target) return showToast("<strong>Mutation max</strong><span>Cette carte a déjà la meilleure mutation débloquée. Prestige pour en débloquer d'autres.</span>");
+  const cost = mutationCost(target);
+  if (state.coins < cost) {
+    pulseNoMoney();
+    return showToast(`<strong>Pas assez d'argent</strong><span>Tenter ${target.label} coûte ${money(cost)}.</span>`);
+  }
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  queueCoinBurst(-cost);
+  renderPlayer();
   Object.assign(lab, { itemUid: uid, target: target.id, from: item.mutation || "", startedAt: Date.now(), endsAt: Date.now() + mutationDurationMs(), result: null });
   state.mutationPicker = null;
   touchBinder();
@@ -8474,6 +8493,11 @@ function retryMutationLab(index) {
   const lab = state.mutationLabs?.[index];
   if (!lab || !lab.result) return;
   const uid = lab.itemUid;
+  const next = nextMutationFor(findInventoryItem(uid));
+  if (next && state.coins < mutationCost(next)) {
+    pulseNoMoney();
+    return showToast(`<strong>Pas assez d'argent</strong><span>Tenter ${next.label} coûte ${money(mutationCost(next))}.</span>`);
+  }
   Object.assign(lab, { itemUid: "", target: "", endsAt: 0, result: null });
   startMutation(index, uid);
 }
@@ -8518,7 +8542,7 @@ function renderMutations() {
     <li class="${index < unlocked ? "is-open" : "is-locked"}">
       <span class="mut-chip mutc-${mutation.id}">${mutation.label}</span>
       <b>×${mutation.mult.toLocaleString("fr-FR")}</b>
-      <small>${index < unlocked ? `${Math.round(mutation.chance * 100)} % de réussite` : `Prestige ${Math.floor(index / MUTATIONS_PER_PRESTIGE) + 1}`}</small>
+      <small>${index < unlocked ? `${Math.round(mutation.chance * 100)} % • ${money(mutationCost(mutation))}` : `Prestige ${Math.floor(index / MUTATIONS_PER_PRESTIGE) + 1}`}</small>
     </li>`).join("");
   const labs = state.mutationLabs.map((lab, index) => {
     const item = lab.itemUid ? findInventoryItem(lab.itemUid) : null;
@@ -8535,7 +8559,7 @@ function renderMutations() {
           ${mutationCardHtml(item)}
           <div class="mut-lab-actions">
             <button type="button" class="ghost-button" data-mut-collect="${index}">Récupérer</button>
-            ${next ? `<button type="button" class="flip-cta" data-mut-retry="${index}">Tenter ${next.label} (${Math.round(next.chance * 100)} %)</button>` : ""}
+            ${next ? `<button type="button" class="flip-cta" data-mut-retry="${index}">Tenter ${next.label} (${Math.round(next.chance * 100)} %) • ${money(mutationCost(next))}</button>` : ""}
           </div>
         </article>`;
     }
@@ -8553,7 +8577,7 @@ function renderMutations() {
   const canBuy = mutationLabCount() < MUTATION_LAB_MAX;
   body.innerHTML = `
     <div class="mut-intro">
-      <p>Mets une carte dans un labo: au bout de <b>${formatLabDuration(mutationDurationMs())}</b> (améliorable dans Bonus → Économie) elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur.</p>
+      <p>Mets une carte dans un labo: au bout de <b>${formatLabDuration(mutationDurationMs())}</b> (améliorable dans Bonus → Économie) elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur. <b>Chaque tentative se paie</b> : le prix dépend de la mutation visée (pas de la carte).</p>
       ${canBuy ? `<button type="button" class="flip-cta" data-mut-buy>Nouveau labo (${mutationLabCount()}/${MUTATION_LAB_MAX}) • ${money(mutationLabCost())}</button>` : `<span class="mut-maxed">${MUTATION_LAB_MAX}/${MUTATION_LAB_MAX} labos</span>`}
     </div>
     <div class="mut-labs">${labs}</div>
@@ -8574,7 +8598,7 @@ function renderMutationPicker() {
           return `<button type="button" class="flip-pick" data-mut-pick="${item.uid}">
             <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
             <span>${escapeAttr(item.card.name)}</span>
-            <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %)</small>
+            <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %) • ${money(mutationCost(next))}</small>
           </button>`;
         }).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}</div>
         <footer></footer>
@@ -8626,7 +8650,6 @@ function renderPrestigeView() {
   const gains = maxed ? "" : `
     <div class="px-gains">
       <article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>
-      <article><i>${icon("bolt")}</i><b>+${p * 10} % → +${(p + 1) * 10} %</b><span>XP gagnée</span></article>
       <article><i>${icon("chart")}</i><b>${10 + 5 * p} → ${10 + 5 * (p + 1)} niv.</b><span>Bonus XP maximum</span></article>
       <article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>
       <article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>
