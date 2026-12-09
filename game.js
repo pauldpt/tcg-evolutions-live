@@ -8909,9 +8909,9 @@ function ensureMutationLabs() {
 }
 
 function mutationLabCost() {
-  // 2e labo = 10 000 €, courbe douce ensuite (10e ~420 k€, 20e ~1,5 M€) au lieu de x2,2 a chaque fois.
+  // Prix divises par 3: 2e labo ~3 300 €, 10e ~140 k€, 20e ~500 k€ (avant: 10 000 €, 420 k€, 1,5 M€).
   const next = mutationLabCount() + 1;
-  return Math.round(10000 * (next - 1) ** 1.7 / 1000) * 1000;
+  return Math.round(10000 * (next - 1) ** 1.7 / 3 / 100) * 100;
 }
 
 function buyMutationLab() {
@@ -8937,12 +8937,8 @@ const MUTATION_PRICES = {
   gold: 10, diamond: 20, bloodrot: 40, candy: 100, lava: 500, galaxy: 800, yinyang: 1000, radioactive: 1300,
   cursed: 1600, rainbow: 2500, divine: 3000, cyber: 4000, phantom: 5000, crystal: 6500, eclipse: 8000, hacker: 10000
 };
-// Prix divises par 3 (trop chers): arrondis a l'euro.
-const MUTATION_PRICE_DIVISOR = 3;
 function mutationCost(mutation) {
-  if (!mutation) return 0;
-  const base = MUTATION_PRICES[mutation.id] || 0;
-  return base ? Math.max(1, Math.round(base / MUTATION_PRICE_DIVISOR)) : 0;
+  return mutation ? MUTATION_PRICES[mutation.id] || 0 : 0;
 }
 
 function startMutation(labIndex, uid) {
