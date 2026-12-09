@@ -41,3 +41,19 @@ P2P (Trystero trades/live trade/battles): disabled in this version (not verifiab
    ../backups/tcg-comptes-20261209.json).
 2. Build everything on this branch, test locally (dev_server), then release at once
    with the user's OK.
+
+## Etat (2026-12-09) — branche server-authority, pas encore en ligne
+
+Fait et teste en local:
+- Compte obligatoire; au demarrage le jeu charge l'etat du serveur (`GET /api/game?action=state`).
+- Actions par le serveur (liste blanche `SERVER_CALLS` dans game.js): boosters, ventes, upgrade, machine a sous,
+  capture, blackjack et crash (infos cachees: le client ne recoit que ce qui est visible, `crashPeek` annonce le crash),
+  incubateurs, mutations (tirage serveur via `resolveMutations`), ameliorations, prestige, succes, preferences.
+- Ponts (`BRIDGES` dans lib/game.js): hotel des ventes (post/bid/buyout), jackpot, duels, courrier. Le serveur debite
+  la vraie partie puis envoie les vraies donnees au module; `/api/ah` et `/api/flip` n'acceptent plus ces ecritures.
+- P2P (echanges/combats directs) et sync cloud coupes.
+- Le client verifie l'empreinte quand il est au repos; si elle differe -> il recharge l'etat du serveur.
+- Import unique depuis `save:<id>`, sauf sauvegarde d'une saison avant une remise a zero.
+
+Reste: mise en ligne (fusion dans main, version, deploiement) avec l'accord du proprietaire.
+Joueurs sans compte: ils devront en creer un (leur partie locale n'est pas reprise: on ne peut pas la verifier).
