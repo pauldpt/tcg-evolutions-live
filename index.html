@@ -8,9 +8,9 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261209p" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261209p" />
-    <link rel="stylesheet" href="noel.css?v=noel-13" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261209q" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261209q" />
+    <link rel="stylesheet" href="noel.css?v=noel-15" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
   </head>
   <body>
@@ -40,6 +40,7 @@
           <button class="tab-button" type="button" data-view="collection">Cartes</button>
           <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
           <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
+          <button class="tab-button loto-tab-button" type="button" data-view="loto">Loto</button>
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
           <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
@@ -494,6 +495,10 @@
         <div id="profileBody" class="prestige-body"></div>
       </section>
 
+      <section class="loto-view view-panel" data-panel="loto">
+        <div id="lotoBody"></div>
+      </section>
+
       <section class="top-view board-view view-panel" data-panel="leaderboard">
         <div id="boardBody" class="prestige-body"></div>
       </section>
@@ -624,6 +629,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261209p" defer></script>
+    <script src="game.js?v=glass-20261209q" defer></script>
   </body>
 </html>

@@ -1090,3 +1090,99 @@ html body .flip-pick { position: relative; }
 .mut-price-pill { display: block; align-self: center; width: max-content; margin: 2px auto 4px; padding: 3px 9px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 900; color: #111; background: #ffd84d; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
 html body .flip-pick.is-poor { opacity: .55; }
 html body .flip-pick.is-poor .mut-price-pill { background: #ff6b6b; color: #fff; }
+
+/* ===================== Loto (v65) ===================== */
+html body .loto-view {
+  display: none; gap: 16px; align-content: start; grid-template-columns: minmax(0,1fr) !important;
+  grid-template-rows: none !important; grid-auto-rows: max-content !important;
+  padding: 18px !important; border-radius: 30px !important;
+  background: var(--lg-glass) !important; border: 1px solid var(--lg-edge) !important;
+  box-shadow: var(--lg-shadow) !important; color: var(--lg-ink) !important;
+}
+html body .loto-view.active { display: grid !important; }
+html body .loto-view.view-panel.active { overflow-y: auto !important; overscroll-behavior: contain; min-height: 0 !important; }
+#lotoBody { display: grid; gap: 16px; min-width: 0; }
+
+.loto-hero {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0,1.2fr) minmax(220px,.8fr); gap: 22px; align-items: center;
+  padding: 26px; border-radius: 26px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255,214,77,.35), transparent 45%),
+    radial-gradient(circle at 10% 90%, rgba(255,77,166,.35), transparent 50%),
+    linear-gradient(135deg, #2b1b6b, #1a1046 55%, #3a0f4f);
+  border: 1px solid rgba(255,214,77,.35);
+  box-shadow: 0 20px 60px rgba(30,10,80,.45), inset 0 1px 0 rgba(255,255,255,.15);
+}
+.loto-hero::before {
+  content: ""; position: absolute; inset: -40%; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 20deg, rgba(255,255,255,.05) 20deg 30deg, transparent 30deg 60deg, rgba(255,255,255,.05) 60deg 70deg, transparent 70deg);
+  animation: loto-rays 30s linear infinite;
+}
+@keyframes loto-rays { to { transform: rotate(360deg); } }
+.loto-hero > * { position: relative; }
+.loto-hero-text h2 { margin: 6px 0 10px; font-size: clamp(32px, 5vw, 52px); line-height: .95; font-weight: 900; letter-spacing: -.02em; }
+.loto-hero-text h2 span { background: linear-gradient(90deg, #ffd84d, #ff7ab8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.loto-hero-text p { margin: 0 0 18px; max-width: 46ch; opacity: .82; font-size: 14px; line-height: 1.5; }
+.loto-join {
+  appearance: none; border: 0; cursor: pointer; padding: 15px 26px; border-radius: 999px; font: inherit; font-weight: 900; font-size: 16px;
+  color: #2a1600; background: linear-gradient(180deg, #ffe680, #ffb43d); box-shadow: 0 10px 28px rgba(255,180,61,.45), inset 0 -3px 0 rgba(0,0,0,.15);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.loto-join:not(:disabled):hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 14px 34px rgba(255,180,61,.6); }
+.loto-join:disabled { cursor: default; opacity: .75; filter: saturate(.6); }
+.loto-join.is-joined { opacity: 1; filter: none; color: #04351d; background: linear-gradient(180deg, #8dffc0, #2fd77d); box-shadow: 0 10px 28px rgba(47,215,125,.4); }
+.loto-error { color: #ff9a9a; font-size: 13px; margin-top: 10px; }
+
+.loto-prize { display: grid; justify-items: center; gap: 10px; }
+.loto-prize-tag { padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: #2a1600; background: #ffd84d; }
+.loto-prize-card { display: grid; justify-items: center; gap: 10px; cursor: pointer; }
+.loto-prize-card.is-empty { min-height: 260px; place-content: center; opacity: .6; }
+.loto-prize-art { width: min(220px, 60vw); aspect-ratio: 63 / 88; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 3px rgba(255,214,77,.7), 0 18px 50px rgba(255,180,61,.35); animation: loto-float 4s ease-in-out infinite; }
+.loto-prize-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@keyframes loto-float { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-8px) rotate(1.5deg); } }
+.loto-prize-meta { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.loto-prize-set { font-size: 11px; opacity: .65; text-transform: uppercase; letter-spacing: .08em; }
+.loto-prize-meta strong { font-size: 18px; font-weight: 900; }
+.loto-prize-meta small { font-size: 12px; opacity: .8; }
+.loto-prize-meta em { font-style: normal; font-weight: 900; font-size: 20px; color: #ffd84d; }
+
+.loto-draw { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0,1fr); gap: 22px; align-items: center; padding: 20px; border-radius: 26px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+.loto-wheel { margin: 6px auto; }
+.loto-side { display: grid; gap: 10px; min-width: 0; align-self: stretch; align-content: start; }
+.loto-players { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+.loto-players li { display: grid; grid-template-columns: 12px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid transparent; }
+.loto-players li i { width: 12px; height: 12px; border-radius: 50%; }
+.loto-players li strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loto-players li b { font-size: 12px; opacity: .7; }
+.loto-players li.is-me { border-color: rgba(255,214,77,.55); background: rgba(255,214,77,.1); }
+.loto-players li.is-winner { border-color: #2fd77d; background: rgba(47,215,125,.18); box-shadow: 0 0 20px rgba(47,215,125,.3); }
+
+.loto-history { display: grid; gap: 10px; }
+.loto-history ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.loto-history li { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.05); }
+.loto-history li.is-me { background: rgba(47,215,125,.14); }
+.loto-h-thumb { width: 40px; aspect-ratio: 63/88; border-radius: 5px; overflow: hidden; }
+.loto-h-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.loto-history li strong { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loto-history li small { display: block; font-size: 11px; opacity: .65; }
+.loto-h-winner { text-align: right; font-size: 12px; font-weight: 800; }
+.loto-tab-button { position: relative; }
+
+@media (max-width: 760px) {
+  .loto-hero, .loto-draw { grid-template-columns: minmax(0,1fr); padding: 18px; }
+  .loto-hero-text { text-align: center; }
+  .loto-hero-text p { margin-inline: auto; }
+}
+
+/* Wishlist (coeur) sur le resume du booster et "Meilleures cartes a obtenir" (v65) */
+.ps-cell, .possible-cell { position: relative; display: grid; min-width: 0; }
+.ps-cell > .ps-card, .possible-cell > .possible-card { width: 100%; min-width: 0; }
+html body .ps-cell > .wish-button, html body .possible-cell > .wish-button {
+  position: absolute; z-index: 6; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; min-height: 0;
+  display: grid; place-items: center; border-radius: 50%;
+  background: rgba(10, 8, 30, .62); border: 1px solid rgba(255,255,255,.22); color: #fff;
+  backdrop-filter: blur(6px);
+}
+html body .ps-cell > .wish-button svg, html body .possible-cell > .wish-button svg { width: 15px; height: 15px; }
+html body .ps-cell > .wish-button.is-on, html body .possible-cell > .wish-button.is-on { color: #ff4f8b; background: rgba(255,79,139,.25); border-color: rgba(255,79,139,.7); }
+html body .ps-cell > .wish-button.is-on svg path, html body .possible-cell > .wish-button.is-on svg path { fill: currentColor; }

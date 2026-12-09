@@ -67,33 +67,33 @@ const SLEEVE_GAIN_DIVISOR = 24;
 const PRESTIGE_REQUIRED_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const ACHIEVEMENT_DEFINITIONS = [
   { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "100€" },
-  { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
+  { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "500€ + Booster x10" },
   { id: "first_trade", tier: "Débutant", medal: "bronze", title: "Premier deal", description: "Vendre ou acheter une carte à l'Hôtel des ventes", reward: "200€" },
   { id: "first_duplicate", tier: "Débutant", medal: "bronze", title: "Premier Doublon", description: "Obtenir une carte déjà possédée", reward: "50€" },
-  { id: "collector_100", tier: "Collection", medal: "silver", title: "Collectionneur", description: "100 cartes différentes" },
-  { id: "archivist_250", tier: "Collection", medal: "silver", title: "Archiviste", description: "250 cartes différentes" },
-  { id: "museum_500", tier: "Collection", medal: "silver", title: "Musée Pokémon", description: "500 cartes différentes" },
-  { id: "master_collector_1000", tier: "Collection", medal: "gold", title: "Maître Collectionneur", description: "1000 cartes différentes" },
-  { id: "catch_them_all", tier: "Collection", medal: "trophy", title: "Attrapez-les toutes", description: "Débloquer toutes les cartes du jeu" },
-  { id: "series_complete", tier: "Séries", medal: "silver", title: "Série Terminée", description: "Compléter une série à 100%", reward: "Booster x10 gratuit + badge de série" },
-  { id: "series_legend", tier: "Séries", medal: "trophy", title: "Légende de la Série", description: "Série complétée à 100% avec uniquement PSA 10" },
-  { id: "first_psa10", tier: "PSA", medal: "bronze", title: "Premier PSA 10", description: "Obtenir un PSA 10" },
-  { id: "psa10_10", tier: "PSA", medal: "silver", title: "Amateur de PSA", description: "10 PSA 10" },
-  { id: "psa10_100", tier: "PSA", medal: "gold", title: "Expert PSA", description: "100 PSA 10" },
-  { id: "psa10_1000", tier: "PSA", medal: "trophy", title: "Dieu du Grading", description: "1000 PSA 10" },
-  { id: "money_10k", tier: "Argent", medal: "bronze", title: "Premiers gains", description: "Posséder 10 000€" },
-  { id: "money_100k", tier: "Argent", medal: "silver", title: "Investisseur", description: "Posséder 100 000€" },
-  { id: "money_1m", tier: "Argent", medal: "gold", title: "Millionnaire", description: "Posséder 1M€" },
-  { id: "money_1b", tier: "Argent", medal: "trophy", title: "Milliardaire", description: "Posséder 1B€" },
-  { id: "first_sleeve", tier: "Sleeve", medal: "bronze", title: "Premier incubateur", description: "Poser une carte dans un incubateur" },
-  { id: "sleeve_full_20", tier: "Sleeve", medal: "silver", title: "Salle d'exposition", description: "Remplir 20 incubateurs" },
-  { id: "lucky_500", tier: "Chance", medal: "luck", title: "Chanceux", description: "Ouvrir une carte à plus de 500€" },
-  { id: "lucky_2000", tier: "Chance", medal: "luck", title: "Très Chanceux", description: "Ouvrir une carte à plus de 2 000€" },
-  { id: "jackpot_10000", tier: "Chance", medal: "luck", title: "Jackpot", description: "Ouvrir une carte à plus de 10 000€" },
-  { id: "miracle", tier: "Chance", medal: "diamond", title: "Miracle", description: "Drop inférieur à 0,001%" },
-  { id: "addict_1000", tier: "Secrets", medal: "cards", title: "Addict", description: "Ouvrir 1000 boosters" },
-  { id: "no_life_30", tier: "Secrets", medal: "moon", title: "No Life", description: "Se connecter 30 jours de suite" },
-  { id: "sleeve_1m", tier: "Secrets", medal: "chart", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux incubateurs" },
+  { id: "collector_100", tier: "Collection", medal: "silver", title: "Collectionneur", description: "100 cartes différentes", reward: "300€" },
+  { id: "archivist_250", tier: "Collection", medal: "silver", title: "Archiviste", description: "250 cartes différentes", reward: "800€" },
+  { id: "museum_500", tier: "Collection", medal: "silver", title: "Musée Pokémon", description: "500 cartes différentes", reward: "2 000€" },
+  { id: "master_collector_1000", tier: "Collection", medal: "gold", title: "Maître Collectionneur", description: "1000 cartes différentes", reward: "5 000€" },
+  { id: "catch_them_all", tier: "Collection", medal: "trophy", title: "Attrapez-les toutes", description: "Débloquer toutes les cartes du jeu", reward: "200 000€" },
+  { id: "series_complete", tier: "Séries", medal: "silver", title: "Série Terminée", description: "Compléter une série à 100%", reward: "2 000€ + Booster x10 gratuit + badge de série" },
+  { id: "series_legend", tier: "Séries", medal: "trophy", title: "Légende de la Série", description: "Série complétée à 100% avec uniquement PSA 10", reward: "50 000€" },
+  { id: "first_psa10", tier: "PSA", medal: "bronze", title: "Premier PSA 10", description: "Obtenir un PSA 10", reward: "200€" },
+  { id: "psa10_10", tier: "PSA", medal: "silver", title: "Amateur de PSA", description: "10 PSA 10", reward: "1 000€" },
+  { id: "psa10_100", tier: "PSA", medal: "gold", title: "Expert PSA", description: "100 PSA 10", reward: "5 000€" },
+  { id: "psa10_1000", tier: "PSA", medal: "trophy", title: "Dieu du Grading", description: "1000 PSA 10", reward: "50 000€" },
+  { id: "money_10k", tier: "Argent", medal: "bronze", title: "Premiers gains", description: "Posséder 10 000€", reward: "300€" },
+  { id: "money_100k", tier: "Argent", medal: "silver", title: "Investisseur", description: "Posséder 100 000€", reward: "2 000€" },
+  { id: "money_1m", tier: "Argent", medal: "gold", title: "Millionnaire", description: "Posséder 1M€", reward: "10 000€" },
+  { id: "money_1b", tier: "Argent", medal: "trophy", title: "Milliardaire", description: "Posséder 1B€", reward: "100 000€" },
+  { id: "first_sleeve", tier: "Sleeve", medal: "bronze", title: "Premier incubateur", description: "Poser une carte dans un incubateur", reward: "100€" },
+  { id: "sleeve_full_20", tier: "Sleeve", medal: "silver", title: "Salle d'exposition", description: "Remplir 20 incubateurs", reward: "2 000€" },
+  { id: "lucky_500", tier: "Chance", medal: "luck", title: "Chanceux", description: "Ouvrir une carte à plus de 500€", reward: "1 000€" },
+  { id: "lucky_2000", tier: "Chance", medal: "luck", title: "Très Chanceux", description: "Ouvrir une carte à plus de 2 000€", reward: "3 000€" },
+  { id: "jackpot_10000", tier: "Chance", medal: "luck", title: "Jackpot", description: "Ouvrir une carte à plus de 10 000€", reward: "10 000€" },
+  { id: "miracle", tier: "Chance", medal: "diamond", title: "Miracle", description: "Drop inférieur à 0,001%", reward: "5 000€" },
+  { id: "addict_1000", tier: "Secrets", medal: "cards", title: "Addict", description: "Ouvrir 1000 boosters", reward: "4 000€" },
+  { id: "no_life_30", tier: "Secrets", medal: "moon", title: "No Life", description: "Se connecter 30 jours de suite", reward: "5 000€" },
+  { id: "sleeve_1m", tier: "Secrets", medal: "chart", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux incubateurs", reward: "20 000€" },
   { id: "boosters_10", tier: "Boosters", medal: "bronze", title: "Ça s'ouvre tout seul", description: "Ouvrir 10 boosters", reward: "100€" },
   { id: "boosters_100", tier: "Boosters", medal: "silver", title: "Déchireur de papier", description: "Ouvrir 100 boosters", reward: "500€" },
   { id: "boosters_500", tier: "Boosters", medal: "gold", title: "Usine à boosters", description: "Ouvrir 500 boosters", reward: "2 000€" },
@@ -128,8 +128,8 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "trades_10", tier: "Social", medal: "silver", title: "Marchand", description: "10 ventes ou achats à l'Hôtel des ventes", reward: "1 000€" },
   { id: "showcase_full", tier: "Social", medal: "silver", title: "Vitrine complète", description: "Remplir les 10 places de ta vitrine", reward: "500€" },
   { id: "streak_7", tier: "Social", medal: "bronze", title: "Fidèle", description: "Se connecter 7 jours de suite", reward: "1 000€" },
-  { id: "tcg_king", tier: "Secrets", medal: "crown", title: "Roi du TCG", description: "Obtenir tous les autres succès" },
-  { id: "ultimate_collector", tier: "Ultime", medal: "crown", title: "Le Collectionneur Ultime", description: "Toutes les cartes, toutes les séries, Prestige 100, 1000 PSA 10, 1000 victoires Booster Battle", reward: "Nom en or, cadre arc-en-ciel permanent, titre exclusif affiché partout" }
+  { id: "tcg_king", tier: "Secrets", medal: "crown", title: "Roi du TCG", description: "Obtenir tous les autres succès", reward: "250 000€" },
+  { id: "ultimate_collector", tier: "Ultime", medal: "crown", title: "Le Collectionneur Ultime", description: "Toutes les cartes, toutes les séries, Prestige 100, 1000 PSA 10, 1000 victoires Booster Battle", reward: "500 000€ + nom en or, cadre arc-en-ciel, titre exclusif" }
 ];
 
 // Ajuste globalement les taux de drop (pondérations) :
@@ -1008,6 +1008,10 @@ function renderActiveView(view = activeView()) {
     renderFlip();
     refreshFlip();
   }
+  if (view === "loto") {
+    renderLoto();
+    refreshLoto();
+  }
 }
 
 function renderPlayer() {
@@ -1116,11 +1120,14 @@ function renderPossibleCards(cards) {
   const sorted = (cards === state.pullableCardsBySet.get(state.selectedSet?.id) ? sortedPullableCards(state.selectedSet?.id) : [...cards]
     .sort((a, b) => maxPotentialValue(b) - maxPotentialValue(a) || effectiveRarityScore(b) - effectiveRarityScore(a))).slice(0, POSSIBLE_CARDS_LIMIT);
   ui.rarityRates.innerHTML = sorted.map((card) => `
+    <div class="possible-cell">
     <button class="possible-card ${ownedCount(card.id) ? "" : "not-owned"}" type="button" data-card="${card.id}">
       <span class="possible-thumb">${thumbImageTag(card, "loading=\"eager\" decoding=\"async\"")}</span>
       <b>${ownedCount(card.id) || ""}</b>
       <em>${money(maxPotentialValue(card), card.currency)}</em>
     </button>
+    ${wishButton(card.id)}
+    </div>
   `).join("");
 }
 
@@ -4447,11 +4454,14 @@ function renderPackSummary(pack) {
         ` : ""}
         <div class="ps-grid">
           ${pack.map((item, index) => `
+            <div class="ps-cell" style="--i:${index}">
             <button class="ps-card ${item === bestItem ? "is-best" : ""}" type="button" data-card="${item.card.id}" style="--i:${index}">
               ${thumbImageTag(item.card, "loading=\"eager\" decoding=\"async\"")}
               ${item.isNew ? `<i class="ps-new">NEW</i>` : ""}
               <span>${item.autoSold ? "Vendu" : psaLabel(item)} • ${creditMoney(itemFinalValue(item))}</span>
             </button>
+            ${wishButton(item.card.id)}
+            </div>
           `).join("")}
         </div>
       </div>
@@ -4504,11 +4514,14 @@ function renderSessionRecap(session) {
       </div>
       <div class="ps-grid is-top">
         ${top.map((item, index) => `
+          <div class="ps-cell" style="--i:${index}">
           <button class="ps-card ${index === 0 ? "is-best" : ""}" type="button" data-card="${item.card.id}" style="--i:${index}">
             ${thumbImageTag(item.card, "loading=\"eager\" decoding=\"async\"")}
             ${item.isNew ? `<i class="ps-new">NEW</i>` : ""}
             <span>${item.autoSold ? "Vendu" : psaLabel(item)} • ${creditMoney(itemFinalValue(item))}</span>
           </button>
+          ${wishButton(item.card.id)}
+          </div>
         `).join("")}
       </div>
       <footer class="ps-actions">
@@ -5697,7 +5710,7 @@ function claimAllAchievements() {
 
 // Succes valides automatiquement: notification en bas a gauche + recompense versee.
 function rewardMoney(item) {
-  const match = String(item.reward || "").match(/^([\d\s]+)\s*€$/);
+  const match = String(item.reward || "").match(/^(\d[\d\s]*)\s*€/);
   return match ? Number(match[1].replace(/\s/g, "")) : 0;
 }
 
@@ -7817,6 +7830,227 @@ async function cancelFlipGame(id) {
   refreshFlip();
 }
 
+/* ===================== Loto gratuit (toutes les 3 min, une carte a gagner) ===================== */
+
+const LOTO_SPIN_MS = 7000;
+const loto = { data: null, offset: 0, spin: null, shownRound: null, primed: false, busy: false, error: "", prizes: new Map() };
+
+function lotoNow() {
+  return Date.now() + loto.offset;
+}
+
+// Graine -> nombres pseudo-aleatoires identiques sur tous les appareils.
+function lotoRng(seed) {
+  let a = (Number(seed) >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Lot de la manche: on ouvre (en secret) un booster d'une serie au hasard avec les vrais taux de drop,
+// et la meilleure carte de ce booster est mise en jeu. Meme graine = meme carte pour tout le monde.
+function lotoPrize(seed) {
+  if (!seed || !state.data) return null;
+  if (loto.prizes.has(seed)) return loto.prizes.get(seed);
+  const sets = state.data.collections
+    .filter((set) => (state.pullableCardsBySet.get(set.id) || []).length)
+    .map((set) => set.id)
+    .sort();
+  if (!sets.length) return null;
+  const rng = lotoRng(seed);
+  const realRandom = Math.random;
+  let prize = null;
+  try {
+    Math.random = rng;
+    const setId = sets[Math.floor(rng() * sets.length)];
+    const pack = generatePack(setId);
+    const best = [...pack].sort((a, b) => itemFinalValue(b) - itemFinalValue(a))[0];
+    if (best) prize = { card: best.card, psa: best.psa, finish: best.finish || "normal" };
+  } finally {
+    Math.random = realRandom;
+  }
+  loto.prizes.set(seed, prize);
+  return prize;
+}
+
+async function refreshLoto() {
+  if (state.dormant || loto.busy) return;
+  loto.busy = true;
+  try {
+    const data = await flipRequest("loto");
+    loto.offset = (Number(data.now) || Date.now()) - Date.now();
+    loto.data = data;
+    loto.error = "";
+    const last = data.last;
+    if (last && last.round !== loto.shownRound && !loto.spin) {
+      loto.shownRound = last.round;
+      // Premier chargement: on ne rejoue pas un vieux tirage.
+      if (loto.primed && lotoNow() - last.settledAt < 60000) startLotoSpin(last);
+      if (last.winnerPid === flipMe()) pullFlipMail();
+    }
+    loto.primed = true;
+  } catch (error) {
+    loto.error = error.message;
+  } finally {
+    loto.busy = false;
+  }
+  if (activeView() === "loto" && !loto.spin) renderLoto();
+}
+
+async function joinLoto() {
+  const button = document.querySelector("[data-loto-join]");
+  if (button) button.disabled = true;
+  try {
+    const result = await flipRequest("loto_join", { name: playerName() });
+    if (loto.data) loto.data.loto = result.loto;
+    showToast("<strong>Loto</strong><span>Tu es inscrit pour ce tirage. Bonne chance !</span>", { kind: "income" });
+  } catch (error) {
+    showToast(`<strong>Loto</strong><span>${escapeAttr(error.message)}</span>`);
+  }
+  renderLoto();
+}
+
+function lotoSegments(entries) {
+  return wheelSegments(entries.map((entry) => ({ ...entry, value: 1 })), jackpotColor);
+}
+
+function startLotoSpin(result) {
+  const ms = isLowPerf() ? 5000 : LOTO_SPIN_MS;
+  loto.spin = { result, landed: false };
+  if (activeView() === "loto") renderLoto();
+  spinWheelTo(document.querySelector(".loto-wheel .flip-rotor"), result.roll, ms);
+  window.setTimeout(() => {
+    if (!loto.spin) return;
+    loto.spin.landed = true;
+    if (activeView() === "loto") {
+      renderLoto();
+      if (result.winnerPid === flipMe()) packBurst(document.querySelector(".loto-prize-card"), true);
+    }
+    if (result.winnerPid === flipMe()) {
+      const prize = lotoPrize(result.seed);
+      showToast(`<strong>🎉 Loto gagné !</strong><span>${escapeAttr(prize?.card.name || "La carte")} arrive dans ton inventaire.</span>`, { kind: "income" });
+    }
+  }, ms);
+  window.setTimeout(() => {
+    loto.spin = null;
+    if (activeView() === "loto") renderLoto();
+  }, ms + 5000);
+}
+
+function lotoPrizeHtml(prize, { big = false } = {}) {
+  if (!prize) return `<div class="loto-prize-card is-empty"><span>Chargement du lot…</span></div>`;
+  const set = collectionById(prize.card.setId);
+  const psa = psaById(prize.psa);
+  return `
+    <div class="loto-prize-card ${big ? "is-big" : ""} ${psaVisualClass(prize)}" data-card="${prize.card.id}">
+      <div class="loto-prize-art">${big ? imageTag(prize.card) : thumbImageTag(prize.card)}</div>
+      ${big ? `<div class="loto-prize-meta">
+        <span class="loto-prize-set">${escapeAttr(set?.displayName || set?.name || "")}</span>
+        <strong>${escapeAttr(prize.card.name)}</strong>
+        <small>${escapeAttr(prize.card.rarity || "")} • <b class="psa-${psa.color}">${psa.label}</b></small>
+        <em>${money(itemFinalValue(prize))}</em>
+      </div>` : ""}
+    </div>`;
+}
+
+function renderLoto() {
+  const body = document.getElementById("lotoBody");
+  if (!body) return;
+  const data = loto.data;
+  const spin = loto.spin;
+  const round = spin ? spin.result : data?.loto;
+  const entries = round?.entries || [];
+  const segments = lotoSegments(entries);
+  const prize = round ? lotoPrize(round.seed) : null;
+  const left = data ? data.loto.endsAt - lotoNow() : 0;
+  const closed = left <= (data?.loto.closeMs || 6000);
+  const joined = Boolean(data?.loto.entries.some((entry) => entry.pid === flipMe()));
+  const chance = entries.length ? 1 / entries.length : 0;
+  let center;
+  if (spin) {
+    const winnerColor = segments.find((segment) => segment.pid === spin.result.winnerPid)?.color || "#fff";
+    center = spin.landed
+      ? `<small>Gagnant</small><b style="color:${winnerColor}">${escapeAttr(spin.result.winnerName)}</b><em>${spin.result.winnerPid === flipMe() ? "C'est toi !" : `${entries.length} joueurs`}</em>`
+      : `<small>Tirage</small><b>…</b><em>${entries.length} joueur${entries.length > 1 ? "s" : ""}</em>`;
+  } else {
+    center = `<small>${left > 0 ? "Tirage dans" : "Tirage…"}</small><b data-loto-countdown>${formatCountdown(Math.max(0, left))}</b><em>${entries.length} inscrit${entries.length > 1 ? "s" : ""}</em>`;
+  }
+  const players = segments.length ? segments.map((segment) => `
+      <li class="${segment.pid === flipMe() ? "is-me" : ""} ${spin?.landed && segment.pid === spin.result.winnerPid ? "is-winner" : ""}">
+        <i style="background:${segment.color}"></i>
+        <strong>${escapeAttr(segment.name)}${segment.pid === flipMe() ? " (toi)" : ""}</strong>
+        <b>${(segment.share * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</b>
+      </li>`).join("") : `<li class="flip-empty">Personne n'est encore inscrit. Sois le premier !</li>`;
+  const history = (data?.history || []).slice(0, 8).map((item) => {
+    const won = lotoPrize(item.seed);
+    return `
+      <li class="${item.winnerPid === flipMe() ? "is-me" : ""}">
+        ${won ? `<span class="loto-h-thumb">${thumbImageTag(won.card)}</span>` : ""}
+        <div><strong>${escapeAttr(won?.card.name || "Carte")}</strong><small>${won ? `${psaById(won.psa).label} • ${money(itemFinalValue(won))}` : ""}</small></div>
+        <span class="loto-h-winner">${escapeAttr(item.winnerName)}${item.winnerPid === flipMe() ? " (toi)" : ""}<small>${item.players} joueur${item.players > 1 ? "s" : ""}</small></span>
+      </li>`;
+  }).join("");
+  let action;
+  if (spin) action = `<button type="button" class="loto-join" disabled>Tirage en cours…</button>`;
+  else if (joined) action = `<button type="button" class="loto-join is-joined" disabled>✓ Inscrit • ${(chance * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % de chance</button>`;
+  else if (closed) action = `<button type="button" class="loto-join" disabled>Inscriptions fermées</button>`;
+  else action = `<button type="button" class="loto-join" data-loto-join>S'inscrire gratuitement</button>`;
+  body.innerHTML = `
+    <section class="loto-hero">
+      <div class="loto-hero-text">
+        <span class="flip-kicker">Gratuit • un tirage toutes les 3 min</span>
+        <h2>Loto <span>Pokémon</span></h2>
+        <p>Une carte du jeu est tirée au hasard (comme si on ouvrait un booster, avec les vrais taux de drop). Inscris-toi gratuitement : la roue désigne un gagnant qui repart avec la carte.</p>
+        ${action}
+        ${loto.error && !data ? `<p class="loto-error">${escapeAttr(loto.error)}</p>` : ""}
+      </div>
+      <div class="loto-prize">
+        <span class="loto-prize-tag">${spin ? "Lot tiré" : "Lot de cette manche"}</span>
+        ${lotoPrizeHtml(prize, { big: true })}
+      </div>
+    </section>
+    <section class="loto-draw">
+      <div class="flip-wheel loto-wheel is-big ${spin ? "is-spinning" : ""}">
+        <span class="flip-pointer" aria-hidden="true"></span>
+        <div class="flip-rotor" ${spin?.landed ? `style="transform:rotate(${wheelTarget(spin.result.roll)}deg)"` : ""}>${wheelSvg(segments)}</div>
+        <div class="flip-center">${center}</div>
+      </div>
+      <div class="loto-side">
+        <span class="flip-kicker">Participants</span>
+        <ul class="loto-players">${players}</ul>
+      </div>
+    </section>
+    ${history ? `<section class="loto-history"><span class="flip-kicker">Derniers gagnants</span><ul>${history}</ul></section>` : ""}`;
+}
+
+function tickLoto() {
+  if (activeView() !== "loto" || !loto.data || loto.spin) return;
+  const node = document.querySelector("[data-loto-countdown]");
+  const left = loto.data.loto.endsAt - lotoNow();
+  if (node) node.textContent = formatCountdown(Math.max(0, left));
+  // Juste apres la fin de la manche: on va chercher le resultat.
+  if (left <= 0 && !loto.busy) refreshLoto();
+}
+
+function setupLoto() {
+  const body = document.getElementById("lotoBody");
+  if (!body) return;
+  body.addEventListener("click", (event) => {
+    if (event.target.closest("[data-loto-join]")) return joinLoto();
+    const card = event.target.closest(".loto-prize-card[data-card]");
+    const info = card ? state.cardsById.get(card.dataset.card) : null;
+    if (info) showCardInfo(info);
+  });
+  window.setInterval(() => {
+    if (activeView() === "loto" && !document.hidden) refreshLoto();
+  }, 4000);
+  window.setInterval(tickLoto, 500);
+}
+
 function setupFlip() {
   const view = document.querySelector(".flip-view");
   if (!view) return;
@@ -9827,6 +10061,10 @@ async function applyAhMine(data) {
         if (won) addToBinder({ card: won, psa: psaById(entry.psa).id, finish: entry.finish === "reverse" ? "reverse" : "normal", mutation: entry.mutation });
       });
       notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "Cartes reçues")}`);
+    } else if (mail.kind === "loto") {
+      const prize = lotoPrize(mail.seed);
+      if (prize) addToBinder({ card: prize.card, psa: psaById(prize.psa).id, finish: prize.finish });
+      notes.push(`<b>Loto gagné</b> ${escapeAttr(prize?.card.name || "Carte")} ${prize ? psaById(prize.psa).label : ""} • dans ton inventaire`);
     } else if (mail.kind === "duel") {
       if (mail.duel) settleDuel(mail.duel);
     } else if (mail.kind === "flipinfo") {
@@ -10888,6 +11126,12 @@ ui.fullCollectionSort?.addEventListener("change", (event) => {
 });
 
 ui.rarityRates?.addEventListener("click", (event) => {
+  const wish = event.target.closest("[data-wish]");
+  if (wish) {
+    const on = toggleWish(wish.dataset.wish);
+    showToast(`<strong>Wishlist</strong><span>${escapeAttr(state.cardsById.get(wish.dataset.wish)?.name || "Carte")} ${on ? "ajoutée" : "retirée"}.</span>`);
+    return;
+  }
   const button = event.target.closest("[data-card]");
   if (!button) return;
   const card = state.cardsById.get(button.dataset.card);
@@ -11053,6 +11297,13 @@ ui.closeReveal?.addEventListener("click", (event) => {
 
 ui.revealOverlay?.addEventListener("click", (event) => {
   if (event.target.closest("#closeReveal")) return;
+  const wish = event.target.closest("[data-wish]");
+  if (wish) {
+    event.stopPropagation();
+    const on = toggleWish(wish.dataset.wish);
+    showToast(`<strong>Wishlist</strong><span>${escapeAttr(state.cardsById.get(wish.dataset.wish)?.name || "Carte")} ${on ? "ajoutée" : "retirée"}.</span>`);
+    return;
+  }
   if (event.target.closest("[data-sell-summary]")) {
     event.stopPropagation();
     sellSummaryPack();
@@ -11122,6 +11373,7 @@ setupTop();
 setupPrestigeMutations();
 setupFavorites();
 setupFlip();
+setupLoto();
 setupDuels();
 
 init().catch((error) => {
