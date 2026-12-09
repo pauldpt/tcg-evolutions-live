@@ -10330,7 +10330,6 @@ function renderDungeonSetup() {
       </div>
       <div class="dg-stats">
         <article><b>${money(power)}</b><span>Puissance de l'équipe</span></article>
-        <article><b>${money(difficulty)}</b><span>Carte au max</span></article>
         <article><b>${dungeonTeamScore(team, set).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / ${DUNGEON_TEAM_MAX}</b><span>Force de l'équipe</span></article>
         <article class="dg-stat-bonus"><b>+${bonus} booster${bonus > 1 ? "s" : ""}</b><span>Trouvés par l'équipe (+${Math.round(rate * 100)} %)</span></article>
         <article><b>${formatDungeonTime(ms)}</b><span>Durée totale</span></article>
