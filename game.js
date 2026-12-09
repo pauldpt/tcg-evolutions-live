@@ -1037,6 +1037,7 @@ function renderActiveView(view = activeView()) {
   if (view === "mutation") renderMutations();
   if (view === "prestige") renderPrestigeView();
   if (view === "dungeon") renderDungeons();
+  if (view === "events") renderEvents();
   if (view === "achievements") renderAchievements({ force: true });
   if (view === "profile") renderProfile();
   if (view === "leaderboard") loadBoard();
@@ -2818,7 +2819,8 @@ function upgradeCandidateScore(sourceItem, card, targetValue) {
 function upgradeChance(sourceItem, targetCard) {
   const sourceValue = Math.max(0.01, upgradeSourceValue(sourceItem));
   const targetValue = Math.max(0.01, upgradeTargetValue(sourceItem, targetCard));
-  return clamp(UPGRADE_HOUSE_EDGE * sourceValue / targetValue, 0.01, UPGRADE_MAX_CHANCE);
+  // Événement "Upgrade boosté": +10 % de chance (relatif).
+  return Math.min(0.99, clamp(UPGRADE_HOUSE_EDGE * sourceValue / targetValue, 0.01, UPGRADE_MAX_CHANCE) * eventUpgradeMultiplier());
 }
 
 function formatPercent(value) {
@@ -5204,7 +5206,7 @@ function cardXp(card) {
 // Bonus d'XP global (boosters, casino, combats): x3 pour tout le monde.
 const GLOBAL_XP_BOOST = 3;
 function xpMultipliers() {
-  return XP_GAIN_MULTIPLIER * GLOBAL_XP_BOOST * (1 + economyBonus("xpBoost") / 100) * prestigeXpMultiplier();
+  return XP_GAIN_MULTIPLIER * GLOBAL_XP_BOOST * (1 + economyBonus("xpBoost") / 100) * prestigeXpMultiplier() * eventXpMultiplier();
 }
 
 function packXp(pack) {
@@ -5364,7 +5366,8 @@ function accrueSleeveIncome(now = Date.now(), options = {}) {
     state.lastIncomeAt = now;
     return 0;
   }
-  const elapsedMs = now - last;
+  // Événement "Double revenus": le temps passé pendant l'événement compte double (même hors ligne).
+  const elapsedMs = now - last + eventOverlapMs("income", last, now);
   state.lastIncomeAt = now;
   if (elapsedMs <= 0) return 0;
   ensureSleeves();
@@ -9732,6 +9735,7 @@ function renderMutationPicker() {
 }
 
 function tickMutations() {
+  applyEventSpeedup("mutation", state.mutationLabs);
   resolveMutationLabs();
   if (activeView() !== "mutation") return;
   (state.mutationLabs || []).forEach((lab, index) => {
@@ -9741,6 +9745,207 @@ function tickMutations() {
     const bar = node.parentElement?.querySelector(".mut-progress i");
     if (bar) bar.style.width = `${Math.min(100, Math.max(0, (1 - (lab.endsAt - Date.now()) / Math.max(1, lab.endsAt - (lab.startedAt || lab.endsAt - mutationDurationMs(index)))) * 100)).toFixed(1)}%`;
   });
+}
+
+/* ----- Événements aléatoires (toutes les 25 min, les mêmes pour tout le monde) -----
+   Une fenêtre de 25 min commence à chaque multiple de 25 min (heure serveur du loto). L'événement démarre au début
+   de la fenêtre. Le type est tiré par cycles de 5 (chaque événement passe une fois par cycle, jamais deux fois de suite). */
+const EVENT_PERIOD_MS = 25 * 60 * 1000;
+const GAME_EVENTS = [
+  { id: "xp", icon: "⭐", label: "Double XP", short: "XP x2", ms: 2 * 60 * 1000, color: "#ffd84d", desc: "Toute l'XP gagnée (boosters, casino, combats) est doublée." },
+  { id: "income", icon: "💰", label: "Double revenus", short: "Revenus x2", ms: 2 * 60 * 1000, color: "#46dc8c", desc: "Les incubateurs produisent deux fois plus vite." },
+  { id: "upgrade", icon: "🎯", label: "Upgrade boosté", short: "Upgrade +10 %", ms: 2 * 60 * 1000, color: "#4dc3ff", desc: "Les chances de réussite des upgrades sont augmentées de 10 % (ex. 50 % → 55 %)." },
+  { id: "mutation", icon: "🧬", label: "Mutations x2", short: "Mutations x2", ms: 5 * 60 * 1000, color: "#d77bff", desc: "Les mutations en cours avancent deux fois plus vite." },
+  { id: "expedition", icon: "🧭", label: "Expéditions x2", short: "Expéditions x2", ms: 5 * 60 * 1000, color: "#ff9f4d", desc: "Les expéditions en cours avancent deux fois plus vite." }
+];
+const gameEventUi = { lastAnnounced: null, primed: false };
+const eventPermCache = new Map();
+
+function eventOffset() {
+  try { return Number(loto.offset) || 0; } catch { return 0; }
+}
+function eventNow() {
+  return Date.now() + eventOffset();
+}
+function eventCyclePerm(cycle) {
+  if (eventPermCache.has(cycle)) return eventPermCache.get(cycle);
+  const rng = lotoRng(Math.imul(cycle ^ 0x5bd1e995, 2654435761) ^ 0x27d4eb2f);
+  const perm = GAME_EVENTS.map((_, i) => i);
+  for (let i = perm.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [perm[i], perm[j]] = [perm[j], perm[i]];
+  }
+  if (eventPermCache.size > 64) eventPermCache.clear();
+  eventPermCache.set(cycle, perm);
+  return perm;
+}
+function eventTypeAt(slot) {
+  const n = GAME_EVENTS.length;
+  const cycle = Math.floor(slot / n);
+  const perm = eventCyclePerm(cycle).slice();
+  // Pas deux fois le même événement d'affilée entre deux cycles.
+  const prevLast = eventCyclePerm(cycle - 1)[n - 1];
+  if (perm[0] === prevLast) [perm[0], perm[1]] = [perm[1], perm[0]];
+  return GAME_EVENTS[perm[slot - cycle * n]];
+}
+// Fenêtre n°slot, en heure serveur.
+function gameEventAt(slot) {
+  const type = eventTypeAt(slot);
+  const start = slot * EVENT_PERIOD_MS;
+  return { slot, type, start, end: start + type.ms };
+}
+function currentGameEvent(now = eventNow()) {
+  const ev = gameEventAt(Math.floor(now / EVENT_PERIOD_MS));
+  return now < ev.end ? ev : null;
+}
+function nextGameEvent(now = eventNow()) {
+  return gameEventAt(Math.floor(now / EVENT_PERIOD_MS) + 1);
+}
+function eventActive(id, now = eventNow()) {
+  return currentGameEvent(now)?.type.id === id;
+}
+// Temps (ms) pendant lequel l'événement `id` était actif entre deux instants LOCAUX (Date.now()).
+function eventOverlapMs(id, fromLocal, toLocal) {
+  if (!(toLocal > fromLocal)) return 0;
+  const off = eventOffset();
+  const from = fromLocal + off;
+  const to = toLocal + off;
+  let total = 0;
+  for (let slot = Math.floor(from / EVENT_PERIOD_MS); slot * EVENT_PERIOD_MS < to; slot += 1) {
+    const ev = gameEventAt(slot);
+    if (ev.type.id !== id) continue;
+    total += Math.max(0, Math.min(to, ev.end) - Math.max(from, ev.start));
+  }
+  return total;
+}
+function eventXpMultiplier() {
+  return eventActive("xp") ? 2 : 1;
+}
+function eventUpgradeMultiplier() {
+  return eventActive("upgrade") ? 1.1 : 1;
+}
+// Mutations / expéditions: pendant l'événement, chaque seconde compte double -> on avance la fin d'autant.
+function applyEventSpeedup(id, runs) {
+  const now = Date.now();
+  let changed = false;
+  (runs || []).forEach((run) => {
+    if (!run || !run.endsAt || !(run.startedAt > 0)) return;
+    const from = Math.max(Number(run.boostedTo) || run.startedAt, run.startedAt);
+    const to = Math.min(now, run.endsAt);
+    if (to > from) {
+      const gain = eventOverlapMs(id, from, to);
+      if (gain > 0) {
+        run.endsAt = Math.max(run.startedAt + 1, run.endsAt - gain);
+        changed = true;
+      }
+    }
+    run.boostedTo = now;
+  });
+  return changed;
+}
+
+function formatEventClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+function formatEventHour(serverMs) {
+  return new Date(serverMs - eventOffset()).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function announceGameEvent(ev) {
+  const t = ev.type;
+  showToast(`<strong>${t.icon} ${t.label} !</strong><span>${t.desc} Pendant ${Math.round(t.ms / 60000)} min.</span>`, { kind: "income", duration: 6000 });
+  document.querySelector(".event-marquee")?.remove();
+  const bar = document.createElement("div");
+  bar.className = "event-marquee";
+  bar.style.setProperty("--ev-color", t.color);
+  const text = `${t.icon} ÉVÉNEMENT : ${t.label.toUpperCase()} pendant ${Math.round(t.ms / 60000)} min ! ${t.desc}`;
+  bar.innerHTML = `<div class="event-marquee-track"><span>${text}</span><span aria-hidden="true">${text}</span><span aria-hidden="true">${text}</span></div>`;
+  bar.addEventListener("click", () => { bar.remove(); switchView("events"); });
+  document.body.appendChild(bar);
+  window.setTimeout(() => bar.classList.add("leaving"), 11500);
+  window.setTimeout(() => bar.remove(), 12200);
+}
+
+function updateEventTab(now = eventNow()) {
+  const tab = document.querySelector('.tab-button[data-view="events"]');
+  if (!tab) return;
+  const ev = currentGameEvent(now);
+  tab.classList.toggle("is-event-live", !!ev);
+  if (ev) tab.style.setProperty("--ev-color", ev.type.color);
+  const text = ev ? `${ev.type.icon} ${ev.type.short} • ${formatEventClock(ev.end - now)}` : `Événements • ${formatEventClock(nextGameEvent(now).start - now)}`;
+  if (tab.textContent !== text) tab.textContent = text;
+}
+
+function renderEvents() {
+  const body = document.getElementById("eventsBody");
+  if (!body) return;
+  const now = eventNow();
+  const ev = currentGameEvent(now);
+  const next = nextGameEvent(now);
+  const slot = Math.floor(now / EVENT_PERIOD_MS);
+  const upcoming = Array.from({ length: 6 }, (_, i) => gameEventAt(slot + 1 + i));
+  const live = ev
+    ? `<section class="ev-live is-on" style="--ev-color:${ev.type.color}">
+        <span class="ev-kicker">En cours</span>
+        <div class="ev-live-main"><span class="ev-icon">${ev.type.icon}</span><div><h2>${ev.type.label}</h2><p>${ev.type.desc}</p></div></div>
+        <div class="ev-clock" data-ev-clock>${formatEventClock(ev.end - now)}</div>
+        <div class="ev-progress"><i data-ev-bar style="width:${((ev.end - now) / ev.type.ms * 100).toFixed(1)}%"></i></div>
+      </section>`
+    : `<section class="ev-live" style="--ev-color:${next.type.color}">
+        <span class="ev-kicker">Prochain événement</span>
+        <div class="ev-live-main"><span class="ev-icon">${next.type.icon}</span><div><h2>${next.type.label}</h2><p>Commence à ${formatEventHour(next.start)} pour ${Math.round(next.type.ms / 60000)} min.</p></div></div>
+        <div class="ev-clock" data-ev-clock>${formatEventClock(next.start - now)}</div>
+        <div class="ev-progress"><i data-ev-bar style="width:${((1 - (next.start - now) / EVENT_PERIOD_MS) * 100).toFixed(1)}%"></i></div>
+      </section>`;
+  body.innerHTML = `
+    <section class="dg-hero">
+      <span class="px-kicker">Événements</span>
+      <h2>Événements aléatoires</h2>
+      <p>Toutes les 25 min, un événement se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
+    </section>
+    ${live}
+    <section class="ev-block">
+      <h3>À venir</h3>
+      <div class="ev-upcoming">${upcoming.map((e, i) => `<article style="--ev-color:${e.type.color}"><span class="ev-icon">${e.type.icon}</span><div><strong>${e.type.label}</strong><small>${formatEventHour(e.start)} • ${Math.round(e.type.ms / 60000)} min</small></div>${i === 0 ? `<b>dans <span data-ev-next>${formatEventClock(e.start - now)}</span></b>` : ""}</article>`).join("")}</div>
+    </section>
+    <section class="ev-block">
+      <h3>Les 5 événements</h3>
+      <div class="ev-list">${GAME_EVENTS.map((t) => `<article style="--ev-color:${t.color}"><span class="ev-icon">${t.icon}</span><div><strong>${t.label} <em>${Math.round(t.ms / 60000)} min</em></strong><p>${t.desc}</p></div></article>`).join("")}</div>
+    </section>`;
+  gameEventUi.renderedFor = ev ? `on${ev.slot}` : `off${slot}`;
+}
+
+function tickGameEvents() {
+  const now = eventNow();
+  const ev = currentGameEvent(now);
+  if (ev && gameEventUi.lastAnnounced !== ev.slot) {
+    // Pas d'annonce au chargement si l'événement est déjà presque fini; sinon on l'annonce.
+    if (!gameEventUi.primed ? ev.end - now > 20000 : true) announceGameEvent(ev);
+    gameEventUi.lastAnnounced = ev.slot;
+    if (activeView() === "upgrade") renderUpgrade();
+  }
+  if (!ev && gameEventUi.wasLive && activeView() === "upgrade") renderUpgrade();
+  gameEventUi.wasLive = !!ev;
+  gameEventUi.primed = true;
+  updateEventTab(now);
+  if (activeView() !== "events") return;
+  const key = ev ? `on${ev.slot}` : `off${Math.floor(now / EVENT_PERIOD_MS)}`;
+  if (gameEventUi.renderedFor !== key) return renderEvents();
+  const clock = document.querySelector("[data-ev-clock]");
+  const bar = document.querySelector("[data-ev-bar]");
+  const nextNode = document.querySelector("[data-ev-next]");
+  const next = nextGameEvent(now);
+  if (clock) clock.textContent = formatEventClock(ev ? ev.end - now : next.start - now);
+  if (bar) bar.style.width = `${(ev ? (ev.end - now) / ev.type.ms * 100 : (1 - (next.start - now) / EVENT_PERIOD_MS) * 100).toFixed(1)}%`;
+  if (nextNode) nextNode.textContent = formatEventClock(next.start - now);
+}
+
+function setupGameEvents() {
+  updateEventTab();
+  window.setInterval(tickGameEvents, 1000);
 }
 
 /* ----- Expéditions (Prestige 4) -----
@@ -10029,6 +10234,7 @@ function renderDungeonSetup() {
 
 function tickDungeons() {
   const runs = state.dungeons || [];
+  applyEventSpeedup("expedition", runs);
   let finished = false;
   runs.forEach((run, index) => {
     if (!run) return;
@@ -12869,6 +13075,7 @@ setupPerfMode();
 setupTop();
 setupPrestigeMutations();
 setupDungeons();
+setupGameEvents();
 setupFavorites();
 setupFlip();
 setupLoto();

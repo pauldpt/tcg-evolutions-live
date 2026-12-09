@@ -10,7 +10,7 @@
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
     <link rel="stylesheet" href="styles.css?v=glass-20261210x" />
     <link rel="stylesheet" href="glass.css?v=glass-20261210y" />
-    <link rel="stylesheet" href="noel.css?v=noel-25" />
+    <link rel="stylesheet" href="noel.css?v=noel-26" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
     <link rel="stylesheet" href="mobile.css?v=m16" />
   </head>
@@ -44,6 +44,7 @@
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
           <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
           <button class="tab-button" type="button" data-view="dungeon" hidden>Expéditions</button>
+          <button class="tab-button events-tab-button" type="button" data-view="events">Événements</button>
           <button class="tab-button" type="button" data-view="rarityLab">PSA</button>
           <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
@@ -531,6 +532,10 @@
         <div id="dungeonBody" class="prestige-body"></div>
       </section>
 
+      <section class="top-view events-view view-panel" data-panel="events">
+        <div id="eventsBody" class="prestige-body"></div>
+      </section>
+
       <section class="top-view profile-view view-panel" data-panel="profile">
         <div id="profileBody" class="prestige-body"></div>
       </section>
@@ -669,6 +674,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261211d" defer></script>
+    <script src="game.js?v=glass-20261211e" defer></script>
   </body>
 </html>
