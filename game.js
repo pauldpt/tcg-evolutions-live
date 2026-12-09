@@ -8415,15 +8415,14 @@ function mutationLabUids() {
   return new Set((state.mutationLabs || []).map((lab) => lab.itemUid).filter(Boolean));
 }
 
-// Prix fixe par mutation visee (pas selon la carte). Base: valeur moyenne d'une carte qu'on fait muter
-// (~60 €: moyenne des cartes >= 5 € x PSA moyen), x multiplicateur vise, + 15 % par cran de difficulte.
-const MUTATION_REF_VALUE = 60;
+// Prix fixe par mutation visee (pas selon la carte): bas au debut (jouable juste apres un Prestige),
+// puis de plus en plus cher pour que les mutations rares coutent vraiment quelque chose.
+const MUTATION_PRICES = {
+  gold: 10, diamond: 20, bloodrot: 40, candy: 100, lava: 500, galaxy: 800, yinyang: 1000, radioactive: 1300,
+  cursed: 1600, rainbow: 2500, divine: 3000, cyber: 4000, phantom: 5000, crystal: 6500, eclipse: 8000, hacker: 10000
+};
 function mutationCost(mutation) {
-  if (!mutation) return 0;
-  const index = MUTATION_INDEX.get(mutation.id) || 0;
-  const raw = MUTATION_REF_VALUE * mutation.mult * (1 + index * 0.15) * 0.5;
-  const step = raw >= 1000 ? 50 : raw >= 200 ? 10 : 5;
-  return Math.round(raw / step) * step;
+  return mutation ? MUTATION_PRICES[mutation.id] || 0 : 0;
 }
 
 function startMutation(labIndex, uid) {
@@ -8547,7 +8546,7 @@ function renderMutations() {
   const labs = state.mutationLabs.map((lab, index) => {
     const item = lab.itemUid ? findInventoryItem(lab.itemUid) : null;
     if (!item) {
-      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button></article>`;
+      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button><small class="mut-price-hint">Payant : de ${money(MUTATION_PRICES.gold)} à ${money(MUTATION_PRICES.hacker)} selon la mutation visée</small></article>`;
     }
     const target = mutationById(lab.target);
     if (lab.result) {
@@ -8591,12 +8590,15 @@ function renderMutationPicker() {
     <div class="flip-picker" data-mut-picker>
       <div class="flip-picker-card">
         <header><div><strong>Choisir une carte à muter</strong><small>Labo ${state.mutationPicker + 1}</small></div><button type="button" class="ghost-button" data-mut-close>Fermer</button></header>
-        <p class="flip-rule">Seules les cartes qui peuvent encore monter (avec les mutations débloquées) sont listées.</p>
+        <p class="flip-rule">Seules les cartes qui peuvent encore monter sont listées. <b>Le prix est payé dès que tu choisis la carte</b> : il dépend de la mutation visée (affiché sur chaque carte).</p>
+        <div class="mut-price-list">${MUTATIONS.slice(0, unlockedMutationCount()).map((m) => `<span class="mut-chip mutc-${m.id}">${m.label} <b>${money(mutationCost(m))}</b></span>`).join("")}</div>
         <input type="search" class="flip-search" data-mut-search placeholder="Chercher une carte..." value="${escapeAttr(state.mutationQuery || "")}" autocomplete="off" />
         <div class="flip-pick-grid">${items.map((item) => {
           const next = nextMutationFor(item);
-          return `<button type="button" class="flip-pick" data-mut-pick="${item.uid}">
+          const cost = mutationCost(next);
+          return `<button type="button" class="flip-pick ${state.coins < cost ? "is-poor" : ""}" data-mut-pick="${item.uid}">
             <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
+            <i class="mut-price-pill">${money(cost)}</i>
             <span>${escapeAttr(item.card.name)}</span>
             <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %) • ${money(mutationCost(next))}</small>
           </button>`;

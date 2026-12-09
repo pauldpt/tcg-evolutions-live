@@ -1082,3 +1082,11 @@ html body .board-row.top-1 { border-color: rgba(255, 216, 77, .6); box-shadow: 0
   html body .board-row { grid-template-columns: 28px 34px minmax(0, 1fr); } .board-rate { grid-column: 1 / -1; text-align: left; }
 }
 html body .coin-float.xp-float { color: #9fd0ff !important; text-shadow: 0 0 10px rgba(80, 160, 255, .8); }
+/* Prix des mutations, visibles avant de choisir la carte */
+.mut-price-hint { display: block; margin-top: 8px; font-size: 11px; opacity: .75; text-align: center; }
+.mut-price-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.mut-price-list .mut-chip b { margin-left: 4px; }
+html body .flip-pick { position: relative; }
+.mut-price-pill { display: block; align-self: center; width: max-content; margin: 2px auto 4px; padding: 3px 9px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 900; color: #111; background: #ffd84d; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
+html body .flip-pick.is-poor { opacity: .55; }
+html body .flip-pick.is-poor .mut-price-pill { background: #ff6b6b; color: #fff; }
