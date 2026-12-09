@@ -1,4 +1,4 @@
-const DATA_URL = "app_data/booster-lite.json?v=20261209c";
+const DATA_URL = "app_data/booster-lite.json?v=20261209d";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
 const CLOUD_CONFIG_KEY = "tcg-evolutions-cloud-config";
