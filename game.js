@@ -1,3 +1,6 @@
+// Code du jeu enferme dans une fonction: rien n'est accessible depuis la console du navigateur
+// (state, cooldown, ouverture des boosters...). Sur localhost seulement, un acces de debug pour les tests.
+(() => {
 const DATA_URL = "app_data/booster-lite.json?v=20261209f";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
@@ -11531,3 +11534,9 @@ init().catch((error) => {
   console.error(error);
   ui.loading.textContent = "Erreur: données non chargées.";
 });
+
+if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+  // eslint-disable-next-line no-eval
+  window.__dbg = (code) => eval(code);
+}
+})();
