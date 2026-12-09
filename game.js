@@ -59,7 +59,7 @@ const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
 const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
 const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
-const SLEEVE_HOURLY_RATE = 0.09; // v64: revenus des incubateurs x3 (0,03 -> 0,09)
+const SLEEVE_HOURLY_RATE = 0.045; // v100: revenus des incubateurs divises par 2 (0,09 -> 0,045)
 const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
@@ -87,10 +87,8 @@ const PSA_GRADES = [
   { id: "psa9", grade: 9, label: "PSA 9", multiplier: 3.5, dropRate: 4, color: "rainbow", animation: "Holo complet + eclairs au reveal" },
   { id: "psa10", grade: 10, label: "PSA 10", multiplier: 5, dropRate: 1.5, color: "gold", animation: "Contour dore anime, particules premium, holo permanent" }
 ];
-const ECONOMY_UPGRADES = [
-  { id: "boosterDiscount", label: "Réduction boosters", unit: "%", maxBonus: 12, baseCost: 60 },
-  { id: "xpBoost", label: "Bonus XP", unit: "%", maxBonus: 20, baseCost: 50 }
-];
+// v100: les ameliorations Economie (reduction boosters, bonus XP) sont supprimees.
+const ECONOMY_UPGRADES = [];
 // Labos de mutation: chacun s'ameliore separement, 10 min au niveau 1 -> 1 min au niveau 10.
 const LAB_LEVEL_MAX = 8; // niveau 1 = 10 min ... niveau 8 = 3 min (minimum)
 const BASE_SLEEVE_SLOTS = 20;
@@ -1796,6 +1794,175 @@ function compareDexCards(a, b) {
   return effectiveRarityScore(b) - effectiveRarityScore(a) || cardValue(b) - cardValue(a);
 }
 
+/* ----- v100 Effets au tap sur une carte (encre, lames, eclat, particules par rarete). WAAPI: marche en basse perf. ----- */
+const CFX_THEMES = {
+  ink: { colors: ["#7fb6ff", "#ffffff", "#2f6bff"], shape: "spark", ink: "#0a1440" },
+  violet: { colors: ["#c99bff", "#ffffff", "#7b3fe4"], shape: "spark", ink: "#1a0638" },
+  diamond: { colors: ["#e9fbff", "#8fe8ff", "#5fb8ff", "#ffffff"], shape: "diamond", ink: "#062a44" },
+  gold: { colors: ["#fff3b0", "#ffd84d", "#f0a020", "#ffffff"], shape: "coin", ink: "#3a2200" },
+  ember: { colors: ["#ffe08a", "#ff8a2a", "#ff3b1f", "#b3120a"], shape: "ember", ink: "#2a0400" },
+  cosmic: { colors: ["#ffffff", "#c9a6ff", "#6b8cff", "#ff8ae2"], shape: "star", ink: "#05021a" },
+  prism: { colors: ["#ff5a7a", "#ffd84d", "#59f0a0", "#5ac8ff", "#b07bff"], shape: "shard", ink: "#120024" },
+  toxic: { colors: ["#c8ff5a", "#59f0a0", "#1fd16b", "#ffffff"], shape: "square", ink: "#021a0a" },
+  holy: { colors: ["#ffffff", "#fff6c2", "#ffd84d"], shape: "star", ink: "#2a2000" },
+  blood: { colors: ["#ff3355", "#b3001e", "#5a0010", "#ffb3c0"], shape: "ember", ink: "#1a0006" }
+};
+const CFX_MUTATION_THEME = {
+  diamond: "diamond", crystal: "diamond", gold: "gold", lava: "ember", bloodrot: "blood", candy: "prism", rainbow: "prism",
+  galaxy: "cosmic", eclipse: "cosmic", phantom: "cosmic", cursed: "blood", yinyang: "cosmic", radioactive: "toxic",
+  hacker: "toxic", cyber: "toxic", divine: "holy"
+};
+
+function cardFxTheme(card, item) {
+  if (item?.mutation && CFX_MUTATION_THEME[item.mutation]) return item.mutation === "diamond" || item.mutation === "crystal" ? "diamond" : CFX_MUTATION_THEME[item.mutation];
+  const rarity = normalize(card?.rarity);
+  if (rarity.includes("diamant")) return "diamond";
+  if (rarity.includes("couronne")) return "gold";
+  const tier = effectiveRarityScore(card);
+  if (tier >= 11) return "prism";
+  if (tier >= 8) return "gold";
+  if (tier >= 6) return "cosmic";
+  if (tier >= 4) return "violet";
+  return "ink";
+}
+
+function cfxShape(shape, color) {
+  const el = document.createElement("i");
+  el.className = `cfx-p cfx-${shape}`;
+  el.style.setProperty("--c", color);
+  return el;
+}
+
+function cardTapFx(art, event, options = {}) {
+  if (!art || !document.body.contains(art)) return;
+  const card = state.cardsById.get(state.modalCardId);
+  const items = sortedInventoryItems(state.binder.get(state.modalCardId));
+  const item = items[state.modalItemIndex] || null;
+  const themeId = cardFxTheme(card, item);
+  const theme = CFX_THEMES[themeId];
+  const tier = Math.max(effectiveRarityScore(card), item?.mutation ? 9 : 0);
+  const power = Math.min(1, 0.35 + tier / 14);
+  const low = isLowPerf();
+  const rect = art.getBoundingClientRect();
+  const x = event?.clientX ?? rect.left + rect.width / 2;
+  const y = event?.clientY ?? rect.top + rect.height * 0.45;
+  const lx = x - rect.left;
+  const ly = y - rect.top;
+  document.querySelectorAll(".cfx").forEach((old, i, all) => { if (all.length - i > 1) old.remove(); });
+
+  // 1) La carte encaisse le coup: s'incline vers le point touche, s'ecrase puis rebondit.
+  const tiltX = ((ly / rect.height) - 0.5) * -22;
+  const tiltY = ((lx / rect.width) - 0.5) * 22;
+  art.animate([
+    { transform: "perspective(900px) rotateX(0) rotateY(0) scale(1)", filter: "brightness(1)" },
+    { transform: `perspective(900px) rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale(.93)`, filter: "brightness(1.6) contrast(1.15)", offset: 0.14 },
+    { transform: `perspective(900px) rotateX(${-tiltX * 0.4}deg) rotateY(${-tiltY * 0.4}deg) scale(1.05)`, filter: "brightness(1.15)", offset: 0.42 },
+    { transform: `perspective(900px) rotateX(${tiltX * 0.12}deg) rotateY(${tiltY * 0.12}deg) scale(.995)`, offset: 0.7 },
+    { transform: "perspective(900px) rotateX(0) rotateY(0) scale(1)", filter: "brightness(1)" }
+  ], { duration: options.intro ? 900 : 760, easing: "cubic-bezier(.2,.8,.2,1)" });
+
+  const layer = document.createElement("div");
+  layer.className = `cfx cfx-theme-${themeId}`;
+  layer.style.cssText = `--ink:${theme.ink};--c1:${theme.colors[0]};--c2:${theme.colors[1]};--c3:${theme.colors[2]};left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`;
+  const add = (cls, css = "") => {
+    const el = document.createElement("div");
+    el.className = cls;
+    if (css) el.style.cssText = css;
+    layer.append(el);
+    return el;
+  };
+
+  // 2) Reflet qui balaie la carte (clippe a la carte)
+  const clip = add("cfx-clip");
+  const shine = document.createElement("div");
+  shine.className = "cfx-shine";
+  clip.append(shine);
+  shine.animate([{ transform: "translateX(-120%) skewX(-18deg)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "translateX(220%) skewX(-18deg)", opacity: 0 }], { duration: 750, delay: 90, easing: "cubic-bezier(.3,.6,.2,1)", fill: "both" });
+  const tint = document.createElement("div");
+  tint.className = "cfx-tint";
+  tint.style.background = `radial-gradient(circle at ${lx}px ${ly}px, rgba(255,255,255,.85), ${theme.colors[1]}66 18%, transparent 55%)`;
+  clip.append(tint);
+  tint.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0 }], { duration: 520, easing: "ease-out", fill: "both" });
+
+  // 3) Eclaboussure d'encre au point d'impact
+  const ink = add("cfx-ink", `left:${lx}px;top:${ly}px`);
+  ink.animate([
+    { transform: "translate(-50%,-50%) scale(.1) rotate(0deg)", opacity: 0.95 },
+    { transform: "translate(-50%,-50%) scale(1) rotate(25deg)", opacity: 0.75, offset: 0.35 },
+    { transform: "translate(-50%,-50%) scale(1.25) rotate(35deg)", opacity: 0 }
+  ], { duration: 900, easing: "cubic-bezier(.1,.8,.2,1)", fill: "both" });
+
+  // 4) Coups de lame: traits fins qui traversent le point, avec trainee d'encre
+  const slashCount = tier >= 8 ? 3 : 2;
+  const base = -35 + Math.random() * 20;
+  for (let i = 0; i < slashCount; i += 1) {
+    const angle = base + (i === 0 ? 0 : i === 1 ? 72 + Math.random() * 16 : -60 + Math.random() * 10);
+    const len = Math.hypot(rect.width, rect.height) * (1.05 + power * 0.35);
+    const wrap = add("cfx-slash-wrap", `left:${lx}px;top:${ly}px;width:${len}px;transform:translate(-50%,-50%) rotate(${angle}deg)`);
+    const trail = document.createElement("div");
+    trail.className = "cfx-slash-ink";
+    const blade = document.createElement("div");
+    blade.className = "cfx-slash";
+    wrap.append(trail, blade);
+    const delay = 40 + i * 110;
+    const kf = [
+      { clipPath: "inset(0 100% 0 0)", opacity: 1 },
+      { clipPath: "inset(0 0 0 0)", opacity: 1, offset: 0.28 },
+      { clipPath: "inset(0 0 0 100%)", opacity: 0.2 }
+    ];
+    blade.animate(kf, { duration: 520, delay, easing: "cubic-bezier(.7,0,.2,1)", fill: "both" });
+    trail.animate([
+      { clipPath: "inset(0 100% 0 0)", opacity: 0.9, transform: "scaleY(.4)" },
+      { clipPath: "inset(0 0 0 0)", opacity: 0.85, transform: "scaleY(1)", offset: 0.25 },
+      { clipPath: "inset(0 0 0 0)", opacity: 0, transform: "scaleY(2.2)" }
+    ], { duration: 820, delay: delay + 30, easing: "ease-out", fill: "both" });
+  }
+
+  // 5) Onde de choc + flash
+  const ring = add("cfx-ring", `left:${lx}px;top:${ly}px`);
+  ring.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1, borderWidth: "10px" }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0, borderWidth: "1px" }], { duration: 650, delay: 60, easing: "cubic-bezier(.1,.7,.3,1)", fill: "both" });
+  if (tier >= 6) {
+    const ring2 = add("cfx-ring is-second", `left:${lx}px;top:${ly}px`);
+    ring2.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(1.45)", opacity: 0 }], { duration: 850, delay: 200, easing: "cubic-bezier(.1,.7,.3,1)", fill: "both" });
+  }
+
+  // 6) Particules selon la rarete (diamants, pieces, braises, etoiles, eclats...)
+  const count = Math.round((low ? 10 : 16) + power * (low ? 10 : 22));
+  for (let i = 0; i < count; i += 1) {
+    const p = cfxShape(theme.shape, theme.colors[i % theme.colors.length]);
+    const size = (theme.shape === "diamond" || theme.shape === "shard" ? 10 : 7) + Math.random() * (8 + power * 10);
+    p.style.cssText += `;left:${lx}px;top:${ly}px;width:${size}px;height:${theme.shape === "diamond" ? size * 1.35 : size}px`;
+    layer.append(p);
+    const a = Math.random() * Math.PI * 2;
+    const dist = 70 + Math.random() * (110 + power * 150);
+    const dx = Math.cos(a) * dist;
+    const dy = Math.sin(a) * dist;
+    const spin = (Math.random() - 0.5) * 720;
+    const gravity = theme.shape === "ember" ? -60 - Math.random() * 60 : 40 + Math.random() * 70;
+    p.animate([
+      { transform: "translate(-50%,-50%) scale(0) rotate(0deg)", opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx * 0.7}px), calc(-50% + ${dy * 0.7}px)) scale(1.15) rotate(${spin * 0.6}deg)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + gravity}px)) scale(.2) rotate(${spin}deg)`, opacity: 0 }
+    ], { duration: 700 + Math.random() * 650, delay: 60 + Math.random() * 140, easing: "cubic-bezier(.15,.75,.3,1)", fill: "both" });
+  }
+
+  // 7) Cartes rares: banniere au pinceau avec le nom de la rarete
+  if (tier >= 6 || item?.mutation) {
+    const label = item?.mutation ? (MUTATIONS.find((m) => m.id === item.mutation)?.label || card?.rarity) : card?.rarity;
+    const banner = add("cfx-banner");
+    banner.innerHTML = `<span>${escapeAttr(String(label || ""))}</span>`;
+    banner.animate([
+      { clipPath: "inset(0 100% 0 0)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1.3)", opacity: 1 },
+      { clipPath: "inset(0 0 0 0)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1)", opacity: 1, offset: 0.2 },
+      { clipPath: "inset(0 0 0 0)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1)", opacity: 1, offset: 0.75 },
+      { clipPath: "inset(0 0 0 100%)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1.02)", opacity: 0 }
+    ], { duration: 1400, delay: 240, easing: "cubic-bezier(.6,0,.2,1)", fill: "both" });
+  }
+
+  document.body.append(layer);
+  window.setTimeout(() => layer.remove(), 2000);
+}
+
 function showCardInfo(card, options = {}) {
   if (!ui.modalContent || !ui.cardModal) return;
   const count = ownedCount(card.id);
@@ -1896,7 +2063,9 @@ function showCardInfo(card, options = {}) {
       <small>Collection ${psaOwned}/${psaTotal} PSA</small>
     </aside>
   `;
+  const wasHidden = ui.cardModal.classList.contains("hidden");
   ui.cardModal.classList.remove("hidden");
+  if (wasHidden) window.setTimeout(() => cardTapFx(ui.modalContent.querySelector(".modal-art"), null, { intro: true }), 140);
 }
 
 function quickDropRate(card) {
@@ -2089,9 +2258,8 @@ function battleCost(set) {
 }
 
 function renderRarityLab() {
-  if (!ui.variantUpgradeGrid || !ui.economyUpgradeGrid) return;
-  const totalLevels = ECONOMY_UPGRADES.reduce((sum, item) => sum + economyLevel(item.id), 0);
-  if (ui.rarityLabStatus) ui.rarityLabStatus.textContent = `${creditMoney(state.coins)} • ${totalLevels} niveaux`;
+  if (!ui.variantUpgradeGrid) return;
+  if (ui.rarityLabStatus) ui.rarityLabStatus.textContent = "Notes de 1 à 10";
   const maxDrop = Math.max(...PSA_GRADES.map((grade) => grade.dropRate));
   const exampleValue = 10;
   ui.variantUpgradeGrid.innerHTML = `
@@ -2132,28 +2300,6 @@ function renderRarityLab() {
     </div>
     <p class="psa-footnote">En Upgrade, la nouvelle carte garde la note PSA de la carte sacrifiée. À l'Hôtel des ventes, la note est affichée sur chaque annonce.</p>
   `;
-  ui.economyUpgradeGrid.innerHTML = ECONOMY_UPGRADES.map((upgrade) => {
-    const level = economyLevel(upgrade.id);
-    const bonus = economyBonus(upgrade.id);
-    const nextCost = economyUpgradeCost(upgrade.id);
-    const max = economyMaxLevel(upgrade.id);
-    const nextBonus = level >= max ? bonus : (level / 9 * upgrade.maxBonus);
-    return `
-      <article class="lab-upgrade-card economy-card">
-        <div class="lab-rarity-preview economy-preview economy-${upgrade.id}">
-          ${icon(upgrade.id === "boosterDiscount" ? "tag" : "bolt")}
-        </div>
-        <div>
-          <strong>${upgrade.label}</strong>
-          <small>Niveau ${level}/${max}${upgrade.id === "xpBoost" ? " • +5 niv. max par prestige" : ""}</small>
-          <em>+${bonus.toFixed(1)}%${level < max ? ` → +${nextBonus.toFixed(1)}%` : " max"}</em>
-        </div>
-        <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${level >= max || state.coins < nextCost ? "disabled" : ""}>
-          ${level >= max ? "Max" : `Améliorer ${money(nextCost)}`}
-        </button>
-      </article>
-    `;
-  }).join("");
 }
 
 function economyUpgradeCost(upgradeId) {
@@ -3819,6 +3965,7 @@ function renderCasino() {
   renderBlackjack();
   renderCrash();
   renderSlots();
+  renderRoulette();
   renderCapture();
 }
 
@@ -7193,6 +7340,342 @@ async function slotSpin() {
 }
 
 
+/* ----- Roulette europeenne: 37 cases, vraies probabilites (1/37 par numero), animation JS (marche aussi en basse perf) ----- */
+const ROUL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const ROUL_RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const ROUL_STEP = 360 / 37;
+const ROUL_SPIN_MS = 7200;
+const ROUL_R = { track: 168, pocket: 113 };
+const roulUi = { bets: new Map(), last: null, spinning: false, wheelAngle: 0, ballAngle: -90, ballR: ROUL_R.track, history: [], built: false, result: null };
+
+function roulColor(n) {
+  return n === 0 ? "green" : ROUL_RED.has(n) ? "red" : "black";
+}
+
+function roulRandom() {
+  try {
+    const buf = new Uint32Array(1);
+    let value;
+    do { crypto.getRandomValues(buf); value = buf[0]; } while (value >= 4294967296 - (4294967296 % 37));
+    return value % 37;
+  } catch {
+    return Math.floor(Math.random() * 37);
+  }
+}
+
+// Cle de mise -> { label, payout (gain total, mise comprise), test(n) }
+function roulBetInfo(key) {
+  const [type, raw] = key.split(":");
+  const v = Number(raw);
+  if (type === "n") return { label: `Plein ${v}`, payout: 36, test: (n) => n === v };
+  if (type === "dz") return { label: `${v}e douzaine`, payout: 3, test: (n) => n > 0 && Math.ceil(n / 12) === v };
+  if (type === "col") return { label: `Colonne ${v}`, payout: 3, test: (n) => n > 0 && ((n - 1) % 3) + 1 === v };
+  const simple = {
+    red: ["Rouge", (n) => roulColor(n) === "red"],
+    black: ["Noir", (n) => roulColor(n) === "black"],
+    even: ["Pair", (n) => n > 0 && n % 2 === 0],
+    odd: ["Impair", (n) => n % 2 === 1],
+    low: ["Manque 1-18", (n) => n >= 1 && n <= 18],
+    high: ["Passe 19-36", (n) => n >= 19]
+  }[type];
+  return simple ? { label: simple[0], payout: 2, test: simple[1] } : null;
+}
+
+function roulTotalBet(bets = roulUi.bets) {
+  let total = 0;
+  bets.forEach((amount) => { total += amount; });
+  return Math.round(total * 100) / 100;
+}
+
+function roulChipText(amount) {
+  if (amount >= 1e6) return `${(amount / 1e6).toFixed(amount >= 1e7 ? 0 : 1).replace(".", ",")}M`;
+  if (amount >= 1e3) return `${(amount / 1e3).toFixed(amount >= 1e4 ? 0 : 1).replace(".", ",")}k`;
+  return String(Math.round(amount * 100) / 100).replace(".", ",");
+}
+
+function roulArc(r0, r1, a0, a1) {
+  const p = (r, a) => {
+    const rad = (a - 90) * Math.PI / 180;
+    return `${(200 + r * Math.cos(rad)).toFixed(2)} ${(200 + r * Math.sin(rad)).toFixed(2)}`;
+  };
+  return `M${p(r1, a0)} A${r1} ${r1} 0 0 1 ${p(r1, a1)} L${p(r0, a1)} A${r0} ${r0} 0 0 0 ${p(r0, a0)}Z`;
+}
+
+function roulWheelSvg() {
+  const sectors = ROUL_ORDER.map((n, i) => {
+    const a0 = i * ROUL_STEP - ROUL_STEP / 2;
+    const a1 = a0 + ROUL_STEP;
+    const fill = { red: "url(#roulRed)", black: "url(#roulBlack)", green: "url(#roulGreen)" }[roulColor(n)];
+    return `<path d="${roulArc(126, 156, a0, a1)}" fill="${fill}"/>
+      <path d="${roulArc(100, 126, a0, a1)}" fill="url(#roulPocket)"/>
+      <text x="200" y="${200 - 141}" transform="rotate(${(i * ROUL_STEP).toFixed(3)} 200 200)" class="roul-num">${n}</text>`;
+  }).join("");
+  const frets = ROUL_ORDER.map((_, i) => {
+    const a = i * ROUL_STEP - ROUL_STEP / 2;
+    return `<line x1="200" y1="${200 - 100}" x2="200" y2="${200 - 156}" transform="rotate(${a.toFixed(3)} 200 200)"/>`;
+  }).join("");
+  const lozenges = Array.from({ length: 8 }, (_, i) => `<path d="M200 10 L206 22 L200 34 L194 22Z" transform="rotate(${i * 45 + 22.5} 200 200)" fill="url(#roulGold)"/>`).join("");
+  const spokes = Array.from({ length: 8 }, (_, i) => `<line x1="200" y1="4" x2="200" y2="40" transform="rotate(${i * 45} 200 200)"/>`).join("");
+  return `<svg viewBox="0 0 400 400" class="roul-svg">
+    <defs>
+      <radialGradient id="roulWood" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#8a3d1c"/><stop offset=".7" stop-color="#5b2410"/><stop offset="1" stop-color="#3a1607"/></radialGradient>
+      <radialGradient id="roulWoodIn" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#9a4a22"/><stop offset="1" stop-color="#4a1c0a"/></radialGradient>
+      <linearGradient id="roulGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#e0a83a"/><stop offset="1" stop-color="#8a5a12"/></linearGradient>
+      <linearGradient id="roulRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e5322b"/><stop offset="1" stop-color="#a5120f"/></linearGradient>
+      <linearGradient id="roulBlack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3236"/><stop offset="1" stop-color="#0d1113"/></linearGradient>
+      <linearGradient id="roulGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1fa64a"/><stop offset="1" stop-color="#0b6a2b"/></linearGradient>
+      <linearGradient id="roulPocket" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23943f"/><stop offset="1" stop-color="#0f5f27"/></linearGradient>
+      <radialGradient id="roulBallG" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#e6e9ef"/><stop offset="1" stop-color="#8d96a6"/></radialGradient>
+      <radialGradient id="roulHub" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff4c2"/><stop offset=".5" stop-color="#d89b2b"/><stop offset="1" stop-color="#7a4b0c"/></radialGradient>
+    </defs>
+    <circle cx="200" cy="200" r="199" fill="url(#roulGold)"/>
+    <circle cx="200" cy="200" r="194" fill="url(#roulWood)"/>
+    <g class="roul-spokes" stroke="url(#roulGold)" stroke-width="1.6" opacity=".7">${spokes}</g>
+    ${lozenges}
+    <circle cx="200" cy="200" r="178" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="18"/>
+    <circle cx="200" cy="200" r="160" fill="url(#roulGold)"/>
+    <g id="roulRotor">
+      ${sectors}
+      <g stroke="url(#roulGold)" stroke-width="1.8">${frets}</g>
+      <circle cx="200" cy="200" r="156" fill="none" stroke="url(#roulGold)" stroke-width="2.5"/>
+      <circle cx="200" cy="200" r="126" fill="none" stroke="url(#roulGold)" stroke-width="2.5"/>
+      <circle cx="200" cy="200" r="100" fill="url(#roulGold)"/>
+      <circle cx="200" cy="200" r="96" fill="url(#roulWoodIn)"/>
+      <g stroke="rgba(255,210,140,.18)" stroke-width="1">${Array.from({ length: 8 }, (_, i) => `<line x1="200" y1="106" x2="200" y2="294" transform="rotate(${i * 22.5} 200 200)"/>`).join("")}</g>
+      <circle cx="200" cy="200" r="34" fill="url(#roulGold)" opacity=".85"/>
+      <circle cx="200" cy="200" r="26" fill="url(#roulHub)"/>
+      <g class="roul-turret">
+        ${[0, 90, 180, 270].map((a) => `<g transform="rotate(${a} 200 200)"><rect x="196.5" y="146" width="7" height="54" rx="3.5" fill="url(#roulGold)"/><circle cx="200" cy="146" r="10" fill="url(#roulHub)"/></g>`).join("")}
+        <circle cx="200" cy="200" r="15" fill="url(#roulHub)" stroke="#7a4b0c" stroke-width="1"/>
+      </g>
+    </g>
+    <circle cx="200" cy="200" r="156" fill="none" class="roul-glow"/>
+    <g id="roulBall"><circle r="7.5" fill="rgba(0,0,0,.35)" cx="2" cy="2.5"/><circle r="7.5" fill="url(#roulBallG)"/></g>
+  </svg>`;
+}
+
+function roulTableHtml() {
+  // d = placement tapis horizontal (bureau), m = tapis vertical (mobile)
+  const cell = (key, label, cls, d, m) => {
+    const amount = roulUi.bets.get(key) || 0;
+    return `<button type="button" class="roul-cell ${cls}" data-roul-bet="${key}" style="--d-row:${d[0]};--d-col:${d[1]};--m-row:${m[0]};--m-col:${m[1]}">${label}${amount ? `<i class="roul-chip">${roulChipText(amount)}</i>` : ""}</button>`;
+  };
+  let html = cell("n:0", "0", "is-green roul-zero", ["1 / span 3", "1"], ["1", "1 / span 3"]);
+  for (let n = 1; n <= 36; n += 1) {
+    const col = Math.ceil(n / 3);
+    const row = 3 - ((n - 1) % 3);
+    html += cell(`n:${n}`, n, `is-${roulColor(n)}`, [row, col + 1], [col + 1, ((n - 1) % 3) + 1]);
+  }
+  for (let c = 1; c <= 3; c += 1) html += cell(`col:${c}`, "2:1", "is-out is-col", [4 - c, 14], [14, c]);
+  [1, 2, 3].forEach((d) => { html += cell(`dz:${d}`, `${d === 1 ? "1re" : `${d}e`} 12`, "is-out is-side", ["4", `${2 + (d - 1) * 4} / span 4`], [`${2 + (d - 1) * 4} / span 4`, "4"]); });
+  [["low", "1-18"], ["even", "Pair"], ["red", "<span class=\"roul-diamond is-red\"></span>"], ["black", "<span class=\"roul-diamond is-black\"></span>"], ["odd", "Impair"], ["high", "19-36"]]
+    .forEach(([key, label], i) => { html += cell(key, label, "is-out is-side", ["5", `${2 + i * 2} / span 2`], [`${2 + i * 2} / span 2`, "5"]); });
+  return html;
+}
+
+function roulPlaceBall(angle, r) {
+  const ball = document.getElementById("roulBall");
+  if (!ball) return;
+  const rad = (angle - 90) * Math.PI / 180;
+  ball.setAttribute("transform", `translate(${(200 + r * Math.cos(rad)).toFixed(2)} ${(200 + r * Math.sin(rad)).toFixed(2)})`);
+}
+
+function roulDraw() {
+  document.getElementById("roulRotor")?.setAttribute("transform", `rotate(${roulUi.wheelAngle.toFixed(3)} 200 200)`);
+  roulPlaceBall(roulUi.ballAngle, roulUi.ballR);
+}
+
+function renderRoulette() {
+  const wheel = document.getElementById("roulWheel");
+  if (!wheel) return;
+  if (!roulUi.built) {
+    wheel.innerHTML = roulWheelSvg();
+    roulUi.built = true;
+    roulDraw();
+  }
+  const table = document.getElementById("roulTable");
+  if (table) {
+    table.innerHTML = roulTableHtml();
+    if (roulUi.result != null && !roulUi.spinning) {
+      table.querySelectorAll("[data-roul-bet]").forEach((el) => {
+        const info = roulBetInfo(el.dataset.roulBet);
+        if (info?.test(roulUi.result)) el.classList.add("is-hit");
+      });
+    }
+  }
+  const total = document.getElementById("roulTotal");
+  if (total) total.textContent = creditMoney(roulTotalBet());
+  const history = document.getElementById("roulHistory");
+  if (history) history.innerHTML = roulUi.history.length
+    ? roulUi.history.map((n, i) => `<span class="roul-hist is-${roulColor(n)}${i === 0 ? " is-new" : ""}">${n}</span>`).join("")
+    : `<span class="roul-hist-empty">Pose tes jetons sur le tapis puis lance la bille</span>`;
+  const spin = document.getElementById("roulSpin");
+  if (spin) {
+    spin.disabled = roulUi.spinning;
+    spin.textContent = roulUi.spinning ? "La bille tourne…" : "Lancer la bille";
+  }
+  ["roulClear", "roulRepeat", "roulDouble"].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = roulUi.spinning;
+  });
+  const repeat = document.getElementById("roulRepeat");
+  if (repeat && !roulUi.last) repeat.disabled = true;
+}
+
+function roulAddBet(key) {
+  if (roulUi.spinning) return;
+  const chip = readBet("roulBet");
+  if (!(chip >= 0.1)) return showToast("<strong>Jeton invalide</strong><span>Un jeton vaut au moins 0,10 €.</span>");
+  if (roulTotalBet() + chip > state.coins + 1e-9) {
+    pulseNoMoney();
+    return showToast("<strong>Pas assez d'argent</strong><span>Baisse la valeur du jeton.</span>");
+  }
+  roulUi.result = null;
+  roulUi.bets.set(key, Math.round(((roulUi.bets.get(key) || 0) + chip) * 100) / 100);
+  renderRoulette();
+  const el = document.querySelector(`[data-roul-bet="${key}"] .roul-chip`);
+  el?.classList.add("is-drop");
+}
+
+function roulEase(p, power) {
+  return 1 - (1 - p) ** power;
+}
+
+function roulAnimateTo(index) {
+  return new Promise((resolve) => {
+    const wheel0 = roulUi.wheelAngle;
+    const wheel1 = wheel0 + 360 * 2.2 + Math.random() * 120;
+    const pocket = index * ROUL_STEP;
+    const ball0 = roulUi.ballAngle;
+    // La bille tourne en sens inverse (~7 tours) et finit pile sur la case tiree (dans le repere de la roue).
+    let ball1 = wheel1 + pocket;
+    const minTravel = 360 * 7;
+    while (ball0 - ball1 < minTravel) ball1 -= 360;
+    const start = performance.now();
+    const jitter = Math.random() * 0.04;
+    const frame = (now) => {
+      const p = Math.min(1, (now - start) / ROUL_SPIN_MS);
+      const wheel = wheel0 + (wheel1 - wheel0) * roulEase(p, 2.4);
+      const free = ball0 + (ball1 - ball0) * roulEase(p, 3.2);
+      // 0 -> 0,55: sur la piste • 0,55 -> 0,82: chute + rebonds sur les losanges • ensuite: dans la case.
+      const dropStart = 0.55 + jitter;
+      const settle = 0.84;
+      let r = ROUL_R.track;
+      if (p > dropStart) {
+        const q = Math.min(1, (p - dropStart) / (settle - dropStart));
+        const fall = (ROUL_R.track - ROUL_R.pocket) * (1 - q) ** 1.6;
+        const bounce = Math.abs(Math.sin(q * Math.PI * 3.5)) * 14 * (1 - q) ** 1.2;
+        r = ROUL_R.pocket + fall + bounce;
+      } else r += Math.sin(p * 90) * 1.2;
+      const lock = Math.min(1, Math.max(0, (p - 0.7) / 0.2));
+      const s = lock * lock * (3 - 2 * lock);
+      const locked = wheel + pocket;
+      // rapproche les deux angles (meme tour) avant de les melanger
+      const lockedNear = locked + Math.round((free - locked) / 360) * 360;
+      roulUi.wheelAngle = wheel;
+      roulUi.ballAngle = free + (lockedNear - free) * s;
+      roulUi.ballR = r;
+      roulDraw();
+      if (p < 1) requestAnimationFrame(frame);
+      else {
+        roulUi.wheelAngle = wheel1 % 360;
+        roulUi.ballAngle = (wheel1 + pocket) % 360;
+        roulUi.ballR = ROUL_R.pocket;
+        roulDraw();
+        resolve();
+      }
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function roulSpin() {
+  if (roulUi.spinning) return;
+  const total = roulTotalBet();
+  if (!(total > 0)) return showToast("<strong>Aucune mise</strong><span>Clique sur le tapis pour poser des jetons.</span>");
+  if (total > state.coins + 1e-9) {
+    pulseNoMoney();
+    return showToast("<strong>Pas assez d'argent</strong><span>Enlève des jetons.</span>");
+  }
+  state.coins = Math.round((state.coins - total) * 100) / 100;
+  queueCoinBurst(-total);
+  flushSave();
+  renderPlayer();
+  renderCasinoBalance();
+  const bets = new Map(roulUi.bets);
+  roulUi.last = new Map(bets);
+  roulUi.spinning = true;
+  roulUi.result = null;
+  const n = roulRandom();
+  const stage = document.querySelector(".roul-stage");
+  stage?.classList.remove("is-win", "is-big", "is-lose");
+  stage?.classList.add("is-spinning");
+  const result = document.getElementById("roulResult");
+  if (result) result.innerHTML = "";
+  renderRoulette();
+  await roulAnimateTo(ROUL_ORDER.indexOf(n));
+  stage?.classList.remove("is-spinning");
+  let win = 0;
+  bets.forEach((amount, key) => {
+    const info = roulBetInfo(key);
+    if (info?.test(n)) win += amount * info.payout;
+  });
+  win = Math.round(win * 100) / 100;
+  roulUi.history = [n, ...roulUi.history].slice(0, 14);
+  roulUi.result = n;
+  roulUi.spinning = false;
+  roulUi.bets = new Map();
+  const color = roulColor(n);
+  const tags = [color === "red" ? "Rouge" : color === "black" ? "Noir" : "Zéro"];
+  if (n > 0) tags.push(n % 2 ? "Impair" : "Pair", n <= 18 ? "Manque" : "Passe");
+  if (result) {
+    result.innerHTML = `<span class="roul-ball-num is-${color}">${n}</span><span class="roul-res-text"><b>${tags.join(" • ")}</b><em>${win > 0 ? `Gain ${creditMoney(win)}${win < total ? ` (net −${creditMoney(total - win)})` : ` (net +${creditMoney(win - total)})`}` : `−${creditMoney(total)}`}</em></span>`;
+    result.classList.remove("is-show");
+    void result.offsetWidth;
+    result.classList.add("is-show");
+  }
+  if (win > 0) {
+    payCasino(win);
+    coinBurst(win, document.getElementById("roulSpin"));
+    casinoXp(win / total, total, stage);
+    stage?.classList.add("is-win");
+    if (win >= total * 10) {
+      stage?.classList.add("is-big");
+      showToast(`<strong>${n} plein !</strong><span>+${creditMoney(win)}</span>`, { kind: "income" });
+    }
+  } else {
+    stage?.classList.add("is-lose");
+    saveGame();
+  }
+  renderCasinoBalance();
+  renderRoulette();
+}
+
+function roulRepeat(factor = 1) {
+  if (roulUi.spinning) return;
+  const source = factor === 1 ? roulUi.last : roulUi.bets;
+  if (!source?.size) return;
+  const next = new Map();
+  source.forEach((amount, key) => next.set(key, Math.round(amount * factor * 100) / 100));
+  if (roulTotalBet(next) > state.coins + 1e-9) {
+    pulseNoMoney();
+    return showToast("<strong>Pas assez d'argent</strong><span>Tu ne peux pas couvrir ces mises.</span>");
+  }
+  roulUi.bets = next;
+  roulUi.result = null;
+  renderRoulette();
+}
+
+document.querySelector(".casino-view")?.addEventListener("click", (event) => {
+  const spot = event.target.closest("[data-roul-bet]");
+  if (spot) return roulAddBet(spot.dataset.roulBet);
+  const id = event.target.closest("button")?.id;
+  if (id === "roulSpin") roulSpin();
+  if (id === "roulClear" && !roulUi.spinning) { roulUi.bets = new Map(); renderRoulette(); }
+  if (id === "roulRepeat") roulRepeat(1);
+  if (id === "roulDouble") roulRepeat(2);
+});
+
 /* ----- Capture: on lance des Poké Balls, chaque capture fait monter le multiplicateur (facon penalty Stake) ----- */
 // Chances de capture par palier, reglees pour un retour joueur d'environ 95 % des le 4e palier.
 // Cumul: 90 % • 76,5 % • 59,7 % • 47,1 % • 31,6 % • 19 % • 12,7 % • 9,5 %
@@ -8077,7 +8560,7 @@ async function cancelFlipGame(id) {
   refreshFlip();
 }
 
-/* ===================== Loto gratuit (toutes les 3 min, une carte a gagner) ===================== */
+/* ===================== Loto gratuit (toutes les 5 min, une carte a gagner) ===================== */
 
 const LOTO_SPIN_MS = 7000;
 const loto = { data: null, offset: 0, spin: null, shownRound: null, primed: false, busy: false, error: "", prizes: new Map() };
@@ -8309,7 +8792,7 @@ function renderLoto() {
   body.innerHTML = `
     <section class="loto-hero">
       <div class="loto-hero-text">
-        <span class="flip-kicker">Gratuit • un tirage toutes les 3 min</span>
+        <span class="flip-kicker">Gratuit • un tirage toutes les 5 min</span>
         <h2>Loto <span>Pokémon</span></h2>
         <p>Une carte du jeu est tirée 100 % au hasard : toutes les cartes ont la même chance de tomber. Inscris-toi gratuitement : la roue désigne un gagnant qui repart avec la carte.</p>
         ${action}
@@ -12207,6 +12690,11 @@ ui.liveTradeRoom?.addEventListener("click", (event) => {
 });
 
 ui.closeModal?.addEventListener("click", () => ui.cardModal.classList.add("hidden"));
+ui.cardModal?.addEventListener("pointerdown", (event) => {
+  const art = event.target.closest("#modalContent .modal-art");
+  if (!art || event.target.closest("button")) return;
+  cardTapFx(art, event);
+});
 ui.cardModal?.addEventListener("click", (event) => {
   const wish = event.target.closest("[data-wish]");
   if (wish) {

@@ -1268,3 +1268,249 @@ html body .mut-lab.is-empty { place-content: center stretch; justify-items: cent
 html body .mut-lab .mut-price-hint { display: block; white-space: normal; line-height: 1.35; }
 html body .mut-lab-speed { flex-wrap: wrap; justify-content: center; width: 100%; }
 html body .mut-lab-speed > button { flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.2; }
+
+/* =====================================================================
+   v100 Roulette europeenne
+   ===================================================================== */
+html body .casino-view .casino-switch.casino-games { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; max-width: 940px; }
+@media (max-width: 760px) {
+  html body .casino-view .casino-switch.casino-games { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html body .casino-view .casino-games button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.roul-ico {
+  display: block; width: 24px; height: 24px; border-radius: 50%;
+  background:
+    radial-gradient(circle, #f3c14b 0 3px, #6b2a10 3.5px 6px, transparent 6.5px),
+    repeating-conic-gradient(#d3211d 0 9.73deg, #15191b 0 19.46deg);
+  box-shadow: 0 0 0 2px #e0a83a, 0 0 0 4px #5b2410;
+}
+
+.roulette {
+  display: grid;
+  grid-template-columns: minmax(280px, 440px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  padding: 20px;
+  border-radius: 30px;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgba(80, 220, 120, .22), transparent 60%),
+    linear-gradient(160deg, #0f6b34 0%, #0a4f26 55%, #063718 100%);
+  box-shadow: inset 0 0 0 3px rgba(224, 168, 58, .75), inset 0 0 0 9px #3a1607, inset 0 0 0 11px rgba(224, 168, 58, .5), 0 30px 70px rgba(2, 6, 70, .55);
+  color: #fff;
+}
+.roul-stage { position: relative; display: grid; place-items: center; gap: 14px; }
+.roul-wheel { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1; border-radius: 50%; filter: drop-shadow(0 22px 30px rgba(0, 0, 0, .55)); }
+.roul-wheel::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(70% 45% at 35% 22%, rgba(255, 255, 255, .22), transparent 60%);
+}
+.roul-svg { display: block; width: 100%; height: 100%; }
+.roul-num { fill: #fff6de; font: 800 13px/1 system-ui, -apple-system, sans-serif; text-anchor: middle; dominant-baseline: middle; }
+.roul-glow { stroke: transparent; stroke-width: 6; transition: stroke .4s; }
+.roul-stage.is-win .roul-glow { stroke: rgba(255, 216, 77, .85); animation: roulGlow .9s ease-in-out 4; }
+.roul-stage.is-big .roul-wheel { animation: roulShake .5s ease 3; }
+@keyframes roulGlow { 50% { stroke: rgba(255, 255, 255, .95); stroke-width: 10; } }
+@keyframes roulShake { 25% { transform: rotate(-1.5deg) scale(1.02); } 75% { transform: rotate(1.5deg) scale(1.02); } }
+.roul-stage.is-spinning .roul-wheel::before {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 230, 150, .45) 85%, transparent 100%);
+  -webkit-mask: radial-gradient(circle, transparent 0 88%, #000 89% 100%);
+  mask: radial-gradient(circle, transparent 0 88%, #000 89% 100%);
+  animation: roulSweep .7s linear infinite;
+}
+@keyframes roulSweep { to { transform: rotate(360deg); } }
+
+.roul-result {
+  display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 18px 0 8px; border-radius: 999px;
+  background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px rgba(255, 216, 77, .4);
+  opacity: 0; transform: translateY(8px) scale(.9);
+}
+.roul-result:empty { visibility: hidden; }
+.roul-result.is-show { animation: roulPop .55s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes roulPop { to { opacity: 1; transform: none; } }
+.roul-ball-num {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  font: 900 20px/1 system-ui, sans-serif; color: #fff; box-shadow: 0 0 0 3px #e0a83a, 0 6px 14px rgba(0, 0, 0, .45);
+}
+.roul-res-text { display: grid; gap: 2px; }
+.roul-res-text b { font-size: 13px; letter-spacing: .02em; color: rgba(255, 255, 255, .85); }
+.roul-res-text em { font-style: normal; font-weight: 900; font-size: 20px; color: #ff8a8a; }
+.roul-stage.is-win .roul-res-text em { color: #7dffb0; text-shadow: 0 0 12px rgba(80, 255, 150, .6); }
+.is-red.roul-ball-num, .roul-hist.is-red { background: linear-gradient(180deg, #e5322b, #a5120f); }
+.is-black.roul-ball-num, .roul-hist.is-black { background: linear-gradient(180deg, #2b3236, #0d1113); }
+.is-green.roul-ball-num, .roul-hist.is-green { background: linear-gradient(180deg, #1fa64a, #0b6a2b); }
+
+.roul-side { display: grid; gap: 14px; min-width: 0; }
+.roul-history { display: flex; gap: 6px; flex-wrap: wrap; min-height: 32px; align-items: center; }
+.roul-hist {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  font: 850 12px/1 system-ui, sans-serif; color: #fff; box-shadow: 0 0 0 1.5px rgba(224, 168, 58, .8);
+}
+.roul-hist.is-new { width: 36px; height: 36px; font-size: 14px; box-shadow: 0 0 0 2.5px #ffd84d, 0 0 14px rgba(255, 216, 77, .7); animation: roulPop .5s cubic-bezier(.2, 1.6, .4, 1) both; opacity: 0; transform: scale(.4); }
+.roul-hist-empty { font-size: 13px; color: rgba(255, 255, 255, .7); }
+
+.roul-table {
+  display: grid;
+  grid-template-columns: 1.1fr repeat(12, minmax(0, 1fr)) 1.1fr;
+  grid-template-rows: repeat(3, 42px) 36px 36px;
+  gap: 3px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, .18);
+  box-shadow: inset 0 0 0 2px rgba(255, 246, 222, .55);
+}
+.roul-cell {
+  position: relative; display: grid; place-items: center; min-width: 0; padding: 0;
+  border: 1px solid rgba(255, 246, 222, .45); border-radius: 6px;
+  background: transparent; color: #fff; font: 850 13px/1 system-ui, sans-serif; cursor: pointer;
+  transition: transform .12s, filter .12s, box-shadow .2s;
+}
+.roul-cell:hover:not(:disabled) { filter: brightness(1.25); transform: translateY(-1px); }
+.roul-cell:active { transform: scale(.95); }
+.roul-cell.is-red { background: linear-gradient(180deg, #d92a24, #9e1410); }
+.roul-cell.is-black { background: linear-gradient(180deg, #2b3236, #101417); }
+.roul-cell.is-green { background: linear-gradient(180deg, #1fa64a, #0b6a2b); font-size: 18px; border-radius: 22px 6px 6px 22px; }
+.roul-cell.is-out { background: rgba(255, 255, 255, .06); font-size: 12px; }
+.roul-cell.is-hit { box-shadow: 0 0 0 2px #ffd84d, 0 0 18px rgba(255, 216, 77, .85); z-index: 1; animation: roulHit .8s ease-in-out 3; }
+@keyframes roulHit { 50% { box-shadow: 0 0 0 3px #fff, 0 0 26px rgba(255, 255, 255, .9); } }
+.roul-diamond { display: block; width: 18px; height: 18px; transform: rotate(45deg) scaleX(.7); border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
+.roul-diamond.is-red { background: #d92a24; }
+.roul-diamond.is-black { background: #111; }
+.roul-chip {
+  position: absolute; top: 50%; left: 50%; z-index: 2; transform: translate(-50%, -50%);
+  display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 999px;
+  font: 900 10px/1 system-ui, sans-serif; font-style: normal; color: #2a1400;
+  background: radial-gradient(circle, #fff6c2 0 45%, #f0b93c 47% 100%);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #c8871c, 0 4px 8px rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+.roul-chip.is-drop { animation: roulChip .35s cubic-bezier(.2, 1.7, .4, 1); }
+@keyframes roulChip { from { transform: translate(-50%, -150%) scale(1.5); opacity: 0; } }
+
+.roul-controls { display: grid !important; gap: 12px; }
+.roul-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.roul-actions button:not(.casino-go) {
+  padding: 9px 14px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .6);
+  background: rgba(255, 255, 255, .08); color: #fff; font-weight: 800; cursor: pointer;
+}
+.roul-actions button:disabled { opacity: .45; cursor: default; }
+.roul-actions .casino-go { margin-left: auto; padding: 12px 22px; font-size: 16px; }
+.roul-total { font-size: 13px; color: rgba(255, 255, 255, .85); }
+.roul-total b { color: #ffd84d; font-size: 16px; }
+.roul-rules { color: rgba(255, 255, 255, .72); line-height: 1.4; }
+
+@media (max-width: 1200px) {
+  .roulette { grid-template-columns: 1fr; }
+  .roul-wheel { max-width: 380px; }
+}
+@media (max-width: 900px) {
+  .roulette { padding: 14px; border-radius: 24px; }
+  .roul-wheel { max-width: 340px; }
+}
+@media (max-width: 760px) {
+  .roul-wheel { max-width: 300px; }
+  /* tapis vertical sur mobile: 3 colonnes de numeros */
+  .roul-table { grid-template-columns: repeat(3, minmax(0, 1fr)) 34px 34px; grid-template-rows: 34px repeat(12, 32px) 30px; gap: 2px; }
+  .roul-cell { font-size: 12px; }
+  .roul-cell.is-green { border-radius: 16px 16px 6px 6px; }
+  .roul-chip { min-width: 20px; height: 20px; font-size: 9px; }
+  .roul-actions .casino-go { margin-left: 0; width: 100%; }
+}
+
+/* La roulette tourne en JS: on la garde animee meme en basse perf */
+html.low-perf:not(#lp) body .roulette .roul-stage.is-spinning .roul-wheel::before { animation: roulSweep .7s linear infinite !important; }
+.roul-cell { grid-row: var(--d-row); grid-column: var(--d-col); }
+@media (max-width: 760px) {
+  .roul-cell { grid-row: var(--m-row); grid-column: var(--m-col); }
+  .roul-cell.is-side { writing-mode: vertical-rl; font-size: 11px; }
+  .roul-cell.is-side .roul-diamond { transform: rotate(45deg) scaleY(.7); }
+}
+
+/* =====================================================================
+   v100 Effets au tap sur les cartes (.cfx) - animes en WAAPI
+   ===================================================================== */
+.cfx { position: fixed; z-index: 2147483000; pointer-events: none; overflow: visible; }
+.cfx-clip { position: absolute; inset: 0; overflow: hidden; border-radius: 4.5% / 3.2%; }
+.cfx-shine {
+  position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .15) 30%, rgba(255, 255, 255, .85) 50%, var(--c2) 58%, transparent 75%);
+  mix-blend-mode: screen;
+}
+.cfx-tint { position: absolute; inset: 0; mix-blend-mode: screen; }
+.cfx-ink {
+  position: absolute; width: 150%; aspect-ratio: 1;
+  background:
+    radial-gradient(closest-side at 50% 50%, var(--ink) 0 22%, transparent 23%),
+    radial-gradient(closest-side at 22% 40%, var(--ink) 0 14%, transparent 15%),
+    radial-gradient(closest-side at 74% 30%, var(--ink) 0 11%, transparent 12%),
+    radial-gradient(closest-side at 66% 72%, var(--ink) 0 16%, transparent 17%),
+    radial-gradient(closest-side at 32% 76%, var(--ink) 0 9%, transparent 10%),
+    radial-gradient(closest-side at 86% 56%, var(--ink) 0 5%, transparent 6%),
+    radial-gradient(closest-side at 10% 64%, var(--ink) 0 4%, transparent 5%),
+    radial-gradient(closest-side at 50% 12%, var(--ink) 0 5%, transparent 6%),
+    radial-gradient(closest-side at 50% 50%, transparent 30%, color-mix(in srgb, var(--c3) 45%, transparent) 31% 33%, transparent 34%);
+  mix-blend-mode: multiply;
+  filter: blur(.6px);
+}
+.cfx-slash-wrap { position: absolute; height: 0; }
+.cfx-slash, .cfx-slash-ink { position: absolute; left: 0; right: 0; top: 50%; border-radius: 50%; }
+.cfx-slash {
+  height: 5px; margin-top: -2.5px;
+  background: linear-gradient(90deg, transparent, var(--c2) 15%, #fff 45%, #fff 55%, var(--c1) 85%, transparent);
+  box-shadow: 0 0 10px #fff, 0 0 22px var(--c2), 0 0 40px var(--c3);
+}
+.cfx-slash-ink {
+  height: 22px; margin-top: -11px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 85%, transparent) 20%, var(--ink) 50%, color-mix(in srgb, var(--ink) 70%, transparent) 80%, transparent);
+  clip-path: polygon(0 50%, 12% 30%, 40% 10%, 70% 25%, 100% 50%, 70% 80%, 40% 92%, 12% 70%);
+  filter: blur(1.2px);
+  opacity: .85;
+}
+.cfx-ring {
+  position: absolute; width: 170%; aspect-ratio: 1; border-radius: 50%;
+  border: 3px solid #fff; box-shadow: 0 0 18px var(--c2), inset 0 0 18px var(--c2);
+}
+.cfx-ring.is-second { border-color: var(--c2); border-width: 2px; }
+.cfx-p { position: absolute; display: block; font-style: normal; background: var(--c); }
+.cfx-spark { border-radius: 50%; background: radial-gradient(circle, #fff 0 25%, var(--c) 45%, transparent 70%); }
+.cfx-ember { border-radius: 50%; background: radial-gradient(circle, #fff6c2 0 20%, var(--c) 45%, transparent 72%); }
+.cfx-square { border-radius: 2px; box-shadow: 0 0 8px var(--c); }
+.cfx-diamond {
+  clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%);
+  background: linear-gradient(135deg, #fff 0 22%, var(--c) 23% 48%, #b8f1ff 49% 62%, var(--c) 63%);
+  filter: drop-shadow(0 0 6px var(--c));
+}
+.cfx-shard { clip-path: polygon(50% 0, 100% 70%, 30% 100%, 0 40%); background: linear-gradient(160deg, #fff, var(--c)); }
+.cfx-coin {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 15%, var(--c) 40%, #a86a00 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6);
+}
+.cfx-star {
+  clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+  background: radial-gradient(circle, #fff 0 30%, var(--c) 70%);
+}
+.cfx-banner {
+  position: absolute; left: 50%; top: 58%; width: 118%; padding: 10px 0;
+  display: grid; place-items: center;
+  background:
+    linear-gradient(90deg, transparent, var(--ink) 8% 92%, transparent),
+    var(--ink);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 10% 90%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 10% 90%, transparent);
+  clip-path: polygon(0 18%, 6% 0, 52% 10%, 100% 0, 96% 80%, 100% 100%, 44% 88%, 3% 100%);
+}
+.cfx-banner span {
+  font: 900 clamp(16px, 4.2vw, 30px)/1 system-ui, -apple-system, sans-serif;
+  text-transform: uppercase; letter-spacing: .22em;
+  background: linear-gradient(90deg, var(--c1), #fff, var(--c2), var(--c3));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 8px var(--c2));
+}
+#modalContent .modal-art { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.roulette .bet-box { align-items: end; }
+.roulette .bet-chips { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 6px; }
+.roulette .bet-chips button { flex: 0 0 auto; width: auto !important; min-width: 44px; }
+.roul-actions button:disabled { color: rgba(255, 255, 255, .55) !important; opacity: .5; }
+.roul-controls { grid-template-columns: minmax(0, 1fr) !important; }
+.roulette .bet-box { width: 100% !important; max-width: none !important; }

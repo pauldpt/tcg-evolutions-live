@@ -9,8 +9,8 @@
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
     <link rel="stylesheet" href="styles.css?v=glass-20261210x" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261210x" />
-    <link rel="stylesheet" href="noel.css?v=noel-22" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261210y" />
+    <link rel="stylesheet" href="noel.css?v=noel-23" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
     <link rel="stylesheet" href="mobile.css?v=m16" />
   </head>
@@ -45,7 +45,7 @@
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
           <button class="tab-button" type="button" data-view="mutation" hidden>Mutations</button>
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
-          <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
+          <button class="tab-button" type="button" data-view="rarityLab">PSA</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
           <button class="tab-button top-tab-button" type="button" data-view="top">Meilleures cartes</button>
           <button class="tab-button prestige-tab-button" type="button" data-view="prestige">Prestige</button>
@@ -267,17 +267,13 @@
 
       <section class="rarity-lab-view view-panel" data-panel="rarityLab">
         <header class="view-header">
-          <span>Bonus permanents</span>
-          <strong id="rarityLabStatus">Niveau 1</strong>
+          <span>Table PSA</span>
+          <strong id="rarityLabStatus">Notes de 1 à 10</strong>
         </header>
         <div class="rarity-lab-layout">
           <section class="rarity-lab-panel">
             <h3>Table PSA</h3>
             <div id="variantUpgradeGrid" class="variant-upgrade-grid"></div>
-          </section>
-          <section class="rarity-lab-panel">
-            <h3>Économie</h3>
-            <div id="economyUpgradeGrid" class="variant-upgrade-grid economy-upgrade-grid"></div>
           </section>
         </div>
       </section>
@@ -332,6 +328,7 @@
         <div class="casino-switch casino-games" role="tablist" aria-label="Jeux">
           <button type="button" class="active" data-casino-game="blackjack"><i aria-hidden="true">🃏</i><span>Blackjack</span></button>
           <button type="button" data-casino-game="crash"><i aria-hidden="true">🚀</i><span>Crash</span></button>
+          <button type="button" data-casino-game="roulette"><i aria-hidden="true"><span class="roul-ico"></span></i><span>Roulette</span></button>
           <button type="button" data-casino-game="slots"><i aria-hidden="true">🎰</i><span>Machine à sous</span></button>
           <button type="button" data-casino-game="capture"><i aria-hidden="true"><span class="cap-ball cap-ball-poke is-mini"><i></i></span></i><span>Capture</span></button>
         </div>
@@ -397,6 +394,39 @@
             </div>
           </div>
           <div id="crashPlayers" class="crash-players"></div>
+        </div>
+
+        <div class="casino-panel" data-casino-panel="roulette">
+          <div class="roulette">
+            <div class="roul-stage">
+              <div id="roulWheel" class="roul-wheel" aria-hidden="true"></div>
+              <div id="roulResult" class="roul-result" aria-live="polite"></div>
+            </div>
+            <div class="roul-side">
+              <div id="roulHistory" class="roul-history" aria-label="Derniers numéros"></div>
+              <div id="roulTable" class="roul-table" role="group" aria-label="Tapis de mise"></div>
+              <div class="casino-controls roul-controls">
+                <div id="roulBetBox" class="bet-box">
+                  <label>Jeton<input id="roulBet" type="text" inputmode="decimal" value="1" autocomplete="off" /></label>
+                  <div class="bet-chips">
+                    <button type="button" data-bet-target="roulBet" data-bet-adjust="half">½</button>
+                    <button type="button" data-bet-target="roulBet" data-bet-adjust="double">x2</button>
+                    <button type="button" data-bet-target="roulBet" data-bet-adjust="10">+10</button>
+                    <button type="button" data-bet-target="roulBet" data-bet-adjust="100">+100</button>
+                    <button type="button" data-bet-target="roulBet" data-bet-adjust="max">Max</button>
+                  </div>
+                </div>
+                <div class="roul-actions">
+                  <span class="roul-total">Mise totale <b id="roulTotal">0,00 €</b></span>
+                  <button id="roulClear" class="ghost-button" type="button">Effacer</button>
+                  <button id="roulRepeat" class="ghost-button" type="button">Remiser</button>
+                  <button id="roulDouble" class="ghost-button" type="button">x2 les mises</button>
+                  <button id="roulSpin" class="primary-button casino-go" type="button">Lancer la bille</button>
+                </div>
+              </div>
+              <small class="roul-rules">Roulette européenne, 37 cases (un seul 0). Plein ×36 • Douzaine et colonne ×3 • Rouge/Noir, Pair/Impair, Manque/Passe ×2. Le 0 fait perdre les mises simples.</small>
+            </div>
+          </div>
         </div>
 
         <div class="casino-panel" data-casino-panel="slots">
@@ -634,6 +664,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261210x" defer></script>
+    <script src="game.js?v=glass-20261210y" defer></script>
   </body>
 </html>
