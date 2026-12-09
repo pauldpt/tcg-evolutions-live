@@ -13,9 +13,14 @@ const crash = createCrash(store);
 const loto = createLoto(store);
 
 // Le coinflip est remplace par le duel de boosters: on garde seulement "cancel" pour rendre les cartes des anciennes parties.
-// Les mises (jackpot, duels) passent par /api/game: le serveur retire les vraies cartes / le vrai argent.
 const WRITE_ACTIONS = {
   cancel: flip.cancel,
+  jackpot: flip.jackpot,
+  duel_create: duel.create,
+  duel_join: duel.join,
+  duel_cancel: duel.cancel,
+  crash_bet: crash.bet,
+  crash_cashout: crash.cashout,
   loto_join: loto.join
 };
 

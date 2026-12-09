@@ -6,27 +6,11 @@
 const Math = Object.create(globalThis.Math);
 Math.random = globalThis.Math.random.bind(globalThis.Math);
 const nativeNow = globalThis.Date.now.bind(globalThis.Date);
-// Serveur: le jeu tourne aussi cote serveur (mode "sim", voir lib/sim.js) qui fait foi.
-// L'horloge peut etre figee le temps d'une action (meme heure cote serveur et cote client).
-const SIM = Boolean(globalThis.__TCG_SIM__);
-let frozenNow = null;
-// Navigateur: decalage avec l'horloge du serveur (toutes les durees du jeu suivent l'heure du serveur).
-let clockSkew = 0;
 const Date = class extends globalThis.Date {
-  constructor(...args) {
-    if (!args.length) super(frozenNow ?? nativeNow() + clockSkew);
-    else super(...args);
-  }
   static now() {
-    return frozenNow ?? nativeNow() + clockSkew;
+    return nativeNow();
   }
 };
-// Hasard "logique" du jeu (drops, PSA, upgrade, casino...), separe du hasard visuel (neige, etincelles).
-// Le serveur tire ces nombres et les renvoie: le client les rejoue dans le meme ordre -> meme resultat.
-let rngTap = null;
-function gameRandom() {
-  return rngTap ? rngTap() : Math.random();
-}
 const DATA_URL = "app_data/booster-lite.json?v=20261209f";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
@@ -716,14 +700,7 @@ function itemFinalValue(itemOrCard) {
   return Math.round(cardValue(card) * psa.multiplier * mutation * 100) / 100;
 }
 
-// Pendant une action du serveur (heure figee), les identifiants sont deterministes: heure + compteur,
-// identiques cote serveur et cote client. Sinon: heure + hasard visuel.
-let uidCounter = 0;
 function generateItemUid() {
-  if (frozenNow != null) {
-    uidCounter += 1;
-    return `item-${Date.now().toString(36)}-s${uidCounter.toString(36)}`;
-  }
   return `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -780,17 +757,15 @@ function removeInventoryItem(entry, itemToRemove) {
 }
 
 function enrichPullItem(item) {
-  const psa = item.psa || rollPsaGrade().id;
   return {
     ...item,
-    psa,
-    uid: item.uid || generateItemUid()
+    psa: item.psa || rollPsaGrade().id
   };
 }
 
 function rollPsaGrade() {
   const total = PSA_GRADES.reduce((sum, item) => sum + item.dropRate, 0);
-  let roll = gameRandom() * total;
+  let roll = Math.random() * total;
   for (const grade of PSA_GRADES) {
     roll -= grade.dropRate;
     if (roll <= 0) return grade;
@@ -934,13 +909,7 @@ async function init() {
   });
 
   loadPlayerIdentity();
-  if (SIM) {
-    loadSave();
-    state.selectedSet = pickDefaultCollection();
-    return;
-  }
   await setupTabGuard();
-  await connectServerGame();
   loadSave();
   state.selectedSet = pickDefaultCollection();
   renderInitialView();
@@ -1582,8 +1551,7 @@ function renderSelectedCollectionButtons() {
     ui.openPack.textContent = "Patiente…";
     ui.openTen.textContent = "x10 • patiente…";
     window.clearTimeout(state.boosterCooldownTimer);
-    // Serveur: heure figee, ce compte a rebours tournerait sans fin.
-    if (!SIM) state.boosterCooldownTimer = window.setTimeout(renderSelectedCollectionButtons, Math.min(1000, waitMs));
+    state.boosterCooldownTimer = window.setTimeout(renderSelectedCollectionButtons, Math.min(1000, waitMs));
     return;
   }
   ui.openTen.textContent = locked ? "x10 verrouillé" : tenCost === 0 ? "Ouvrir x10 gratuit" : freeCount > 0 ? `Ouvrir x10 (${freeCount} gratuit${freeCount > 1 ? "s" : ""})` : "Ouvrir x10";
@@ -2341,7 +2309,6 @@ function receiveBattleJoin(payload, peerId) {
 }
 
 function startHostedBattle(room) {
-  if (!SIM) return p2pDisabled();
   const set = state.data.collections.find((item) => item.id === room.setId);
   const cost = battleCost(set);
   if (state.coins < cost) return setBattleStatus("Solde insuffisant au moment de lancer la battle.");
@@ -2383,7 +2350,6 @@ function serializeBattleForWire(battle) {
 }
 
 function receiveBattleStart(payload, peerId) {
-  if (!SIM) return null;
   const active = state.battle.active;
   if (!payload?.id || active?.id !== payload.id || payload.hostId !== peerId) return;
   const set = state.data.collections.find((item) => item.id === payload.setId);
@@ -2429,7 +2395,6 @@ function runBattleReveal(battle) {
 }
 
 function finishBattle(battle) {
-  if (!SIM) return null;
   const winner = battle.players.find((player) => player.id === battle.winnerId);
   battle.status = "finished";
   battle.winnerName = winner?.id === state.p2p.selfId ? "Toi" : winner?.name || "Joueur";
@@ -2811,7 +2776,7 @@ function runUpgrade() {
   if (!source || !target) return;
   if (upgradeRawChance(upgradeSourceValue(sourceItem), upgradeTargetValue(sourceItem, target)) < 0.01) return;
   const chance = upgradeChance(sourceItem, target, state.upgradeMultiplier);
-  const success = gameRandom() < chance;
+  const success = Math.random() < chance;
   const label = items.length > 1 ? `${items.length} cartes (${money(upgradeSourceValue(sourceItem))})` : `${source.name} ${psaLabel(sourceItem)}`;
   state.upgradeAnimating = true;
   state.upgradeMessage = `Upgrade en cours • ${formatPercent(chance)}`;
@@ -2840,7 +2805,6 @@ function runUpgrade() {
 }
 
 async function createTradeOffer() {
-  if (!SIM) return p2pDisabled();
   const coins = Math.max(0, Math.floor(Number(ui.tradeCoins?.value) || 0));
   if (!state.tradeSelected.length && coins <= 0) return setTradeMessage("Dépose au moins une carte ou des crédits.");
   if (state.tradeSelected.length > 3) return setTradeMessage("Maximum 3 cartes.");
@@ -2961,7 +2925,6 @@ function renderTradePreview() {
 }
 
 function acceptTradeOffer() {
-  if (!SIM) return p2pDisabled();
   const offer = parseTradeCode();
   if (!offer) return setTradeMessage("Code invalide.");
   if (state.redeemedTrades.has(offer.id)) return setTradeMessage("Offre déjà récupérée sur cette sauvegarde.");
@@ -2978,7 +2941,6 @@ function acceptTradeOffer() {
 }
 
 async function acceptCloudTradeOffer(offerId) {
-  if (!SIM) return p2pDisabled();
   const offer = state.cloud.incoming.find((item) => item.id === offerId);
   if (!offer || offer.status !== "pending") return;
   offer.cards.forEach((item) => {
@@ -3059,7 +3021,6 @@ function saveCloudConfig(config) {
 }
 
 async function connectCloud() {
-  if (!SIM) return p2pDisabled();
   if (!window.supabase?.createClient) return setTradeMessage("Supabase JS n'est pas chargé.");
   const saved = loadCloudConfig();
   const url = ui.supabaseUrl?.value.trim() || saved?.url || "";
@@ -3099,7 +3060,6 @@ function normalizeFriendCode(code) {
 }
 
 async function mergeCloudState(name) {
-  if (!SIM) return null;
   const client = state.cloud.client;
   await client.from("cloud_players").upsert({
     user_id: state.cloud.userId,
@@ -3130,7 +3090,6 @@ async function mergeCloudState(name) {
 }
 
 async function syncCloudState() {
-  if (!SIM) return null;
   if (!state.cloud.connected) return;
   const client = state.cloud.client;
   await client.from("cloud_players").upsert({
@@ -3751,7 +3710,6 @@ async function maybeCompleteLiveTrade(session) {
 }
 
 async function applyCompletedLiveTrade(session) {
-  if (!SIM) return null;
   const role = liveRole();
   const other = otherLiveRole();
   if (!role || !other || state.liveTrade.applied.has(session.id)) return;
@@ -3905,7 +3863,7 @@ function finishCrash(cashedOut) {
 }
 
 function randomCrashPoint() {
-  const r = Math.max(0.001, gameRandom());
+  const r = Math.max(0.001, Math.random());
   return Math.min(40, Math.max(1.01, 0.99 / r));
 }
 
@@ -3915,7 +3873,7 @@ function spinRoulette(choice) {
   if (!canSpend(stake)) return pulseNoMoney();
   const wheel = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
   const redNumbers = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
-  const number = wheel[Math.floor(gameRandom() * wheel.length)];
+  const number = wheel[Math.floor(Math.random() * wheel.length)];
   const result = number === 0 ? "gold" : redNumbers.has(number) ? "red" : "black";
   const labels = { red: "Rouge", black: "Noir", gold: "Zéro" };
   const payout = result === "gold" ? 18 : 2;
@@ -3952,7 +3910,7 @@ function switchMiniGame(game) {
 
 function newMinesRound() {
   const bombs = new Set();
-  while (bombs.size < 4) bombs.add(Math.floor(gameRandom() * 16));
+  while (bombs.size < 4) bombs.add(Math.floor(Math.random() * 16));
   state.mines = Array.from({ length: 16 }, (_, index) => ({
     bomb: bombs.has(index),
     open: false
@@ -4108,7 +4066,6 @@ async function openBooster(times = 1) {
   // fermer l'onglet pendant l'ouverture ne fait plus perdre les cartes.
   state.packSession = times > 1 ? { items: [], packs: 0, total: times, cost, setId: state.selectedSet.id, shown: false } : null;
   state.pendingPacks = packs.slice(1);
-  state.lastPack = [];
   state.revealPack = packs[0];
   state.revealIndex = -1;
   state.summaryMode = false;
@@ -4117,8 +4074,6 @@ async function openBooster(times = 1) {
   state.packOpeningBusy = true;
   await Promise.race([preloadRevealPack(packs[0]), wait(1800)]);
   state.packOpeningBusy = false;
-  // Ferme pendant le chargement: les cartes sont deja rangees, on ne rouvre pas ce booster.
-  if (state.revealPack !== packs[0]) return;
   startPackReveal(packs[0]);
   runWhenIdle(() => renderPack(), 0);
 }
@@ -4789,7 +4744,7 @@ function chooseSlotGroup(cards, slot, usedIds = []) {
   });
   const choices = availableChoices.length ? availableChoices : effectiveSlotChoices(slot, cards);
   const total = choices.reduce((sum, choice) => sum + choice.rate, 0) || 1;
-  let roll = gameRandom() * total;
+  let roll = Math.random() * total;
   for (const choice of choices) {
     roll -= choice.rate;
     if (roll <= 0) return choice.group;
@@ -4925,7 +4880,7 @@ function weightedPick(pool) {
   const total = pool.reduce((sum, card) => sum + adjustedDropWeight(card), 0);
   if (!pool.length || total <= 0) return null;
 
-  let roll = gameRandom() * total;
+  let roll = Math.random() * total;
   for (const card of pool) {
     roll -= adjustedDropWeight(card);
     if (roll <= 0) return card;
@@ -5060,7 +5015,6 @@ function packXp(pack) {
 const CASINO_XP_MIN_BET = 10;
 function casinoXp(mult, bet, anchor = null) {
   if (!(mult > 0) || !(bet >= CASINO_XP_MIN_BET)) return 0;
-  logCasinoEffect("xp", mult, bet);
   const xp = Math.max(1, Math.round(6 * Math.log2(1 + Math.min(mult, 1000)) * xpMultipliers() / XP_GAIN_MULTIPLIER));
   addXp(xp);
   xpBurst(xp, anchor);
@@ -5937,7 +5891,7 @@ function scheduleSave(delay = SAVE_DEBOUNCE_MS) {
 }
 
 function serializeItem(item) {
-  return { id: item.card?.id || item.id, psa: legacyItemToPsa(item), finish: item.finish === "reverse" ? "reverse" : "normal", ...(item.uid ? { uid: item.uid } : {}) };
+  return { id: item.card?.id || item.id, psa: legacyItemToPsa(item), finish: item.finish === "reverse" ? "reverse" : "normal" };
 }
 
 function unrevealedPacks() {
@@ -5953,54 +5907,12 @@ function unrevealedPacks() {
   return packs;
 }
 
-// Empreinte de l'economie (argent, cartes, niveaux...) d'une sauvegarde. Le serveur et le client la
-// calculent avec ce meme code: si elles different apres une action, le client recharge l'etat du serveur.
-function economyDigest(save) {
-  if (!save) return "";
-  const binder = (save.binder || [])
-    .map((entry) => `${entry.id}:${(entry.items || []).map((item) => `${item.uid}/${item.psa}/${item.mutation || ""}`).sort().join(",")}`)
-    .sort()
-    .join(";");
-  const parts = [
-    Math.round((Number(save.coins) || 0) * 100),
-    Math.round(Number(save.xp) || 0),
-    save.level || 0,
-    save.prestige || 0,
-    save.opened || 0,
-    JSON.stringify(save.economyUpgradeLevels || []),
-    save.incubatorSlots || 0,
-    save.mutationLabCount || 0,
-    [...(save.claimedAchievements || [])].sort().join(","),
-    JSON.stringify([...(save.freeBoosters || [])].sort()),
-    binder
-  ].join("|");
-  let h1 = 0x811c9dc5;
-  let h2 = 0x01000193;
-  for (let i = 0; i < parts.length; i += 1) {
-    const ch = parts.charCodeAt(i);
-    h1 = globalThis.Math.imul(h1 ^ ch, 16777619);
-    h2 = globalThis.Math.imul(h2 ^ ch, 2246822507);
-  }
-  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
-}
-
 function flushSave() {
   window.clearTimeout(state.saveTimer);
   state.saveTimer = null;
   state.saveDelay = 0;
   if (state.dormant || !state.data) return;
-  const save = buildSaveObject();
-  try {
-    writeSignedSave(JSON.stringify({ ...save, signed: 1 }));
-  } catch (error) {
-    console.warn("Sauvegarde impossible", error);
-  }
-  queueCloudSync();
-  scheduleAccountSave();
-}
-
-function buildSaveObject() {
-  return {
+  const save = {
     version: SAVE_VERSION,
     season: requiredSeason(),
     boosterCooldownUntil: state.boosterCooldownUntil || 0,
@@ -6056,6 +5968,13 @@ function buildSaveObject() {
       pack: record.pack.map((item) => ({ id: item.card.id, count: item.count }))
     }))
   };
+  try {
+    writeSignedSave(JSON.stringify({ ...save, signed: 1 }));
+  } catch (error) {
+    console.warn("Sauvegarde impossible", error);
+  }
+  queueCloudSync();
+  scheduleAccountSave();
 }
 
 function queueCloudSync() {
@@ -6084,7 +6003,6 @@ function saveSignature(raw) {
 }
 function writeSignedSave(raw) {
   window.localStorage.setItem(SAVE_KEY, raw);
-  if (SIM) return;
   window.localStorage.setItem(SAVE_SIG_KEY, saveSignature(raw));
 }
 function saveLooksTampered(raw, save) {
@@ -6099,7 +6017,7 @@ function loadSave() {
     const raw = window.localStorage.getItem(SAVE_KEY) || window.localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return;
     const save = JSON.parse(raw);
-    if (!SIM && saveLooksTampered(raw, save)) {
+    if (saveLooksTampered(raw, save)) {
       try { window.localStorage.setItem(`${SAVE_KEY}-tampered-${Date.now()}`, raw); } catch { /* stockage plein */ }
       window.localStorage.removeItem(SAVE_KEY);
       window.localStorage.removeItem(SAVE_SIG_KEY);
@@ -6191,7 +6109,7 @@ function loadSave() {
     collectOfflineSleeveGains(Number(save.lastIncomeAt) || Number(save.lastConnection) || Date.now());
     const recovered = (save.pendingReveal || []).map((pack) => (pack || []).map((raw) => {
       const card = state.cardsById.get(raw?.id);
-      return card ? ensureInventoryItem({ card, psa: legacyItemToPsa(raw), finish: raw.finish, ...(raw.uid ? { uid: String(raw.uid) } : {}) }, card) : null;
+      return card ? ensureInventoryItem({ card, psa: legacyItemToPsa(raw), finish: raw.finish }, card) : null;
     }).filter(Boolean)).filter((pack) => pack.length);
     if (recovered.length) {
       recovered.forEach((pack) => settlePack(pack, pack));
@@ -6487,23 +6405,7 @@ state.casinoGame = "blackjack";
 state.bj = { shoe: [], player: [], dealer: [], bet: 0, phase: "idle", result: "", payout: 0 };
 state.crash = { running: false, start: 0, point: 1, bet: 0, auto: 0, cashedAt: 0, history: [], raf: 0, current: 1 };
 
-// Pendant une action du serveur, les mises viennent de la demande (pas du champ a l'ecran).
-let forcedBets = null;
-// Mouvements d'argent du casino, notes cote serveur pour que le client les rejoue (jeux a info cachee).
-let casinoEffects = null;
-function logCasinoEffect(...effect) {
-  if (casinoEffects) casinoEffects.push(effect);
-}
-
-function casinoDebit(amount) {
-  state.coins = Math.round((state.coins - amount) * 100) / 100;
-  queueCoinBurst(-amount);
-  logCasinoEffect("debit", amount);
-  flushSave();
-}
-
 function readBet(inputId) {
-  if (forcedBets && Object.prototype.hasOwnProperty.call(forcedBets, inputId)) return forcedBets[inputId];
   const input = document.getElementById(inputId);
   const value = Math.round((Number(String(input?.value || "").replace(",", ".")) || 0) * 100) / 100;
   return value;
@@ -6533,13 +6435,14 @@ function takeBet(inputId) {
     showToast("<strong>Pas assez d'argent</strong><span>Baisse ta mise.</span>");
     return 0;
   }
-  casinoDebit(bet);
+  state.coins = Math.round((state.coins - bet) * 100) / 100;
+  queueCoinBurst(-bet);
+  flushSave();
   return bet;
 }
 
 function payCasino(amount) {
   if (amount <= 0) return;
-  logCasinoEffect("pay", amount);
   addCoins(amount);
   renderPlayer();
   saveGame();
@@ -6560,7 +6463,7 @@ function bjNewShoe() {
     BJ_SUITS.forEach((suit) => BJ_RANKS.forEach((rank) => shoe.push({ rank, suit: suit.id })));
   }
   for (let i = shoe.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(gameRandom() * (i + 1));
+    const j = Math.floor(Math.random() * (i + 1));
     [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
   }
   return shoe;
@@ -6672,8 +6575,10 @@ function bjHit() {
 function bjDouble() {
   const bj = state.bj;
   if (bj.phase !== "player" || bj.player.length !== 2 || state.coins < bj.bet) return;
-  casinoDebit(bj.bet);
+  state.coins = Math.round((state.coins - bj.bet) * 100) / 100;
+  queueCoinBurst(-bj.bet);
   bj.bet *= 2;
+  flushSave();
   bj.player.push({ ...bjDraw(), fresh: true });
   const total = bjTotal(bj.player).total;
   if (total > 21) return bjFinish("lose", 0, `Tu dépasses 21 (${total})`);
@@ -6740,7 +6645,7 @@ function crashTimeFor(multiplier) {
 
 function randomCrashPointFair() {
   // 3 % d'avantage maison: esperance de gain = 0,97 x la mise.
-  const r = gameRandom();
+  const r = Math.random();
   return Math.max(1, Math.min(1000, Math.floor(97 / (1 - r)) / 100));
 }
 
@@ -6768,7 +6673,6 @@ function refreshCrash() {
 function crashCreditAuto() {}
 
 function crashStart() {
-  if (SIM) crashSettle();
   const round = crashMp.data.round;
   if (round?.phase === "running") return;
   const bet = takeBet("crashBet");
@@ -6809,15 +6713,6 @@ function crashEnd(round, crashed, final) {
 function crashSettle() {
   const round = crashMp.data.round;
   if (!round || round.phase !== "running") return false;
-  // Navigateur: le point de crash est un secret du serveur. Encaissement auto = on demande au serveur;
-  // le crash lui-meme est annonce par crashPeek.
-  if (!SIM) {
-    const mine = round.bets[0];
-    const multiplier = crashMultiplierAt(crashServerNow() - round.startAt);
-    if (mine?.auto && !mine.cashedAt && multiplier >= mine.auto && !crashMp.busy) crashCashOut();
-    crashPeekSoon();
-    return false;
-  }
   const mine = round.bets[0];
   const multiplier = crashMultiplierAt(Date.now() - round.startAt);
   if (mine.auto && !mine.cashedAt && multiplier >= mine.auto && mine.auto < round.point) {
@@ -6832,23 +6727,10 @@ function crashSettle() {
   return false;
 }
 
-function refreshCrashView() {
-  if (activeView() === "casino" && state.casinoGame === "crash") {
-    renderCrash();
-    crashLoop();
-  }
-}
-
 function crashCashOut() {
   const round = crashMp.data.round;
   const mine = round?.bets?.[0];
   if (!round || round.phase !== "running" || !mine || mine.cashedAt) return;
-  if (!SIM) {
-    if (crashMp.busy) return;
-    crashMp.busy = true;
-    serverCall("crashCashOut").finally(() => { crashMp.busy = false; refreshCrashView(); });
-    return;
-  }
   if (crashSettle()) return;
   const multiplier = crashMultiplierAt(Date.now() - round.startAt);
   crashPay(round, mine, multiplier);
@@ -7047,7 +6929,7 @@ function slotSymbol(id) {
 }
 
 function slotRoll() {
-  let roll = gameRandom() * SLOT_TOTAL_WEIGHT;
+  let roll = Math.random() * SLOT_TOTAL_WEIGHT;
   for (const symbol of SLOT_SYMBOLS) {
     roll -= symbol.weight;
     if (roll < 0) return symbol;
@@ -7177,7 +7059,7 @@ async function slotSpin() {
     slotUi.auto -= 1;
     if (slotUi.auto > 0 && activeView() === "casino" && state.casinoGame === "slots") {
       renderSlots();
-      window.setTimeout(() => (SIM ? null : serverSlotSpin()), result.win > 0 ? 700 : 250);
+      window.setTimeout(slotSpin, result.win > 0 ? 700 : 250);
       return;
     }
     slotUi.auto = 0;
@@ -7287,7 +7169,7 @@ async function captureThrow() {
     saveGame();
   }
   const step = CAPTURE_STEPS[captureUi.step];
-  const caught = gameRandom() < step.chance;
+  const caught = Math.random() < step.chance;
   captureUi.busy = true;
   renderCapture();
   const scene = document.getElementById("captureScene");
@@ -7376,38 +7258,31 @@ function setupCasino() {
     const adjust = event.target.closest("[data-bet-adjust]");
     if (adjust) return adjustBet(adjust.dataset.betTarget, adjust.dataset.betAdjust);
     const id = event.target.closest("button")?.id;
-    if (id === "bjDeal" && casinoBetOk("bjBet")) serverCall("bjDeal", [readBet("bjBet")]);
-    if (id === "bjHit" && state.bj.phase === "player") serverCall("bjHit");
-    if (id === "bjStand" && state.bj.phase === "player") serverCall("bjStand");
-    if (id === "bjDouble" && state.bj.phase === "player" && state.bj.player.length === 2 && state.coins >= state.bj.bet) serverCall("bjDouble");
+    if (id === "bjDeal") bjDeal();
+    if (id === "bjHit") bjHit();
+    if (id === "bjStand") bjStand();
+    if (id === "bjDouble") bjDouble();
     if (id === "slotSpin" || id === "slotLever") {
       const lever = document.getElementById("slotLever");
       lever?.classList.remove("is-pulled");
       void lever?.offsetWidth;
       lever?.classList.add("is-pulled");
-      serverSlotSpin();
+      slotSpin();
     }
     if (id === "slotAuto") {
       if (slotUi.auto) slotUi.auto = 0;
       else {
         slotUi.auto = 10;
-        if (!slotUi.spinning) serverSlotSpin();
+        if (!slotUi.spinning) slotSpin();
       }
       renderSlots();
     }
-    if (id === "captureThrow" && !captureUi.busy && !server.pending && (captureUi.state === "playing" || casinoBetOk("captureBet"))) {
-      serverCall("captureThrow", [captureUi.state === "playing" ? captureUi.bet : readBet("captureBet")]);
-    }
-    if (id === "captureCash" && !captureUi.busy && !server.pending && captureUi.state === "playing" && captureUi.step >= 1) serverCall("captureCashOut");
+    if (id === "captureThrow") captureThrow();
+    if (id === "captureCash") captureCashOut();
     if (id === "crashButton") {
       const round = crashMp.data?.round;
       if (round?.phase === "running") crashCashOut();
-      else if (!crashMp.busy && casinoBetOk("crashBet")) {
-        crashMp.busy = true;
-        const auto = readBet("crashAuto");
-        renderCrash();
-        serverCall("crashStart", [readBet("crashBet"), auto >= 1.01 ? auto : 0]).finally(() => { crashMp.busy = false; refreshCrashView(); });
-      }
+      else crashStart();
     }
   });
   window.addEventListener("resize", () => {
@@ -8015,33 +7890,53 @@ async function confirmFlipPicker() {
   const items = picker.uids.map((uid) => findInventoryItem(uid))
     .filter((item) => item && !state.tradeSelected.includes(item.uid));
   if (!items.length) return;
+  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: flipStakeValue(item), ...(item.mutation ? { mutation: item.mutation } : {}) }));
+  // Une carte misee depuis un incubateur en sort (gains encaisses avant).
+  const stakedUids = new Set(items.map((item) => item.uid));
+  if ((state.sleeves || []).some((slot) => stakedUids.has(slot?.itemUid))) {
+    accrueSleeveIncome(Date.now());
+    state.sleeves.forEach((slot) => {
+      if (slot && stakedUids.has(slot.itemUid)) {
+        slot.cardId = "";
+        slot.itemUid = "";
+      }
+    });
+  }
+  // Les cartes quittent l'inventaire tout de suite (elles sont "sur la table"); rendues si le serveur refuse.
+  const byCard = new Map();
+  items.forEach((item) => {
+    if (!byCard.has(item.card.id)) byCard.set(item.card.id, new Set());
+    byCard.get(item.card.id).add(item.uid);
+  });
+  byCard.forEach((uids, cardId) => removeItemsByUid(state.binder.get(cardId), uids));
+  flushSave();
   flip.busy = true;
   flip.pickerDirty = true;
   renderFlip();
   const action = picker.mode === "jackpot" ? "jackpot" : picker.mode === "join" ? "join" : "create";
-  // Le serveur retire les cartes de TA partie et les mise avec leurs vraies valeurs.
-  const result = await serverAction("flipStake", { mode: action, uids: items.map((item) => item.uid), id: picker.gameId || "" });
-  flip.busy = false;
-  if (!result.ok) {
-    picker.error = result.reason || "Mise impossible.";
+  try {
+    const result = await flipRequest(action, { name: state.player.name || playerName(), cards, id: picker.gameId || undefined });
+    flip.busy = false;
+    flip.picker = null;
+    refreshHeavyViews({ skipSelectedCollection: true });
+    if (action === "join" && result.game) {
+      flip.seenGames.add(result.game.id);
+      await refreshFlip();
+      openFlipResult(result.game);
+      return;
+    }
+    showToast(action === "jackpot" ? "<strong>Jackpot</strong><span>Tes cartes sont dans la roue. Bonne chance !</span>" : "<strong>Coinflip créé</strong><span>En attente d'un adversaire.</span>");
+    await refreshFlip();
+  } catch (error) {
+    items.forEach((item) => addToBinder({ card: item.card, psa: psaById(item.psa).id, finish: item.finish || "normal" }));
+    flushSave();
+    flip.busy = false;
+    picker.error = error.message;
     picker.uids = [];
     flip.pickerDirty = true;
     renderFlip();
     refreshFlip();
-    return;
   }
-  flip.picker = null;
-  refreshHeavyViews({ skipSelectedCollection: true });
-  const external = result.external || {};
-  if (action === "join" && external.game) {
-    flip.seenGames.add(external.game.id);
-    await refreshFlip();
-    openFlipResult(external.game);
-    pullFlipMail();
-    return;
-  }
-  showToast(action === "jackpot" ? "<strong>Jackpot</strong><span>Tes cartes sont dans la roue. Bonne chance !</span>" : "<strong>Coinflip créé</strong><span>En attente d'un adversaire.</span>");
-  await refreshFlip();
 }
 
 async function cancelFlipGame(id) {
@@ -8096,14 +7991,14 @@ function lotoPrize(seed, round = Infinity) {
   const cards = lotoAllCards.cards;
   if (!cards.length) return null;
   const rng = lotoRng(seed);
-  const realTap = rngTap;
+  const realRandom = Math.random;
   let prize = null;
   try {
-    rngTap = rng;
+    Math.random = rng;
     const card = cards[Math.floor(rng() * cards.length)];
     prize = { card, psa: rollPsaGrade().id, finish: "normal" };
   } finally {
-    rngTap = realTap;
+    Math.random = realRandom;
   }
   loto.prizes.set(key, prize);
   return prize;
@@ -8117,16 +8012,16 @@ function lotoPrizeFromBooster(seed) {
     .sort();
   if (!sets.length) return null;
   const rng = lotoRng(seed);
-  const realTap = rngTap;
+  const realRandom = Math.random;
   let prize = null;
   try {
-    rngTap = rng;
+    Math.random = rng;
     const setId = sets[Math.floor(rng() * sets.length)];
     const pack = generatePack(setId);
     const best = [...pack].sort((a, b) => itemFinalValue(b) - itemFinalValue(a))[0];
     if (best) prize = { card: best.card, psa: best.psa, finish: best.finish || "normal" };
   } finally {
-    rngTap = realTap;
+    Math.random = realRandom;
   }
   loto.prizes.set(seed, prize);
   return prize;
@@ -8460,10 +8355,10 @@ function duelPackCost(packs) {
 // Les deux clients obtiennent exactement les memes cartes: Math.random est remplace par un generateur a graine le temps de l'ouverture.
 function simulateDuel(duel) {
   const sides = {};
-  const original = rngTap;
+  const original = Math.random;
   try {
     ["a", "b"].forEach((side, sideIndex) => {
-      rngTap = duelSeededRandom((Number(duel.seed) || 1) * 2 + sideIndex * 7919);
+      Math.random = duelSeededRandom((Number(duel.seed) || 1) * 2 + sideIndex * 7919);
       const packs = duelPackList(duel).map((set) => generatePack(set).map((item) => ({
         card: item.card,
         psa: item.psa,
@@ -8474,7 +8369,7 @@ function simulateDuel(duel) {
       sides[side] = { packs, total, items: packs.flat() };
     });
   } finally {
-    rngTap = original;
+    Math.random = original;
   }
   const winner = sides.a.total > sides.b.total ? "a" : sides.b.total > sides.a.total ? "b" : "tie";
   return { ...sides, winner };
@@ -8617,12 +8512,19 @@ async function duelCreate() {
   if (cost > state.coins) return pulseNoMoney();
   if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
   duelUi.busy = true;
-  const result = await serverAction("duelCreate", { packs });
-  if (result.ok) {
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  flushSave();
+  renderCoins();
+  try {
+    await flipRequest("duel_create", { packs, cost, name: state.player.name });
     duelUi.creating = false;
     duelUi.packs = new Map();
     showToast("<strong>Duel créé</strong><span>En attente d'un adversaire.</span>");
-  } else showToast(`<strong>Duel</strong><span>${escapeAttr(result.reason || "Impossible.")}</span>`);
+  } catch (error) {
+    addCoins(cost);
+    flushSave();
+    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
+  }
   duelUi.busy = false;
   renderCoins();
   await refreshFlip();
@@ -8634,19 +8536,34 @@ async function duelJoin(id) {
   if (duel.cost > state.coins) return pulseNoMoney();
   if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
   duelUi.busy = true;
-  const result = await serverAction("duelJoin", { id });
-  duelUi.busy = false;
-  if (result.ok && result.external?.duel) openDuelOverlay(result.external.duel, simulateDuel(result.external.duel));
-  else if (!result.ok) showToast(`<strong>Duel</strong><span>${escapeAttr(result.reason || "Impossible.")}</span>`);
+  state.coins = Math.round((state.coins - duel.cost) * 100) / 100;
+  flushSave();
+  renderCoins();
+  try {
+    const result = await flipRequest("duel_join", { id, cost: duel.cost, name: state.player.name });
+    duelUi.busy = false;
+    settleDuel(result.duel, { animate: true });
+  } catch (error) {
+    duelUi.busy = false;
+    addCoins(duel.cost);
+    flushSave();
+    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
+  }
   renderCoins();
   refreshFlip();
 }
 
 async function duelCancel(id) {
-  const result = await serverAction("duelCancel", { id });
-  if (result.ok) showToast(`<strong>Duel annulé</strong><span>${creditMoney(result.external?.duel?.cost || 0)} remboursés.</span>`);
-  else showToast(`<strong>Duel</strong><span>${escapeAttr(result.reason || "Impossible.")}</span>`);
-  renderCoins();
+  const duel = flip.data?.duels?.open.find((entry) => entry.id === id);
+  try {
+    await flipRequest("duel_cancel", { id });
+    if (duel) addCoins(duel.cost);
+    flushSave();
+    renderCoins();
+    showToast(`<strong>Duel annulé</strong><span>${creditMoney(duel?.cost || 0)} remboursés.</span>`);
+  } catch (error) {
+    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
+  }
   refreshFlip();
 }
 
@@ -8801,7 +8718,6 @@ function toggleFav(cardId) {
   const on = !isFav(cardId);
   state.favorites = on ? [cardId, ...state.favorites].slice(0, 2000) : state.favorites.filter((id) => id !== cardId);
   saveGame();
-  syncPrefs();
   document.querySelectorAll(`[data-fav="${CSS.escape(cardId)}"]`).forEach((button) => {
     button.classList.toggle("is-on", on);
     button.setAttribute("aria-pressed", String(on));
@@ -8986,16 +8902,7 @@ function startMutation(labIndex, uid) {
 }
 
 // Resultat tire une seule fois a la fin du minuteur: reussite -> mutation suivante, echec -> un cran en dessous.
-let mutationResolveAllowed = false;
 function resolveMutationLabs() {
-  // Le tirage de la mutation est fait par le serveur (action resolveMutations), jamais en local.
-  if (!mutationResolveAllowed) {
-    if (!SIM && (state.mutationLabs || []).some((lab) => lab.itemUid && !lab.result && Date.now() >= lab.endsAt) && !server.pending && Date.now() - (server.mutationAsk || 0) > 3000) {
-      server.mutationAsk = Date.now();
-      serverCall("resolveMutations");
-    }
-    return;
-  }
   let changed = false;
   (state.mutationLabs || []).forEach((lab) => {
     if (!lab.itemUid || lab.result || Date.now() < lab.endsAt) return;
@@ -9006,7 +8913,7 @@ function resolveMutationLabs() {
       changed = true;
       return;
     }
-    const success = gameRandom() < target.chance;
+    const success = Math.random() < target.chance;
     const fromIndex = item.mutation ? MUTATION_INDEX.get(item.mutation) : -1;
     const before = item.mutation || "";
     if (success) item.mutation = target.id;
@@ -9248,10 +9155,7 @@ function doPrestige() {
   if (!canPrestige()) return;
   const keep = state.prestigeKeep.map(findInventoryItem).filter(Boolean).slice(0, prestigeKeepCount());
   const names = keep.map((item) => item.card.name).join(", ") || "aucune carte";
-  if (!SIM && frozenNow == null) {
-    if (window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}.\nContinuer ?`)) serverCall("doPrestige");
-    return;
-  }
+  if (!window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}.\nContinuer ?`)) return;
   // Prestige = tout l'argent est perdu (portefeuille + argent stocke dans les incubateurs).
   state.coins = STARTING_CREDITS;
   state.prestige = (state.prestige || 0) + 1;
@@ -9342,7 +9246,7 @@ function setupPrestigeMutations() {
   const mutationView = document.querySelector(".mutation-view");
   mutationView?.addEventListener("click", (event) => {
     const target = event.target;
-    if (target.closest("[data-mut-buy]")) return serverCall("buyMutationLab");
+    if (target.closest("[data-mut-buy]")) return buyMutationLab();
     const open = target.closest("[data-mut-open]");
     if (open) {
       state.mutationPicker = Number(open.dataset.mutOpen);
@@ -9354,11 +9258,11 @@ function setupPrestigeMutations() {
       return renderMutations();
     }
     const pick = target.closest("[data-mut-pick]");
-    if (pick) return serverCall("startMutation", [state.mutationPicker, pick.dataset.mutPick]);
+    if (pick) return startMutation(state.mutationPicker, pick.dataset.mutPick);
     const collect = target.closest("[data-mut-collect]");
-    if (collect) return serverCall("collectMutationLab", [Number(collect.dataset.mutCollect)]);
+    if (collect) return collectMutationLab(Number(collect.dataset.mutCollect));
     const retry = target.closest("[data-mut-retry]");
-    if (retry) return serverCall("retryMutationLab", [Number(retry.dataset.mutRetry)]);
+    if (retry) return retryMutationLab(Number(retry.dataset.mutRetry));
   });
   let mutationTimer = 0;
   mutationView?.addEventListener("input", (event) => {
@@ -9390,7 +9294,6 @@ function toggleWish(cardId) {
   const wished = isWished(cardId);
   state.wishlist = wished ? state.wishlist.filter((id) => id !== cardId) : [cardId, ...state.wishlist].slice(0, 300);
   saveGame();
-  syncPrefs();
   document.querySelectorAll(`[data-wish="${CSS.escape(cardId)}"]`).forEach((button) => {
     button.classList.toggle("is-on", !wished);
     button.setAttribute("aria-pressed", String(!wished));
@@ -9621,7 +9524,6 @@ function setShowcase(index, uid) {
   if (uid && already >= 0) next[already] = next[index] || "";
   next[index] = uid || "";
   state.showcase = next;
-  syncPrefs();
   profileUi.picking = -1;
   profileUi.query = "";
   renderProfile();
@@ -9823,8 +9725,6 @@ async function accountPayload() {
 }
 
 function scheduleAccountSave(delay = ACCOUNT_SAVE_DELAY_MS) {
-  // La partie est tenue par le serveur: plus d'envoi de sauvegarde depuis le navigateur.
-  if (!SIM) return;
   if (!state.account || state.dormant) return;
   state.account.dirty = true;
   writeAccount();
@@ -9836,7 +9736,6 @@ function scheduleAccountSave(delay = ACCOUNT_SAVE_DELAY_MS) {
 }
 
 async function uploadAccountSave({ force = false } = {}) {
-  if (!SIM) return;
   if (!state.account || state.dormant || state.accountUploading) return;
   // Sauvegarde locale trafiquee: on n'ecrase pas la vraie partie du compte avec une partie vide.
   if (state.saveTampered && !force) return;
@@ -10022,7 +9921,6 @@ function openAccountModal(mode = "login") {
 }
 
 function closeAccountModal() {
-  if (server.gate) return;
   document.getElementById("accountModal")?.classList.add("hidden");
 }
 
@@ -10052,11 +9950,11 @@ function renderAccountModal(message = "") {
       <button type="button" class="${register ? "" : "active"}" data-account-mode="login">Connexion</button>
       <button type="button" class="${register ? "active" : ""}" data-account-mode="register">Créer un compte</button>
     </div>
-    <form id="accountForm" class="account-form" autocomplete="on" method="post" action="#">
+    <form id="accountForm" class="account-form" autocomplete="on">
       <label>Pseudo<input name="name" type="text" minlength="3" maxlength="20" autocomplete="username" required placeholder="ex. Sacha_42" /></label>
       <label>Mot de passe<input name="password" type="password" minlength="6" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" required placeholder="6 caractères minimum" /></label>
       <button type="submit" class="primary-button">${register ? "Créer mon compte" : "Se connecter"}</button>
-      <p class="account-hint">${register ? "Un compte (gratuit) est nécessaire pour jouer : ta partie est gardée en sécurité sur le serveur." : "Connecte-toi pour retrouver ta partie."}</p>
+      <p class="account-hint">${register ? "Ta partie actuelle sera enregistrée sur ce compte." : "Ta partie sauvegardée sur le compte sera chargée."}</p>
       ${message ? `<p class="account-message">${escapeAttr(message)}</p>` : ""}
     </form>
   `;
@@ -10074,19 +9972,6 @@ async function submitAccountForm(form) {
     state.account = { name: result.name, token: result.token, syncedAt: 0, dirty: false };
     writeAccount();
     renderAccountChip();
-    // La partie est sur le serveur: on (re)demarre simplement le jeu avec ce compte.
-    if (server.gate) {
-      const open = server.gate;
-      server.gate = null;
-      closeAccountModal();
-      open();
-      return;
-    }
-    if (!SIM) {
-      state.dormant = true;
-      window.location.reload();
-      return;
-    }
     if (result.hasSave) {
       renderAccountChoice(result);
     } else {
@@ -10129,30 +10014,6 @@ function promptAccountConflict() {
 async function initAccount() {
   state.account = readAccount();
   renderAccountChip();
-  setupAccountUi();
-  // Partie tenue par le serveur: rien a comparer avec une sauvegarde de compte.
-  if (!SIM) return;
-  if (!state.account) return;
-  // Une partie plus recente existe sur le compte (autre appareil) ?
-  try {
-    const me = await accountRequest("me");
-    if (me.hasSave && me.savedAt > (state.account.syncedAt || 0) + 2000) {
-      if (!state.account.dirty) return downloadAccountSave();
-      openAccountModal();
-      renderAccountChoice({ name: me.name, savedAt: me.savedAt });
-    } else if (!me.hasSave || state.account.dirty) {
-      scheduleAccountSave(3000);
-    }
-    setAccountStatus("idle");
-  } catch (error) {
-    if (error.status === 401) accountExpired();
-  }
-}
-
-// Boutons et formulaire du compte (une seule fois, avant meme l'ecran de connexion obligatoire).
-function setupAccountUi() {
-  if (state.accountUiReady) return;
-  state.accountUiReady = true;
   document.getElementById("accountButton")?.addEventListener("click", () => openAccountModal(state.account ? "login" : "register"));
   document.getElementById("closeAccountModal")?.addEventListener("click", closeAccountModal);
   document.getElementById("accountModal")?.addEventListener("click", async (event) => {
@@ -10174,14 +10035,8 @@ function setupAccountUi() {
         closeAccountModal();
       }
       if (action === "logout") {
+        if (state.account.dirty) await uploadAccountSave().catch(() => {});
         await accountRequest("logout", { method: "POST", body: {} }).catch(() => {});
-        // La partie reste sur le serveur: on vide celle de cet appareil et on revient a l'ecran de connexion.
-        state.dormant = true;
-        state.account = null;
-        writeAccount();
-        [SAVE_KEY, SAVE_SIG_KEY, PLAYER_KEY].forEach((key) => window.localStorage.removeItem(key));
-        window.location.reload();
-        return;
         state.account = null;
         writeAccount();
         renderAccountChip();
@@ -10203,6 +10058,21 @@ function setupAccountUi() {
       uploadAccountSave().catch(() => {});
     }
   });
+  if (!state.account) return;
+  // Une partie plus recente existe sur le compte (autre appareil) ?
+  try {
+    const me = await accountRequest("me");
+    if (me.hasSave && me.savedAt > (state.account.syncedAt || 0) + 2000) {
+      if (!state.account.dirty) return downloadAccountSave();
+      openAccountModal();
+      renderAccountChoice({ name: me.name, savedAt: me.savedAt });
+    } else if (!me.hasSave || state.account.dirty) {
+      scheduleAccountSave(3000);
+    }
+    setAccountStatus("idle");
+  } catch (error) {
+    if (error.status === 401) accountExpired();
+  }
 }
 
 /* ===================== Hotel des ventes (facon WoW, serveur Vercel + Redis) ===================== */
@@ -10359,23 +10229,6 @@ async function applyAhMine(data) {
   const applied = new Set(ah.appliedMail);
   const fresh = ah.mail.filter((mail) => mail?.id && !applied.has(mail.id));
   if (!fresh.length) return;
-  // Le courrier (ventes, gains, remboursements) est applique par le serveur, jamais par le navigateur.
-  if (!SIM) {
-    if (!server.mailBusy && Date.now() - (server.mailAt || 0) > 4000) {
-      server.mailBusy = true;
-      server.mailAt = Date.now();
-      serverAction("mail", {}).finally(() => { server.mailBusy = false; });
-    }
-    return;
-  }
-  applyMailEntries(fresh);
-}
-
-function applyMailEntries(fresh) {
-  const ah = state.ah;
-  const applied = new Set(ah.appliedMail);
-  fresh = fresh.filter((mail) => mail?.id && !applied.has(mail.id));
-  if (!fresh.length) return 0;
   const notes = [];
   fresh.forEach((mail) => {
     const card = state.cardsById.get(mail.cardId);
@@ -10423,12 +10276,12 @@ function applyMailEntries(fresh) {
   flushSave();
   renderCoins();
   notes.slice(0, 4).forEach((note, index) => window.setTimeout(() => showToast(`<strong>Courrier</strong><span>${note}</span>`, { kind: "income" }), index * 350));
-  return fresh.length;
+  ahRequest("ack", { method: "POST", body: { ids: fresh.map((mail) => mail.id) } }).catch(() => {});
 }
 
 function reconcilePendingPosts() {
   const ah = state.ah;
-  if (!SIM || !ah.pendingPosts.length) return;
+  if (!ah.pendingPosts.length) return;
   const nonces = new Set(ah.selling.map((listing) => listing.k).filter(Boolean));
   ah.pendingPosts = ah.pendingPosts.filter((pending) => {
     if (nonces.has(pending.nonce)) return false;
@@ -10453,14 +10306,30 @@ async function ahPost(uid) {
   if (!(startBid >= 0.01)) return setAhMessage("Mise à prix invalide.");
   if (buyout && buyout < startBid) return setAhMessage("L'achat immédiat doit être au moins égal à la mise à prix.");
   if (state.coins < deposit) return setAhMessage(`Il faut ${creditMoney(deposit)} de dépôt.`);
+  const nonce = randomId("n-");
+  const pending = { nonce, cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish, mutation: item.mutation || "", deposit, at: Date.now() };
+  removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
+  addCoins(-deposit);
+  state.ah.pendingPosts.push(pending);
+  state.ah.sellUid = "";
+  flushSave();
+  renderCoins();
   setAhMessage("Mise en vente...");
-  // Le serveur retire la carte et le depot de TA partie, puis la met en vente avec ses vraies infos.
-  const result = await serverAction("ahPost", { uid, startBid, buyout, hours });
-  if (result.ok) {
-    state.ah.sellUid = "";
+  renderAh();
+  try {
+    await ahRequest("post", { method: "POST", body: { cardId: item.card.id, psa: pending.psa, finish: item.finish, mutation: item.mutation || "", startBid, buyout, hours, deposit, nonce, name: playerName() } });
+    state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
     setAhMessage(`${item.card.name} mis aux enchères pour ${hours} h.`);
     showToast(`<strong>Mis en vente</strong><span>${escapeAttr(item.card.name)} ${psaLabel(item)} • dépôt ${creditMoney(deposit)}</span>`);
-  } else setAhMessage(result.reason || "Vente impossible.");
+  } catch (error) {
+    if (!error.network) {
+      state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
+      addToBinder({ card: item.card, psa: pending.psa, finish: item.finish, mutation: item.mutation });
+      addCoins(deposit);
+    }
+    setAhMessage(error.network ? "Connexion perdue: la vente sera vérifiée automatiquement." : error.message);
+  }
+  flushSave();
   renderCoins();
   state.ah.lastBrowse = 0;
   state.ah.lastMine = 0;
@@ -10478,9 +10347,16 @@ async function ahBid(listingId) {
     return setAhMessage(`Il te manque ${creditMoney(amount - state.coins)}.`);
   }
   setAhMessage("Enchère en cours...");
-  const result = await serverAction("ahBid", { id: listingId, amount });
-  setAhMessage(result.ok ? `Tu es le meilleur enchérisseur (${money(amount)}). Si quelqu'un surenchérit, tu es remboursé par courrier.` : (result.reason || "Enchère impossible."));
-  renderCoins();
+  try {
+    await ahRequest("bid", { method: "POST", body: { id: listingId, amount, name: playerName() } });
+    addCoins(-amount);
+    state.ah.paid[listingId] = amount;
+    flushSave();
+    renderCoins();
+    setAhMessage(`Tu es le meilleur enchérisseur (${money(amount)}). Si quelqu'un surenchérit, tu es remboursé par courrier.`);
+  } catch (error) {
+    setAhMessage(error.message);
+  }
   state.ah.lastBrowse = 0;
   state.ah.lastMine = 0;
   refreshAh({ browse: true, mine: true });
@@ -10494,9 +10370,16 @@ async function ahBuyout(listingId) {
     return setAhMessage(`Il te manque ${creditMoney(listing.bo - state.coins)}.`);
   }
   setAhMessage("Achat en cours...");
-  const result = await serverAction("ahBuyout", { id: listingId });
-  setAhMessage(result.ok ? "Acheté ! La carte arrive par courrier." : (result.reason || "Achat impossible."));
-  renderCoins();
+  try {
+    await ahRequest("buyout", { method: "POST", body: { id: listingId, price: listing.bo, name: playerName() } });
+    addCoins(-listing.bo);
+    state.ah.paid[listingId] = listing.bo;
+    flushSave();
+    renderCoins();
+    setAhMessage("Acheté ! La carte arrive par courrier.");
+  } catch (error) {
+    setAhMessage(error.message);
+  }
   state.ah.lastBrowse = 0;
   state.ah.lastMine = 0;
   await refreshAh({ browse: true, mine: true });
@@ -11296,7 +11179,7 @@ ui.cardDuplicateFilter?.addEventListener("change", (event) => {
   renderBinder();
 });
 
-ui.sellFilteredDupes?.addEventListener("click", () => serverCall("sellFilteredDuplicates"));
+ui.sellFilteredDupes?.addEventListener("click", sellFilteredDuplicates);
 
 document.getElementById("upgradeDupesOnly")?.addEventListener("click", (event) => {
   state.upgradeDupesOnly = !state.upgradeDupesOnly;
@@ -11364,27 +11247,24 @@ ui.upgradeTargetGrid?.addEventListener("click", (event) => {
   renderUpgrade();
 });
 
-ui.upgradeButton?.addEventListener("click", () => {
-  if (state.upgradeAnimating || server.pending > 0) return;
-  serverCall("runUpgrade");
-});
+ui.upgradeButton?.addEventListener("click", runUpgrade);
 
 ui.economyUpgradeGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-upgrade-economy]");
   if (!button) return;
-  serverCall("buyEconomyUpgrade", [button.dataset.upgradeEconomy]);
+  buyEconomyUpgrade(button.dataset.upgradeEconomy);
 });
 
-ui.sleeveGate?.addEventListener("click", () => serverCall("payLevelGate"));
-ui.prestigeButton?.addEventListener("click", () => serverCall("payLevelGate"));
+ui.sleeveGate?.addEventListener("click", payLevelGate);
+ui.prestigeButton?.addEventListener("click", payLevelGate);
 
 ui.sleeveGrid?.addEventListener("click", (event) => {
   const target = event.target.closest("[data-inc-upgrade], [data-inc-remove], [data-inc-collect], [data-inc-pick], [data-inc-unlock]");
   if (!target || target.disabled) return;
   const ds = target.dataset;
-  if ("incUnlock" in ds) return serverCall("unlockIncubator");
-  if (ds.incUpgrade !== undefined) return serverCall("upgradeSleeve", [Number(ds.incUpgrade)]);
-  if (ds.incRemove !== undefined) return serverCall("removeFromIncubator", [Number(ds.incRemove)]);
+  if ("incUnlock" in ds) return unlockIncubator();
+  if (ds.incUpgrade !== undefined) return upgradeSleeve(Number(ds.incUpgrade));
+  if (ds.incRemove !== undefined) return removeFromIncubator(Number(ds.incRemove));
   if (ds.incCollect !== undefined) {
     const index = Number(ds.incCollect);
     const box = target.closest(".incubator");
@@ -11394,8 +11274,14 @@ ui.sleeveGrid?.addEventListener("click", (event) => {
       showToast(`<strong>Pas encore prêt</strong><span>Récolte possible dans ${Math.ceil(left)} min.</span>`);
       return;
     }
-    if ((Number(slotNow?.stored) || 0) >= 0.01 && incubatorReady(slotNow)) {
-      serverCall("collectIncubator", [index]);
+    const got = collectIncubator(index, target);
+    if (got > 0) {
+      box?.classList.remove("is-collected");
+      void box?.offsetWidth;
+      box?.classList.add("is-collected");
+      updateIncubatorCounters();
+      renderPlayer();
+      saveGame();
     } else {
       const card = state.cardsById.get(state.sleeves[index]?.cardId);
       if (card) showCardInfo(card, { allowSell: false });
@@ -11412,13 +11298,13 @@ ui.sleeveGrid?.addEventListener("click", (event) => {
   }
 });
 
-ui.sleeveCollectAll?.addEventListener("click", () => serverCall("collectAllIncubators"));
-document.getElementById("sleeveAutoEquip")?.addEventListener("click", () => serverCall("autoEquipIncubators"));
+ui.sleeveCollectAll?.addEventListener("click", collectAllIncubators);
+document.getElementById("sleeveAutoEquip")?.addEventListener("click", autoEquipIncubators);
 
 ui.sleevePickerGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-sleeve-card]");
   if (!button) return;
-  serverCall("equipSleeve", [state.sleevePickerSlot, button.dataset.sleeveCard]);
+  equipSleeve(state.sleevePickerSlot, button.dataset.sleeveCard);
 });
 
 ui.closeSleevePicker?.addEventListener("click", () => {
@@ -11429,10 +11315,10 @@ ui.closeSleevePicker?.addEventListener("click", () => {
 ui.achievementsGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-claim-achievement]");
   if (!button) return;
-  serverCall("claimAchievement", [button.dataset.claimAchievement]);
+  claimAchievement(button.dataset.claimAchievement);
 });
 
-ui.claimAllAchievements?.addEventListener("click", () => serverCall("claimAllAchievements"));
+ui.claimAllAchievements?.addEventListener("click", claimAllAchievements);
 
 ui.fullCollectionSearch?.addEventListener("input", (event) => {
   state.fullCollectionFilter = event.target.value;
@@ -11589,7 +11475,7 @@ ui.cardModal?.addEventListener("click", (event) => {
   }
   const sellButton = event.target.closest("[data-sell-card]");
   if (sellButton) {
-    serverCall("sellCard", [sellButton.dataset.sellCard, sellButton.dataset.sellCount === "all" ? "all" : Number(sellButton.dataset.sellCount) || 1]);
+    sellCard(sellButton.dataset.sellCard, sellButton.dataset.sellCount);
     return;
   }
   const tradeButton = event.target.closest("[data-add-trade-card]");
@@ -11625,10 +11511,7 @@ ui.revealOverlay?.addEventListener("click", (event) => {
   }
   if (event.target.closest("[data-sell-summary]")) {
     event.stopPropagation();
-    if (state.summaryMode && state.lastPack.length) {
-      const uids = summarySaleItems(state.lastPack).map((item) => item.uid);
-      if (uids.length) serverCall("sellPackDuplicates", [uids]);
-    }
+    sellSummaryPack();
     return;
   }
   revealNextFullScreen({ fromButton: Boolean(event.target.closest(".ps-next")) });
@@ -11667,11 +11550,11 @@ ui.minesGrid?.addEventListener("click", (event) => {
   openMine(Number(button.dataset.mine));
 });
 
-ui.openPack.addEventListener("click", () => serverOpenBooster(1).catch((error) => {
+ui.openPack.addEventListener("click", () => openBooster(1).catch((error) => {
   console.error(error);
 }));
 
-ui.openTen.addEventListener("click", () => serverOpenBooster(10).catch((error) => {
+ui.openTen.addEventListener("click", () => openBooster(10).catch((error) => {
   console.error(error);
 }));
 
@@ -11681,7 +11564,6 @@ ui.profileAvatar?.addEventListener("click", () => {
   state.profileAvatar = choices[(index + 1) % choices.length];
   renderPlayer();
   saveGame();
-  syncPrefs();
 });
 
 ui.clearSession?.addEventListener("click", () => {
@@ -11699,689 +11581,10 @@ setupFlip();
 setupLoto();
 setupDuels();
 
-
-// Echanges et combats entre navigateurs (P2P): desactives, le serveur ne peut pas les verifier.
-function p2pDisabled() {
-  showToast("<strong>Désactivé</strong><span>Les échanges et combats directs entre joueurs sont coupés (anti-triche). Utilise l'hôtel des ventes et l'onglet Combat.</span>", { duration: 5000 });
-  return null;
-}
-
-/* ===================== Client: la partie est tenue par le serveur ===================== */
-// Au demarrage: compte obligatoire, puis on recupere l'etat du serveur (il fait foi).
-// Chaque action passe par serverCall: le serveur la joue, renvoie ses tirages, le client la rejoue a l'identique.
-const GAME_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
-  ? "https://tcg-evolutions.vercel.app/api/game"
-  : "/api/game";
-const server = { queue: Promise.resolve(), pending: 0, expectedDigest: "", checkTimer: null, gate: null, resyncs: [], clockOffset: 0, casinoAnimating: false };
-
-async function gameRequest(action, body) {
-  const headers = {};
-  if (state.account?.token) headers.Authorization = `Bearer ${state.account.token}`;
-  if (body) headers["Content-Type"] = "application/json";
-  let response;
-  try {
-    response = await fetch(`${GAME_API}?action=${action}`, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
-  } catch {
-    const failure = new Error("Serveur injoignable, vérifie ta connexion.");
-    failure.network = true;
-    throw failure;
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const failure = new Error(data.error || `Erreur ${response.status}`);
-    failure.status = response.status;
-    throw failure;
-  }
-  return data;
-}
-
-// Ecran bloquant tant qu'on n'est pas connecte a un compte.
-function requireAccount() {
-  if (state.account) return Promise.resolve();
-  return new Promise((resolve) => {
-    server.gate = resolve;
-    ui.loading?.classList.add("hidden");
-    openAccountModal("register");
-  });
-}
-
-// Garde le serveur du jeu reveille (sinon la 1re action apres une pause prend plusieurs secondes).
-function keepServerWarm() {
-  const ping = () => {
-    if (document.visibilityState === "hidden") return;
-    fetch(`${GAME_API}?action=warm`, { cache: "no-store" }).catch(() => {});
-  };
-  ping();
-  window.setInterval(ping, 3 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") ping();
-  });
-}
-
-async function connectServerGame() {
-  keepServerWarm();
-  // Securite: si un formulaire est parti "a l'ancienne", on retire pseudo/mot de passe de l'adresse.
-  if (/[?&](name|password)=/.test(window.location.search)) window.history.replaceState(null, "", window.location.pathname);
-  setupAccountUi();
-  state.account = readAccount();
-  for (;;) {
-    await requireAccount();
-    try {
-      ui.loading.textContent = "Connexion au serveur...";
-      ui.loading.classList.remove("hidden");
-      const data = await gameRequest("state");
-      storeServerSave(data);
-      return;
-    } catch (error) {
-      if (error.status === 401) {
-        state.account = null;
-        writeAccount();
-        continue;
-      }
-      ui.loading.textContent = `${error.message} Nouvel essai dans 5 s...`;
-      await wait(5000);
-    }
-  }
-}
-
-function setServerClock(serverNow) {
-  clockSkew = serverNow - nativeNow();
-}
-
-function storeServerSave(data) {
-  if (data.save) writeSignedSave(data.save);
-  else window.localStorage.removeItem(SAVE_KEY);
-  if (data.player?.id) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(data.player));
-  server.expectedDigest = data.digest || "";
-  if (Number(data.now)) setServerClock(Number(data.now));
-  if (data.casino) casinoStateImport(data.casino);
-}
-
-// Lance une action sur le serveur puis la rejoue localement avec les memes tirages et la meme heure.
-function serverCall(name, args = []) {
-  server.pending += 1;
-  const run = async () => {
-    const ui = JSON.parse(JSON.stringify(serverCallUi(name)));
-    let response;
-    try {
-      response = await gameRequest("call", { fn: name, args, ui });
-    } catch (error) {
-      if (error.status === 401) accountExpired();
-      showToast(`<strong>Action impossible</strong><span>${escapeAttr(error.message)}</span>`);
-      requestResync();
-      return { ok: false };
-    }
-    if (!response.ok) {
-      showToast(`<strong>Refusé par le serveur</strong><span>${escapeAttr(response.reason || "Action refusée.")}</span>`);
-      requestResync();
-      return response;
-    }
-    if (Number(response.now)) setServerClock(Number(response.now));
-    if (response.hidden) {
-      server.expectedDigest = response.digest || server.expectedDigest;
-      await applyHiddenCasino(name, response);
-      settleAchievementsNow();
-      scheduleDigestCheck();
-      return response;
-    }
-    // Le serveur a deja range tout booster en cours: on termine la revelation locale avant de rejouer.
-    if (!SERVER_CALLS[name]?.keepsReveal && (state.revealPack.length || unrevealedPacks().length)) closeRevealOverlay();
-    const go = prepareServerCall(name, args, ui);
-    const rolls = Array.isArray(response.rolls) ? response.rolls.slice() : [];
-    rngTap = () => (rolls.length ? rolls.shift() : Math.random());
-    frozenNow = Number(response.now) || null;
-    uidCounter = 0;
-    let promise;
-    try {
-      promise = go ? go() : null;
-    } finally {
-      frozenNow = null;
-    }
-    server.expectedDigest = response.digest || server.expectedDigest;
-    try {
-      await promise;
-    } finally {
-      rngTap = null;
-    }
-    settleAchievementsNow();
-    scheduleDigestCheck();
-    return response;
-  };
-  const next = server.queue.then(run, run).finally(() => {
-    server.pending = Math.max(0, server.pending - 1);
-  });
-  server.queue = next.catch(() => null);
-  return next;
-}
-
-// Actions qui touchent un autre systeme (hotel des ventes, combat, duel, courrier): le serveur fait tout
-// d'un coup et renvoie les etapes jouees sur la partie; le client les rejoue dans le meme ordre.
-function serverAction(action, body = {}) {
-  server.pending += 1;
-  const run = async () => {
-    let response;
-    try {
-      response = await gameRequest(action, body);
-    } catch (error) {
-      if (error.status === 401) accountExpired();
-      return { ok: false, reason: error.message };
-    }
-    if (Number(response.now)) setServerClock(Number(response.now));
-    if (!response.ok) return response;
-    if (unrevealedPacks().length || state.revealPack.length) closeRevealOverlay();
-    for (const step of Array.isArray(response.steps) ? response.steps : []) {
-      const go = prepareServerCall(step.fn, step.args || [], {}, { internal: true });
-      const rolls = Array.isArray(step.rolls) ? step.rolls.slice() : [];
-      rngTap = () => (rolls.length ? rolls.shift() : Math.random());
-      frozenNow = Number(step.now) || null;
-      uidCounter = 0;
-      let promise;
-      try {
-        promise = go ? go() : null;
-      } finally {
-        frozenNow = null;
-      }
-      try {
-        await promise;
-      } finally {
-        rngTap = null;
-      }
-    }
-    server.expectedDigest = response.digest || server.expectedDigest;
-    settleAchievementsNow();
-    scheduleDigestCheck();
-    return response;
-  };
-  const next = server.queue.then(run, run).finally(() => {
-    server.pending = Math.max(0, server.pending - 1);
-  });
-  server.queue = next.catch(() => null);
-  return next;
-}
-
-// Cote serveur, les succes sont verifies dans la meme action: on fait pareil (au lieu d'attendre 1,5 s).
-function settleAchievementsNow() {
-  if (queueAchievementCheck.timer) {
-    window.clearTimeout(queueAchievementCheck.timer);
-    queueAchievementCheck.timer = null;
-  }
-  checkAchievements();
-}
-
-function clientBusy() {
-  return server.pending > 0 || Boolean(queueAchievementCheck.timer) || server.casinoAnimating || captureUi.busy || slotUi.spinning || Boolean(state.packSession) || unrevealedPacks().length > 0 || !ui.revealOverlay.classList.contains("hidden") || state.revealPack.length > 0 || state.summaryMode || state.walkoutPlaying || state.upgradeAnimating || state.packOpeningBusy;
-}
-
-// Quand tout est calme: l'empreinte locale doit etre celle du serveur, sinon on recharge l'etat du serveur.
-function scheduleDigestCheck(delay = 700) {
-  if (SIM || !server.expectedDigest) return;
-  window.clearTimeout(server.checkTimer);
-  server.checkTimer = window.setTimeout(() => {
-    if (clientBusy()) return scheduleDigestCheck(1000);
-    checkAchievements();
-    const local = economyDigest(JSON.parse(JSON.stringify(buildSaveObject())));
-    if (local !== server.expectedDigest) {
-      console.warn("[serveur] etat local different du serveur, resynchronisation");
-      requestResync();
-    }
-  }, delay);
-}
-
-function requestResync() {
-  if (SIM) return;
-  const now = Date.now();
-  server.resyncs = server.resyncs.filter((at) => now - at < 60000);
-  if (server.resyncs.length >= 3) {
-    showToast("<strong>Synchronisation</strong><span>Le jeu et le serveur ne sont pas d'accord. Recharge la page si ça continue.</span>", { duration: 7000 });
-    return;
-  }
-  server.resyncs.push(now);
-  const attempt = async () => {
-    if (clientBusy()) return window.setTimeout(attempt, 1000);
-    try {
-      const data = await gameRequest("state");
-      state.dormant = true;
-      storeServerSave(data);
-      window.location.reload();
-    } catch (error) {
-      if (error.status === 401) accountExpired();
-    }
-  };
-  window.setTimeout(attempt, 300);
-}
-
-// Ouvrir un booster: petites verifications locales (pour ne pas deranger le serveur pour rien), puis le serveur.
-function serverOpenBooster(times) {
-  if (state.revealPack.length || state.summaryMode) {
-    revealNextFullScreen();
-    return Promise.resolve();
-  }
-  if (server.pending > 0 || state.packOpeningBusy) return Promise.resolve();
-  const set = state.selectedSet;
-  if (!set || unlockLevel(set) > state.level) return Promise.resolve();
-  const waitMs = (state.boosterCooldownUntil || 0) - Date.now();
-  if (waitMs > 0) return openBooster(times);
-  if (state.coins < effectiveBoosterCost(set, times)) return openBooster(times);
-  return serverCall("openBooster", [set.id, times]);
-}
-
-/* ===================== Actions jouees par le serveur ===================== */
-// Liste blanche: seules ces fonctions peuvent etre lancees par le serveur, avec des parametres verifies.
-// "ui" = reglages d'ecran dont l'action a besoin (filtres, selection de l'upgrade...), verifies aussi.
-const SERVER_ARG = {
-  str: (value) => (typeof value === "string" && value.length <= 120 ? value : undefined),
-  int: (value) => (Number.isInteger(value) && value >= 0 && value <= 1e6 ? value : undefined),
-  bool: (value) => (typeof value === "boolean" ? value : undefined),
-  times: (value) => (value === 1 || value === 10 ? value : undefined),
-  countOrAll: (value) => (value === "all" || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 1e5) ? value : undefined),
-  uids: (value) => (Array.isArray(value) && value.length <= 400 && value.every((uid) => typeof uid === "string" && uid.length <= 80) ? value : undefined),
-  ids300: (value) => (Array.isArray(value) && value.length <= 300 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
-  ids2000: (value) => (Array.isArray(value) && value.length <= 2000 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
-  showcase: (value) => (Array.isArray(value) && value.length <= 10 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
-  avatar: (value) => (["letter", "brand", "set"].includes(value) ? value : undefined),
-  packs: (value) => (Array.isArray(value) && value.length <= 20 && value.every((pack) => pack && typeof pack.set === "string" && pack.set.length <= 40 && Number.isInteger(pack.qty) && pack.qty >= 1 && pack.qty <= 50) ? value.map((pack) => ({ set: pack.set, qty: pack.qty })) : undefined),
-  json: (value) => (value && typeof value === "object" ? value : undefined),
-  bet: (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e9 ? Math.round(value * 100) / 100 : undefined)
-};
-
-// Execute une fonction du casino avec des mises imposees.
-async function withBets(bets, fn) {
-  forcedBets = bets;
-  try {
-    return await fn();
-  } finally {
-    forcedBets = null;
-  }
-}
-
-const SERVER_CALLS = {
-  openBooster: {
-    args: ["str", "times"],
-    run: async (setId, times) => {
-      const set = collectionById(setId);
-      if (!set) return;
-      state.selectedSet = set;
-      await openBooster(times);
-      // Cote serveur, tout le booster est range tout de suite (le client le revele a son rythme).
-      if (SIM) closeRevealOverlay();
-    }
-  },
-  sellCard: { args: ["str", "countOrAll"], run: (cardId, amount) => sellCard(cardId, amount) },
-  sellFilteredDuplicates: {
-    args: [],
-    ui: { cardFilter: "str", cardTypeFilter: "str", cardRarityFilter: "str", cardDuplicateFilter: "str" },
-    run: () => sellFilteredDuplicates()
-  },
-  sellPackDuplicates: { args: ["uids"], keepsReveal: true, run: (uids) => sellPackDuplicates(uids) },
-  runUpgrade: {
-    args: [],
-    ui: { upgradeSourceUids: "uids", upgradeTargetId: "str", upgradeRange: "str", upgradeFilter: "str", upgradeDupesOnly: "bool" },
-    run: () => runUpgrade()
-  },
-  // Casino. Machine a sous et Capture: tirage au moment du coup, le client rejoue les tirages.
-  slotSpin: { args: ["bet"], run: (bet) => withBets({ slotBet: bet }, () => slotSpin()) },
-  captureThrow: { args: ["bet"], run: (bet) => withBets({ captureBet: bet }, () => captureThrow()) },
-  captureCashOut: { args: [], run: () => captureCashOut() },
-  // Blackjack et Crash: infos cachees (sabot, point de crash) -> le client ne recoit que ce qui est visible.
-  bjDeal: { args: ["bet"], hidden: true, run: (bet) => withBets({ bjBet: bet }, () => bjDeal()) },
-  bjHit: { args: [], hidden: true, run: () => bjHit() },
-  bjStand: { args: [], hidden: true, run: () => bjUntilSettled(bjStand) },
-  bjDouble: { args: [], hidden: true, run: () => bjUntilSettled(bjDouble) },
-  crashStart: { args: ["bet", "bet"], hidden: true, run: (bet, auto) => withBets({ crashBet: bet, crashAuto: auto }, () => crashStart()) },
-  crashCashOut: { args: [], hidden: true, run: () => crashCashOut() },
-  // Incubateurs
-  collectIncubator: {
-    args: ["int"],
-    run: (index) => {
-      const box = ui.sleeveGrid?.querySelector(`[data-incubator="${index}"]`);
-      const got = collectIncubator(index, box?.querySelector(".inc-dome"));
-      if (got > 0) {
-        box?.classList.remove("is-collected");
-        void box?.offsetWidth;
-        box?.classList.add("is-collected");
-        updateIncubatorCounters();
-        renderPlayer();
-        saveGame();
-      }
-      return got;
-    }
-  },
-  collectAllIncubators: { args: [], run: () => collectAllIncubators() },
-  unlockIncubator: { args: [], run: () => unlockIncubator() },
-  upgradeSleeve: { args: ["int"], run: (index) => upgradeSleeve(index) },
-  removeFromIncubator: { args: ["int"], run: (index) => removeFromIncubator(index) },
-  equipSleeve: { args: ["int", "str"], run: (index, cardId) => equipSleeve(index, cardId) },
-  autoEquipIncubators: { args: [], run: () => autoEquipIncubators() },
-  // Progression
-  buyEconomyUpgrade: { args: ["str"], run: (id) => buyEconomyUpgrade(id) },
-  payLevelGate: { args: [], run: () => payLevelGate() },
-  doPrestige: { args: [], ui: { prestigeKeep: "uids" }, run: () => doPrestige() },
-  claimAchievement: { args: ["str"], run: (id) => claimAchievement(id) },
-  claimAllAchievements: { args: [], run: () => claimAllAchievements() },
-  // Mutations
-  buyMutationLab: { args: [], run: () => buyMutationLab() },
-  startMutation: { args: ["int", "str"], run: (index, uid) => startMutation(index, uid) },
-  collectMutationLab: { args: ["int"], run: (index) => collectMutationLab(index) },
-  retryMutationLab: { args: ["int"], run: (index) => retryMutationLab(index) },
-  // Actions internes: seul le serveur peut les lancer (le client les rejoue telles que le serveur les a jouees).
-  ahPostLocal: { internal: true, args: ["str", "int"], run: (uid, hours) => ahPostLocal(uid, hours) },
-  ahPayLocal: { internal: true, args: ["str", "bet"], run: (listingId, amount) => ahPayLocal(listingId, amount) },
-  flipStakeLocal: { internal: true, args: ["uids"], run: (uids) => flipStakeLocal(uids) },
-  duelPayLocal: { internal: true, args: ["packs"], run: (packs) => duelPayLocal(packs) },
-  duelRefundLocal: { internal: true, args: ["bet"], run: (cost) => { addCoins(cost); flushSave(); renderCoins(); return cost; } },
-  settleDuelLocal: { internal: true, args: ["json"], run: (duel) => { settleDuel(duel); return 1; } },
-  applyMailLocal: { internal: true, args: ["json"], run: (mail) => applyMailEntries(Array.isArray(mail) ? mail : []) },
-  // Preferences (la wishlist compte pour la vente auto des boosters: elle doit etre la meme partout).
-  setPrefs: {
-    args: [],
-    allowNoop: true,
-    keepsReveal: true,
-    ui: { wishlist: "ids300", favorites: "ids2000", showcase: "showcase", profileAvatar: "avatar" },
-    run: () => {
-      saveGame();
-      return 1;
-    }
-  },
-  resolveMutations: {
-    args: [],
-    run: () => {
-      mutationResolveAllowed = true;
-      try {
-        resolveMutationLabs();
-      } finally {
-        mutationResolveAllowed = false;
-      }
-    }
-  }
-};
-
-// Le croupier joue avec des minuteurs: on attend la fin de sa main.
-async function bjUntilSettled(action) {
-  action();
-  for (let guard = 0; state.bj.phase === "dealer" && guard < 100; guard += 1) await new Promise((resolve) => window.setTimeout(resolve, 200));
-}
-
-/* ----- Hotel des ventes / Combat / Duel: la partie "argent et cartes", jouee par le serveur ----- */
-function ahPostLocal(uid, hours) {
-  const item = findInventoryItem(uid);
-  if (!item || isItemLocked(uid) || state.tradeSelected.includes(uid)) return null;
-  if (![12, 24, 48].includes(hours)) return null;
-  const deposit = ahDeposit(item, hours);
-  if (state.coins < deposit) return null;
-  removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
-  addCoins(-deposit);
-  touchBinder();
-  flushSave();
-  renderCoins();
-  refreshHeavyViews({ skipSelectedCollection: true });
-  return { cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", mutation: item.mutation || "", deposit };
-}
-
-function ahPayLocal(listingId, amount) {
-  if (!(amount > 0) || state.coins < amount) return null;
-  addCoins(-amount);
-  state.ah.paid[listingId] = amount;
-  flushSave();
-  renderCoins();
-  return amount;
-}
-
-function flipStakeLocal(uids) {
-  const items = [...new Set(uids)].map((uid) => findInventoryItem(uid)).filter((item) => item && !state.tradeSelected.includes(item.uid));
-  if (!items.length || items.length !== new Set(uids).size) return null;
-  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: flipStakeValue(item), ...(item.mutation ? { mutation: item.mutation } : {}) }));
-  const staked = new Set(items.map((item) => item.uid));
-  if ((state.sleeves || []).some((slot) => staked.has(slot?.itemUid))) {
-    accrueSleeveIncome(Date.now());
-    state.sleeves.forEach((slot) => {
-      if (slot && staked.has(slot.itemUid)) {
-        slot.cardId = "";
-        slot.itemUid = "";
-      }
-    });
-  }
-  const byCard = new Map();
-  items.forEach((item) => {
-    if (!byCard.has(item.card.id)) byCard.set(item.card.id, new Set());
-    byCard.get(item.card.id).add(item.uid);
-  });
-  byCard.forEach((set, cardId) => removeItemsByUid(state.binder.get(cardId), set));
-  touchBinder();
-  flushSave();
-  return { cards };
-}
-
-function duelPayLocal(packs) {
-  if (!packs.length || packs.some((pack) => !collectionById(pack.set))) return null;
-  const cost = duelPackCost(packs);
-  if (!(cost > 0) || cost > state.coins) return null;
-  state.coins = Math.round((state.coins - cost) * 100) / 100;
-  flushSave();
-  renderCoins();
-  return { cost };
-}
-
-// Etat des parties de casino en cours (garde par le serveur entre deux actions).
-function casinoStateExport() {
-  return JSON.parse(JSON.stringify({
-    bj: state.bj,
-    crash: crashMp.data.round || null,
-    capture: { bet: captureUi.bet, step: captureUi.step, state: captureUi.state, lost: captureUi.lost }
-  }));
-}
-
-function casinoStateImport(saved) {
-  if (!saved || typeof saved !== "object") return;
-  if (saved.bj && Array.isArray(saved.bj.player)) state.bj = { shoe: [], ...saved.bj };
-  crashMp.data.round = saved.crash && typeof saved.crash === "object" ? saved.crash : null;
-  if (saved.capture) Object.assign(captureUi, saved.capture, { busy: false });
-}
-
-// Ce que le joueur a le droit de voir: pas le sabot, pas la carte cachee, pas le point de crash avant la fin.
-function casinoPublicView() {
-  const full = casinoStateExport();
-  const bj = full.bj ? { ...full.bj, shoe: [], dealer: (full.bj.dealer || []).map((card) => (card.hidden ? { hidden: true } : card)) } : null;
-  const crash = full.crash ? { ...full.crash } : null;
-  if (crash && crash.phase === "running") delete crash.point;
-  return { bj, crash, capture: full.capture };
-}
-
-// Client: verifie la mise avant de deranger le serveur (memes messages que le jeu).
-function casinoBetOk(inputId) {
-  const bet = readBet(inputId);
-  if (bet >= 0.1 && bet <= state.coins) return true;
-  takeBet(inputId);
-  return false;
-}
-
-// Envoie les preferences au serveur (dans la file des actions: avant le prochain booster).
-function syncPrefs() {
-  if (SIM || frozenNow != null) return;
-  serverCall("setPrefs");
-}
-
-function serverSlotSpin() {
-  if (slotUi.spinning || server.pending) return;
-  if (!casinoBetOk("slotBet")) {
-    slotUi.auto = 0;
-    renderSlots();
-    return;
-  }
-  serverCall("slotSpin", [readBet("slotBet")]);
-}
-
-// Client: rejoue les mouvements d'argent annonces par le serveur, puis affiche la partie.
-function applyCasinoEffects(effects, anchor) {
-  (Array.isArray(effects) ? effects : []).forEach(([kind, a, b]) => {
-    if (kind === "debit") {
-      state.coins = Math.round((state.coins - a) * 100) / 100;
-      queueCoinBurst(-a);
-    } else if (kind === "pay") {
-      payCasino(a);
-      coinBurst(a, anchor);
-    } else if (kind === "xp") {
-      casinoXp(a, b, anchor);
-    }
-  });
-  renderPlayer();
-  renderCasinoBalance();
-  saveGame();
-}
-
-async function applyHiddenCasino(name, response) {
-  const view = response.view || {};
-  if (name.startsWith("bj")) {
-    const anchor = document.querySelector(".bj-table");
-    const next = { shoe: [], ...view.bj };
-    if (name === "bjStand" || (name === "bjDouble" && next.phase === "done" && next.dealer.length > 2)) {
-      // Le croupier tire ses cartes une par une.
-      const dealer = next.dealer;
-      state.bj = { ...next, phase: "dealer", dealer: dealer.slice(0, 2).map((card) => ({ ...card, hidden: false })) };
-      server.casinoAnimating = true;
-      renderBlackjack();
-      for (let index = 2; index < dealer.length; index += 1) {
-        await wait(isLowPerf() ? 150 : 650);
-        state.bj.dealer.push({ ...dealer[index], fresh: true });
-        renderBlackjack();
-      }
-      await wait(isLowPerf() ? 150 : 500);
-      server.casinoAnimating = false;
-    }
-    state.bj = next;
-    applyCasinoEffects(response.effects, anchor);
-    renderBlackjack();
-    if (next.phase === "done" && (next.result === "blackjack" || next.result === "win")) {
-      anchor?.classList.remove("is-win");
-      void anchor?.offsetWidth;
-      anchor?.classList.add("is-win");
-    }
-    return;
-  }
-  if (name.startsWith("crash")) {
-    const round = view.crash;
-    const anchor = document.getElementById("crashButton");
-    applyCasinoEffects(response.effects, anchor);
-    if (name === "crashStart") {
-      crashMp.data.round = round;
-    } else if (round) {
-      const mine = round.bets?.[0];
-      if (round.phase === "ended") {
-        if (mine?.cashedAt) crashMarkPaid(round.id);
-        crashEnd(round, Boolean(round.crashed), round.final || round.point);
-        if (mine?.cashedAt && (activeView() !== "casino" || state.casinoGame !== "crash")) {
-          showToast(`<strong>Crash</strong><span>Encaissé à ${mine.cashedAt.toFixed(2).replace(".", ",")}x • +${creditMoney(Math.round(mine.bet * mine.cashedAt * 100) / 100)}</span>`, { kind: "income" });
-        }
-      }
-      crashMp.data.round = round;
-    }
-    if (activeView() === "casino" && state.casinoGame === "crash") renderCrash();
-  }
-}
-
-// Crash: le client demande regulierement au serveur si la fusee a explose (sans connaitre le point a l'avance).
-function crashPeekSoon() {
-  if (SIM || crashMp.peeking || Date.now() - (crashMp.lastPeek || 0) < 600) return;
-  const round = crashMp.data.round;
-  if (!round || round.phase !== "running" || round.point) return;
-  crashMp.peeking = true;
-  crashMp.lastPeek = Date.now();
-  gameRequest("crashPeek").then((data) => {
-    const current = crashMp.data.round;
-    if (!data?.crashed || !current || current.id !== data.id || current.phase !== "running") return;
-    current.point = data.point;
-    crashEnd(current, true, data.point);
-    if (activeView() === "casino" && state.casinoGame === "crash") renderCrash();
-  }).catch(() => {}).finally(() => {
-    crashMp.peeking = false;
-  });
-}
-
-// Verifie et applique une demande; renvoie false si elle est invalide.
-// Les actions "internal" ne sont jamais acceptees depuis une demande du joueur.
-function prepareServerCall(name, args, ui, { internal = false } = {}) {
-  const call = Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) ? SERVER_CALLS[name] : null;
-  if (!call || !Array.isArray(args) || args.length !== call.args.length) return null;
-  if (call.internal && !internal) return null;
-  const cleanArgs = call.args.map((type, index) => SERVER_ARG[type](args[index]));
-  if (cleanArgs.some((value) => value === undefined)) return null;
-  Object.entries(call.ui || {}).forEach(([field, type]) => {
-    const value = SERVER_ARG[type](ui?.[field]);
-    if (value !== undefined) state[field] = value;
-  });
-  return () => call.run(...cleanArgs);
-}
-
-function serverCallUi(name) {
-  const call = SERVER_CALLS[name];
-  return Object.fromEntries(Object.keys(call?.ui || {}).map((field) => [field, state[field]]));
-}
-
-// Vente des doublons du resume d'un booster: le client choisit les exemplaires (summarySaleItems),
-// le serveur vend exactement ceux-la s'ils sont encore la, pas bloques, et jamais le dernier exemplaire.
-function sellPackDuplicates(uids) {
-  const locked = lockedItemUids();
-  const wanted = new Set(uids);
-  let total = 0;
-  state.binder.forEach((entry) => {
-    const sale = (entry.items || []).filter((item) => wanted.has(item.uid) && !locked.has(item.uid));
-    const keep = entry.count - sale.length;
-    const sellable = keep >= 1 ? sale : sale.slice(0, Math.max(0, entry.count - 1));
-    sellable.forEach((item) => {
-      const value = quickSellValue({ ...item, card: entry.card });
-      if (removeItemsByUid(state.binder.get(entry.card.id), new Set([item.uid]))) total += value;
-    });
-  });
-  if (total <= 0) return 0;
-  addCoins(total);
-  (state.lastPack || []).forEach((item) => {
-    if (wanted.has(item.uid) && !state.binder.get(item.card.id)?.items?.some((owned) => owned.uid === item.uid)) item.autoSold = true;
-  });
-  const button = ui.revealStage?.querySelector("[data-sell-summary]");
-  if (button) {
-    button.textContent = `Vendu • +${money(total)}`;
-    button.disabled = true;
-  }
-  renderPlayer();
-  refreshHeavyViews();
-  return total;
-}
-
-const initPromise = init().catch((error) => {
+init().catch((error) => {
   console.error(error);
   ui.loading.textContent = "Erreur: données non chargées.";
-  if (SIM) throw error;
 });
-
-// Mode serveur: acces interne pour lib/sim.js (n'existe pas dans le navigateur).
-if (SIM) {
-  globalThis.__TCG_SIM_API__ = {
-    ready: initPromise,
-    state,
-    // eslint-disable-next-line no-eval
-    evaluate: (code) => eval(code),
-    input: null,
-    setTap: (fn) => { rngTap = fn; },
-    digest: (raw) => economyDigest(JSON.parse(raw)),
-    currentDigest: () => economyDigest(JSON.parse(JSON.stringify(buildSaveObject()))),
-    prepareCall: (name, args, ui) => prepareServerCall(name, args, ui),
-    prepareInternal: (name, args) => prepareServerCall(name, args, {}, { internal: true }),
-    allowNoop: (name) => Boolean(Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) && SERVER_CALLS[name].allowNoop),
-    isHidden: (name) => Boolean(Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) && SERVER_CALLS[name].hidden),
-    casinoExport: () => JSON.stringify(casinoStateExport()),
-    fingerprint: () => JSON.stringify(buildSaveObject()) + JSON.stringify(casinoStateExport()),
-    casinoImport: (raw) => casinoStateImport(raw ? JSON.parse(raw) : null),
-    casinoView: () => JSON.stringify(casinoPublicView()),
-    startEffects: () => { casinoEffects = []; },
-    takeEffects: () => { const out = JSON.stringify(casinoEffects || []); casinoEffects = null; return out; },
-    profile: () => publicProfile(),
-    player: () => ({ ...state.player }),
-    freeze: (time) => { frozenNow = time; uidCounter = 0; },
-    exportSave: () => {
-      flushSave();
-      return window.localStorage.getItem(SAVE_KEY);
-    }
-  };
-}
 
 if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
   // eslint-disable-next-line no-eval
