@@ -59,7 +59,7 @@ const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
 const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
 const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
-const SLEEVE_HOURLY_RATE = 0.03; // v114: 3 %/h de la valeur de la carte (avant 4,5 %)
+const SLEEVE_HOURLY_RATE = 0.025; // v115: 2,5 %/h de la valeur de la carte (avant 3 %)
 const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
@@ -9575,7 +9575,7 @@ function mutationCost(mutation, item = null) {
   return Math.round(Math.max(fixed, scaled) * 100) / 100;
 }
 function mutationPriceLabel(mutation) {
-  return `${money(mutationCost(mutation))} min • ${Math.round((MUTATION_VALUE_RATES[mutation.id] || 0) * 100)} %`;
+  return `coûte ${Math.round((MUTATION_VALUE_RATES[mutation.id] || 0) * 100)} % de la carte`;
 }
 
 function startMutation(labIndex, uid) {
@@ -9746,8 +9746,8 @@ function renderMutationPicker() {
     <div class="flip-picker" data-mut-picker>
       <div class="flip-picker-card">
         <header><div><strong>Choisir une carte à muter</strong><small>Labo ${state.mutationPicker + 1}</small></div><button type="button" class="ghost-button" data-mut-close>Fermer</button></header>
-        <p class="flip-rule">Seules les cartes qui peuvent encore monter sont listées. <b>Le prix est payé dès que tu choisis la carte</b> : il dépend de la mutation visée et de la valeur de la carte (affiché sur chaque carte).</p>
-        <div class="mut-price-list">${MUTATIONS.slice(0, unlockedMutationCount()).map((m) => `<span class="mut-chip mutc-${m.id}">${m.label} <b>${mutationPriceLabel(m)}</b></span>`).join("")}</div>
+        <p class="flip-rule">Choisis une carte : elle tente la rareté suivante. <b>Le prix est sur la carte</b> et il est payé tout de suite.</p>
+        <div class="mut-price-list">${MUTATIONS.slice(0, unlockedMutationCount()).map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join('<span class="mut-chip-arrow">→</span>')}</div>
         <input type="search" class="flip-search" data-mut-search placeholder="Chercher une carte..." value="${escapeAttr(state.mutationQuery || "")}" autocomplete="off" />
         <div class="flip-pick-grid">${items.map((item) => {
           const next = nextMutationFor(item);
@@ -9756,7 +9756,7 @@ function renderMutationPicker() {
             <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
             <i class="mut-price-pill">${money(cost)}</i>
             <span>${escapeAttr(item.card.name)}</span>
-            <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %) • ${money(cost)}</small>
+            <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %)</small>
           </button>`;
         }).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}</div>
         <footer></footer>
