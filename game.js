@@ -9909,7 +9909,7 @@ function renderEvents() {
     ${live}
     <section class="ev-block">
       <h3>À venir</h3>
-      <div class="ev-upcoming">${upcoming.map((e, i) => `<article style="--ev-color:#9fb4ff"><span class="ev-icon">❓</span><div><strong>Événement mystère</strong><small>${formatEventHour(e.start)}</small></div>${i === 0 ? `<b>dans <span data-ev-next>${formatEventClock(e.start - now)}</span></b>` : ""}</article>`).join("")}</div>
+      <div class="ev-upcoming">${upcoming.map((e, i) => `<article style="--ev-color:#9fb4ff"><span class="ev-icon">❓</span><div><strong>Événement mystère</strong><small>${formatEventHour(e.start)}</small>${i === 0 ? `<b>dans <span data-ev-next>${formatEventClock(e.start - now)}</span></b>` : ""}</div></article>`).join("")}</div>
     </section>
     <section class="ev-block">
       <h3>Les 5 événements</h3>

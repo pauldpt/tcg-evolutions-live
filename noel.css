@@ -1566,3 +1566,4 @@ html body .tab-button.active:not(:disabled):hover { background: #fff !important;
 html body #accountModal.is-gate { z-index: 5000 !important; background: rgba(8, 14, 40, 0.82) !important; backdrop-filter: blur(10px); }
 html body #accountModal.is-gate #closeAccountModal { display: none !important; }
 #accountModal.is-gate .account-gate-note { display: block; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 204, 0, 0.16); border: 1px solid rgba(255, 204, 0, 0.5); font-weight: 700; font-size: 0.9rem; line-height: 1.35; color: #ffe27a !important; }
+.ev-upcoming article div b { display: block; white-space: nowrap; margin-top: 2px; }
