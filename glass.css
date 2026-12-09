@@ -3741,6 +3741,12 @@ html body .prestige2-view.active, html body .mutation-view.active { display: gri
 .mut-timer { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; }
 .mut-lab-actions { display: grid; gap: 6px; }
 .mut-lab-actions button { padding: 8px 10px; font-size: 12px; }
+.mut-lab-speed { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .12); font-size: 12px; font-weight: 800; }
+.mut-lab-speed > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mut-lab-speed > span svg { width: 14px; height: 14px; }
+.mut-lab-speed small { opacity: .65; font-weight: 700; }
+.mut-lab-speed button { padding: 6px 8px; font-size: 11px; white-space: nowrap; }
+.mut-lab-speed .mut-speed-max { color: #ffd76a; }
 .mut-ladder-wrap { display: grid; gap: 8px; }
 .mut-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .mut-ladder li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); }

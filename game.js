@@ -89,11 +89,10 @@ const PSA_GRADES = [
 ];
 const ECONOMY_UPGRADES = [
   { id: "boosterDiscount", label: "Réduction boosters", unit: "%", maxBonus: 12, baseCost: 60 },
-  { id: "xpBoost", label: "Bonus XP", unit: "%", maxBonus: 20, baseCost: 50 },
-  { id: "labSpeed", label: "Vitesse des mutations", unit: "min", baseCost: 20000 }
+  { id: "xpBoost", label: "Bonus XP", unit: "%", maxBonus: 20, baseCost: 50 }
 ];
-// Labos de mutation: 10 min au niveau 1, 3 min au niveau 20 (lineaire).
-const LAB_SPEED_MAX_LEVEL = 20;
+// Labos de mutation: chacun s'ameliore separement, 10 min au niveau 1 -> 1 min au niveau 10.
+const LAB_LEVEL_MAX = 10;
 const BASE_SLEEVE_SLOTS = 20;
 const MAX_SLEEVE_LEVEL = 10;
 // Toutes les series sont debloquees au niveau 75: le Prestige s'ouvre la (v61).
@@ -431,6 +430,7 @@ const state = {
   prestige: 0,
   mutationLabs: [],
   mutationLabCount: 1,
+  mutationLabLevels: [],
   mutationPicker: null,
   mutationQuery: "",
   prestigeKeep: [],
@@ -641,7 +641,6 @@ function cardValue(card) {
 
 // Bonus XP: +5 niveaux max a chaque prestige (10 de base). Reduction boosters reste a 10.
 function economyMaxLevel(upgradeId) {
-  if (upgradeId === "labSpeed") return LAB_SPEED_MAX_LEVEL;
   return upgradeId === "xpBoost" ? 10 + 5 * Math.max(0, state.prestige || 0) : 10;
 }
 
@@ -2122,22 +2121,6 @@ function renderRarityLab() {
   `;
   ui.economyUpgradeGrid.innerHTML = ECONOMY_UPGRADES.map((upgrade) => {
     const level = economyLevel(upgrade.id);
-    if (upgrade.id === "labSpeed") {
-      const max = economyMaxLevel(upgrade.id);
-      const cost = economyUpgradeCost(upgrade.id);
-      return `
-      <article class="lab-upgrade-card economy-card">
-        <div class="lab-rarity-preview economy-preview economy-${upgrade.id}">${icon("clock")}</div>
-        <div>
-          <strong>${upgrade.label}</strong>
-          <small>Niveau ${level}/${max} • durée d'une mutation</small>
-          <em>${formatLabDuration(mutationDurationMs(level))}${level < max ? ` → ${formatLabDuration(mutationDurationMs(level + 1))}` : " max"}</em>
-        </div>
-        <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${!state.prestige || level >= max || state.coins < cost ? "disabled" : ""}>
-          ${!state.prestige ? "Débloqué au Prestige 1" : level >= max ? "Max" : `Améliorer ${money(cost)}`}
-        </button>
-      </article>`;
-    }
     const bonus = economyBonus(upgrade.id);
     const nextCost = economyUpgradeCost(upgrade.id);
     const max = economyMaxLevel(upgrade.id);
@@ -2167,8 +2150,6 @@ function economyUpgradeCost(upgradeId) {
 }
 
 function buyEconomyUpgrade(upgradeId) {
-  // Les mutations ne s'ouvrent qu'au Prestige 1: pas d'achat de vitesse avant.
-  if (upgradeId === "labSpeed" && !state.prestige) return;
   const level = economyLevel(upgradeId);
   if (level >= economyMaxLevel(upgradeId)) return;
   const cost = economyUpgradeCost(upgradeId);
@@ -6004,6 +5985,7 @@ function flushSave() {
     prestige: state.prestige,
     mutationLabs: state.mutationLabs,
     mutationLabCount: state.mutationLabCount,
+    mutationLabLevels: state.mutationLabLevels,
     loginStreak: state.loginStreak,
     lastLoginDate: state.lastLoginDate,
     tradesCompleted: state.tradesCompleted,
@@ -6181,6 +6163,16 @@ function loadSave() {
     state.prestige = Math.max(0, Math.min(PRESTIGE_MAX, Number(save.prestige) || 0));
     state.mutationLabCount = Number(save.mutationLabCount) || 1;
     state.mutationLabs = Array.isArray(save.mutationLabs) ? save.mutationLabs.filter((lab) => lab && typeof lab === "object").slice(0, MUTATION_LAB_MAX) : [];
+    if (Array.isArray(save.mutationLabLevels)) {
+      state.mutationLabLevels = save.mutationLabLevels.slice(0, MUTATION_LAB_MAX).map((level) => clamp(Math.round(Number(level) || 1), 1, LAB_LEVEL_MAX));
+    } else {
+      // Ancienne amelioration globale "Vitesse des mutations" (onglet Bonus): chaque labo deja achete
+      // recoit le niveau qui donne au moins la meme vitesse.
+      const oldLevel = Math.max(1, Math.min(20, Number(new Map(save.economyUpgradeLevels || []).get("labSpeed")) || 1));
+      const oldMinutes = 10 - 7 * (oldLevel - 1) / 19;
+      const level = clamp(Math.ceil(11 - oldMinutes - 1e-9), 1, LAB_LEVEL_MAX);
+      state.mutationLabLevels = Array.from({ length: Math.max(1, Number(save.mutationLabCount) || 1) }, () => level);
+    }
     state.loginStreak = Math.max(1, Number(save.loginStreak) || 1);
     state.lastLoginDate = save.lastLoginDate || "";
     state.tradesCompleted = Number(save.tradesCompleted) || 0;
@@ -6283,6 +6275,7 @@ function clearSession() {
   state.prestige = 0;
   state.mutationLabs = [];
   state.mutationLabCount = 1;
+  state.mutationLabLevels = [];
   state.prestigeKeep = [];
   state.tradesCompleted = 0;
   state.battleWins = 0;
@@ -8870,9 +8863,37 @@ const PRESTIGE_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const PRESTIGE_MAX = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
 const MUTATION_LAB_MAX = 20;
 
-function mutationDurationMs(level = economyLevel("labSpeed")) {
-  const t = (Math.max(1, Math.min(LAB_SPEED_MAX_LEVEL, level)) - 1) / (LAB_SPEED_MAX_LEVEL - 1);
-  return Math.round((10 - 7 * t) * 60 * 1000);
+// Chaque labo s'ameliore separement: 10 min au niveau 1, -1 min par niveau, 1 min au niveau 10 (max).
+function mutationLabLevel(index) {
+  if (!Array.isArray(state.mutationLabLevels)) state.mutationLabLevels = [];
+  return clamp(Math.round(Number(state.mutationLabLevels[index]) || 1), 1, LAB_LEVEL_MAX);
+}
+function mutationDurationMs(index = 0, level = mutationLabLevel(index)) {
+  return Math.round((11 - clamp(level, 1, LAB_LEVEL_MAX)) * 60 * 1000);
+}
+function mutationLabUpgradeCost(index) {
+  return Math.round(3000 * mutationLabLevel(index) ** 1.6 / 100) * 100;
+}
+function upgradeMutationLab(index) {
+  ensureMutationLabs();
+  if (index < 0 || index >= mutationLabCount()) return;
+  const level = mutationLabLevel(index);
+  if (level >= LAB_LEVEL_MAX) return;
+  const cost = mutationLabUpgradeCost(index);
+  if (state.coins < cost) return pulseNoMoney();
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  queueCoinBurst(-cost);
+  state.mutationLabLevels[index] = level + 1;
+  renderPlayer();
+  renderMutations();
+  saveGame();
+}
+function mutationLabSpeedHtml(index) {
+  const level = mutationLabLevel(index);
+  const cost = mutationLabUpgradeCost(index);
+  return `<div class="mut-lab-speed"><span>${icon("clock")} ${formatLabDuration(mutationDurationMs(index))} <small>niv. ${level}/${LAB_LEVEL_MAX}</small></span>${level >= LAB_LEVEL_MAX
+    ? `<b class="mut-speed-max">Max</b>`
+    : `<button type="button" class="ghost-button" data-mut-speed="${index}" ${state.coins < cost ? "disabled" : ""}>→ ${formatLabDuration(mutationDurationMs(index, level + 1))} • ${money(cost)}</button>`}</div>`;
 }
 
 function formatLabDuration(ms) {
@@ -8989,7 +9010,7 @@ function startMutation(labIndex, uid) {
   state.coins = Math.round((state.coins - cost) * 100) / 100;
   queueCoinBurst(-cost);
   renderPlayer();
-  Object.assign(lab, { itemUid: uid, target: target.id, from: item.mutation || "", startedAt: Date.now(), endsAt: Date.now() + mutationDurationMs(), result: null });
+  Object.assign(lab, { itemUid: uid, target: target.id, from: item.mutation || "", startedAt: Date.now(), endsAt: Date.now() + mutationDurationMs(labIndex), result: null });
   state.mutationPicker = null;
   touchBinder();
   saveGame();
@@ -9094,7 +9115,7 @@ function renderMutations() {
   const labs = state.mutationLabs.map((lab, index) => {
     const item = lab.itemUid ? findInventoryItem(lab.itemUid) : null;
     if (!item) {
-      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button><small class="mut-price-hint">Payant : de ${money(mutationCost({ id: "gold" }))} à ${money(mutationCost({ id: "hacker" }))} selon la mutation visée</small></article>`;
+      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button><small class="mut-price-hint">Payant : de ${money(mutationCost({ id: "gold" }))} à ${money(mutationCost({ id: "hacker" }))} selon la mutation visée</small>${mutationLabSpeedHtml(index)}</article>`;
     }
     const target = mutationById(lab.target);
     if (lab.result) {
@@ -9108,10 +9129,11 @@ function renderMutations() {
             <button type="button" class="ghost-button" data-mut-collect="${index}">Récupérer</button>
             ${next ? `<button type="button" class="flip-cta" data-mut-retry="${index}">Tenter ${next.label} (${Math.round(next.chance * 100)} %) • ${money(mutationCost(next))}</button>` : ""}
           </div>
+          ${mutationLabSpeedHtml(index)}
         </article>`;
     }
     const left = lab.endsAt - Date.now();
-    const progress = Math.min(100, Math.max(0, (1 - left / Math.max(1, (lab.endsAt - (lab.startedAt || lab.endsAt - mutationDurationMs())))) * 100));
+    const progress = Math.min(100, Math.max(0, (1 - left / Math.max(1, (lab.endsAt - (lab.startedAt || lab.endsAt - mutationDurationMs(index))))) * 100));
     return `
       <article class="mut-lab is-running">
         <span class="mut-lab-num">Labo ${index + 1}</span>
@@ -9119,12 +9141,13 @@ function renderMutations() {
         ${mutationCardHtml(item)}
         <div class="mut-progress"><i style="width:${progress.toFixed(1)}%"></i></div>
         <span class="mut-timer" data-mut-timer="${index}">${formatLabTime(left)}</span>
+        ${mutationLabSpeedHtml(index)}
       </article>`;
   }).join("");
   const canBuy = mutationLabCount() < MUTATION_LAB_MAX;
   body.innerHTML = `
     <div class="mut-intro">
-      <p>Mets une carte dans un labo: au bout de <b>${formatLabDuration(mutationDurationMs())}</b> (améliorable dans Bonus → Économie) elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur. <b>Chaque tentative se paie</b> : le prix dépend de la mutation visée (pas de la carte).</p>
+      <p>Mets une carte dans un labo: au bout du temps du labo (de 10 min à 1 min, <b>chaque labo s'améliore séparément</b>) elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur. <b>Chaque tentative se paie</b> : le prix dépend de la mutation visée (pas de la carte).</p>
       ${canBuy ? `<button type="button" class="flip-cta" data-mut-buy>Nouveau labo (${mutationLabCount()}/${MUTATION_LAB_MAX}) • ${money(mutationLabCost())}</button>` : `<span class="mut-maxed">${MUTATION_LAB_MAX}/${MUTATION_LAB_MAX} labos</span>`}
     </div>
     <div class="mut-labs">${labs}</div>
@@ -9164,7 +9187,7 @@ function tickMutations() {
     if (!node || !lab.endsAt) return;
     node.textContent = formatLabTime(lab.endsAt - Date.now());
     const bar = node.parentElement?.querySelector(".mut-progress i");
-    if (bar) bar.style.width = `${Math.min(100, Math.max(0, (1 - (lab.endsAt - Date.now()) / Math.max(1, lab.endsAt - (lab.startedAt || lab.endsAt - mutationDurationMs()))) * 100)).toFixed(1)}%`;
+    if (bar) bar.style.width = `${Math.min(100, Math.max(0, (1 - (lab.endsAt - Date.now()) / Math.max(1, lab.endsAt - (lab.startedAt || lab.endsAt - mutationDurationMs(index)))) * 100)).toFixed(1)}%`;
   });
 }
 
@@ -9394,6 +9417,8 @@ function setupPrestigeMutations() {
     }
     const pick = target.closest("[data-mut-pick]");
     if (pick) return startMutation(state.mutationPicker, pick.dataset.mutPick);
+    const speed = target.closest("[data-mut-speed]");
+    if (speed) return upgradeMutationLab(Number(speed.dataset.mutSpeed));
     const collect = target.closest("[data-mut-collect]");
     if (collect) return collectMutationLab(Number(collect.dataset.mutCollect));
     const retry = target.closest("[data-mut-retry]");
