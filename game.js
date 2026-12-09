@@ -66,10 +66,10 @@ const MAX_PRESTIGE = 100;
 const SLEEVE_GAIN_DIVISOR = 24;
 const PRESTIGE_REQUIRED_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const ACHIEVEMENT_DEFINITIONS = [
-  { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "500€" },
+  { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "100€" },
   { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
-  { id: "first_trade", tier: "Débutant", medal: "bronze", title: "Premier deal", description: "Vendre ou acheter une carte à l'Hôtel des ventes", reward: "1 000€" },
-  { id: "first_duplicate", tier: "Débutant", medal: "bronze", title: "Premier Doublon", description: "Obtenir une carte déjà possédée", reward: "250€" },
+  { id: "first_trade", tier: "Débutant", medal: "bronze", title: "Premier deal", description: "Vendre ou acheter une carte à l'Hôtel des ventes", reward: "200€" },
+  { id: "first_duplicate", tier: "Débutant", medal: "bronze", title: "Premier Doublon", description: "Obtenir une carte déjà possédée", reward: "50€" },
   { id: "collector_100", tier: "Collection", medal: "silver", title: "Collectionneur", description: "100 cartes différentes" },
   { id: "archivist_250", tier: "Collection", medal: "silver", title: "Archiviste", description: "250 cartes différentes" },
   { id: "museum_500", tier: "Collection", medal: "silver", title: "Musée Pokémon", description: "500 cartes différentes" },
@@ -94,40 +94,40 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "addict_1000", tier: "Secrets", medal: "cards", title: "Addict", description: "Ouvrir 1000 boosters" },
   { id: "no_life_30", tier: "Secrets", medal: "moon", title: "No Life", description: "Se connecter 30 jours de suite" },
   { id: "sleeve_1m", tier: "Secrets", medal: "chart", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux incubateurs" },
-  { id: "boosters_10", tier: "Boosters", medal: "bronze", title: "Ça s'ouvre tout seul", description: "Ouvrir 10 boosters", reward: "300€" },
-  { id: "boosters_100", tier: "Boosters", medal: "silver", title: "Déchireur de papier", description: "Ouvrir 100 boosters", reward: "2 500€" },
-  { id: "boosters_500", tier: "Boosters", medal: "gold", title: "Usine à boosters", description: "Ouvrir 500 boosters", reward: "15 000€" },
-  { id: "boosters_5000", tier: "Boosters", medal: "trophy", title: "Montagne de papier", description: "Ouvrir 5 000 boosters", reward: "250 000€" },
-  { id: "boosters_10000", tier: "Boosters", medal: "crown", title: "Légende des boosters", description: "Ouvrir 10 000 boosters", reward: "1 000 000€" },
-  { id: "collector_2500", tier: "Collection", medal: "gold", title: "Encyclopédie", description: "2 500 cartes différentes", reward: "100 000€" },
-  { id: "collector_5000", tier: "Collection", medal: "trophy", title: "Bibliothèque nationale", description: "5 000 cartes différentes", reward: "500 000€" },
-  { id: "collector_10000", tier: "Collection", medal: "crown", title: "Pokédex vivant", description: "10 000 cartes différentes", reward: "2 000 000€" },
-  { id: "value_10k", tier: "Collection", medal: "bronze", title: "Petit trésor", description: "Collection d'une valeur de 10 000€", reward: "1 000€" },
-  { id: "value_100k", tier: "Collection", medal: "silver", title: "Coffre-fort", description: "Collection d'une valeur de 100 000€", reward: "10 000€" },
-  { id: "value_1m", tier: "Collection", medal: "gold", title: "Musée privé", description: "Collection d'une valeur de 1M€", reward: "100 000€" },
-  { id: "sets_5", tier: "Séries", medal: "gold", title: "Complétiste", description: "Compléter 5 séries", reward: "50 000€" },
-  { id: "sets_15", tier: "Séries", medal: "trophy", title: "Archiviste des séries", description: "Compléter 15 séries", reward: "300 000€" },
-  { id: "foreign_jp", tier: "Séries", medal: "bronze", title: "Konnichiwa", description: "Obtenir une carte d'une série japonaise", reward: "1 000€" },
-  { id: "foreign_en", tier: "Séries", medal: "bronze", title: "Import US", description: "Obtenir une carte d'une série anglaise", reward: "1 000€" },
-  { id: "vintage", tier: "Séries", medal: "silver", title: "Vintage", description: "Obtenir une carte du Set de Base", reward: "5 000€" },
-  { id: "psa10_50", tier: "PSA", medal: "silver", title: "Collection de diamants", description: "50 PSA 10", reward: "25 000€" },
-  { id: "level_10", tier: "Niveaux", medal: "bronze", title: "Dresseur confirmé", description: "Atteindre le niveau 10", reward: "1 000€" },
-  { id: "level_25", tier: "Niveaux", medal: "silver", title: "Champion d'arène", description: "Atteindre le niveau 25", reward: "5 000€" },
-  { id: "level_50", tier: "Niveaux", medal: "gold", title: "Membre du Conseil 4", description: "Atteindre le niveau 50", reward: "25 000€" },
-  { id: "level_100", tier: "Niveaux", medal: "trophy", title: "Maître Pokémon", description: "Atteindre le niveau 75 (toutes les séries)", reward: "100 000€" },
-  { id: "prestige_1", tier: "Prestige", medal: "silver", title: "Renaissance", description: "Faire un premier Prestige", reward: "10 000€" },
-  { id: "prestige_3", tier: "Prestige", medal: "gold", title: "Phénix", description: "Atteindre le Prestige 3", reward: "50 000€" },
-  { id: "prestige_5", tier: "Prestige", medal: "trophy", title: "Immortel", description: "Atteindre le Prestige 5", reward: "200 000€" },
-  { id: "prestige_max", tier: "Prestige", medal: "crown", title: "Au sommet", description: "Atteindre le Prestige maximum", reward: "1 000 000€" },
-  { id: "first_mutation", tier: "Mutations", medal: "bronze", title: "Expérience réussie", description: "Posséder une carte mutée", reward: "5 000€" },
-  { id: "mutations_10", tier: "Mutations", medal: "silver", title: "Savant fou", description: "Posséder 10 cartes mutées", reward: "25 000€" },
-  { id: "mutation_top", tier: "Mutations", medal: "trophy", title: "Mutation ultime", description: "Posséder une carte Hacker", reward: "250 000€" },
-  { id: "labs_5", tier: "Mutations", medal: "silver", title: "Complexe scientifique", description: "Avoir 5 laboratoires de mutation", reward: "20 000€" },
-  { id: "incubators_10", tier: "Sleeve", medal: "silver", title: "Couveuse", description: "Débloquer 10 incubateurs", reward: "10 000€" },
-  { id: "sleeve_10k", tier: "Sleeve", medal: "bronze", title: "Rentier", description: "Récupérer 10 000€ grâce aux incubateurs", reward: "2 000€" },
-  { id: "trades_10", tier: "Social", medal: "silver", title: "Marchand", description: "10 ventes ou achats à l'Hôtel des ventes", reward: "10 000€" },
-  { id: "showcase_full", tier: "Social", medal: "silver", title: "Vitrine complète", description: "Remplir les 10 places de ta vitrine", reward: "5 000€" },
-  { id: "streak_7", tier: "Social", medal: "bronze", title: "Fidèle", description: "Se connecter 7 jours de suite", reward: "5 000€" },
+  { id: "boosters_10", tier: "Boosters", medal: "bronze", title: "Ça s'ouvre tout seul", description: "Ouvrir 10 boosters", reward: "100€" },
+  { id: "boosters_100", tier: "Boosters", medal: "silver", title: "Déchireur de papier", description: "Ouvrir 100 boosters", reward: "500€" },
+  { id: "boosters_500", tier: "Boosters", medal: "gold", title: "Usine à boosters", description: "Ouvrir 500 boosters", reward: "2 000€" },
+  { id: "boosters_5000", tier: "Boosters", medal: "trophy", title: "Montagne de papier", description: "Ouvrir 5 000 boosters", reward: "15 000€" },
+  { id: "boosters_10000", tier: "Boosters", medal: "crown", title: "Légende des boosters", description: "Ouvrir 10 000 boosters", reward: "40 000€" },
+  { id: "collector_2500", tier: "Collection", medal: "gold", title: "Encyclopédie", description: "2 500 cartes différentes", reward: "10 000€" },
+  { id: "collector_5000", tier: "Collection", medal: "trophy", title: "Bibliothèque nationale", description: "5 000 cartes différentes", reward: "30 000€" },
+  { id: "collector_10000", tier: "Collection", medal: "crown", title: "Pokédex vivant", description: "10 000 cartes différentes", reward: "100 000€" },
+  { id: "value_10k", tier: "Collection", medal: "bronze", title: "Petit trésor", description: "Collection d'une valeur de 10 000€", reward: "500€" },
+  { id: "value_100k", tier: "Collection", medal: "silver", title: "Coffre-fort", description: "Collection d'une valeur de 100 000€", reward: "3 000€" },
+  { id: "value_1m", tier: "Collection", medal: "gold", title: "Musée privé", description: "Collection d'une valeur de 1M€", reward: "20 000€" },
+  { id: "sets_5", tier: "Séries", medal: "gold", title: "Complétiste", description: "Compléter 5 séries", reward: "5 000€" },
+  { id: "sets_15", tier: "Séries", medal: "trophy", title: "Archiviste des séries", description: "Compléter 15 séries", reward: "20 000€" },
+  { id: "foreign_jp", tier: "Séries", medal: "bronze", title: "Konnichiwa", description: "Obtenir une carte d'une série japonaise", reward: "200€" },
+  { id: "foreign_en", tier: "Séries", medal: "bronze", title: "Import US", description: "Obtenir une carte d'une série anglaise", reward: "200€" },
+  { id: "vintage", tier: "Séries", medal: "silver", title: "Vintage", description: "Obtenir une carte du Set de Base", reward: "500€" },
+  { id: "psa10_50", tier: "PSA", medal: "silver", title: "Collection de diamants", description: "50 PSA 10", reward: "3 000€" },
+  { id: "level_10", tier: "Niveaux", medal: "bronze", title: "Dresseur confirmé", description: "Atteindre le niveau 10", reward: "200€" },
+  { id: "level_25", tier: "Niveaux", medal: "silver", title: "Champion d'arène", description: "Atteindre le niveau 25", reward: "1 000€" },
+  { id: "level_50", tier: "Niveaux", medal: "gold", title: "Membre du Conseil 4", description: "Atteindre le niveau 50", reward: "3 000€" },
+  { id: "level_100", tier: "Niveaux", medal: "trophy", title: "Maître Pokémon", description: "Atteindre le niveau 75 (toutes les séries)", reward: "10 000€" },
+  { id: "prestige_1", tier: "Prestige", medal: "silver", title: "Renaissance", description: "Faire un premier Prestige", reward: "5 000€" },
+  { id: "prestige_3", tier: "Prestige", medal: "gold", title: "Phénix", description: "Atteindre le Prestige 3", reward: "15 000€" },
+  { id: "prestige_5", tier: "Prestige", medal: "trophy", title: "Immortel", description: "Atteindre le Prestige 5", reward: "40 000€" },
+  { id: "prestige_max", tier: "Prestige", medal: "crown", title: "Au sommet", description: "Atteindre le Prestige maximum", reward: "100 000€" },
+  { id: "first_mutation", tier: "Mutations", medal: "bronze", title: "Expérience réussie", description: "Posséder une carte mutée", reward: "500€" },
+  { id: "mutations_10", tier: "Mutations", medal: "silver", title: "Savant fou", description: "Posséder 10 cartes mutées", reward: "3 000€" },
+  { id: "mutation_top", tier: "Mutations", medal: "trophy", title: "Mutation ultime", description: "Posséder une carte Hacker", reward: "20 000€" },
+  { id: "labs_5", tier: "Mutations", medal: "silver", title: "Complexe scientifique", description: "Avoir 5 laboratoires de mutation", reward: "3 000€" },
+  { id: "incubators_10", tier: "Sleeve", medal: "silver", title: "Couveuse", description: "Débloquer 10 incubateurs", reward: "2 000€" },
+  { id: "sleeve_10k", tier: "Sleeve", medal: "bronze", title: "Rentier", description: "Récupérer 10 000€ grâce aux incubateurs", reward: "1 000€" },
+  { id: "trades_10", tier: "Social", medal: "silver", title: "Marchand", description: "10 ventes ou achats à l'Hôtel des ventes", reward: "1 000€" },
+  { id: "showcase_full", tier: "Social", medal: "silver", title: "Vitrine complète", description: "Remplir les 10 places de ta vitrine", reward: "500€" },
+  { id: "streak_7", tier: "Social", medal: "bronze", title: "Fidèle", description: "Se connecter 7 jours de suite", reward: "1 000€" },
   { id: "tcg_king", tier: "Secrets", medal: "crown", title: "Roi du TCG", description: "Obtenir tous les autres succès" },
   { id: "ultimate_collector", tier: "Ultime", medal: "crown", title: "Le Collectionneur Ultime", description: "Toutes les cartes, toutes les séries, Prestige 100, 1000 PSA 10, 1000 victoires Booster Battle", reward: "Nom en or, cadre arc-en-ciel permanent, titre exclusif affiché partout" }
 ];
@@ -2414,7 +2414,18 @@ function renderUpgrade() {
   const targets = sourceItem ? upgradeTargetCandidates(sourceItem) : [];
   const targetCard = state.cardsById.get(state.upgradeTargetId);
   if (!targetCard || !targets.some((card) => card.id === targetCard.id)) {
-    state.upgradeTargetId = targets[0]?.id || "";
+    // Cible par defaut (et quand on ajoute/retire des cartes): la plus proche de 50 % de chance, la plus rare a egalite,
+    // au lieu de la toute premiere de la liste (une carte quasi sans valeur a 80 %, qui changeait a chaque clic).
+    let best = null;
+    let bestScore = Infinity;
+    for (const card of targets) {
+      const score = Math.abs(upgradeChance(sourceItem, card) - 0.5) * 100 - effectiveRarityScore(card) * 0.3;
+      if (score < bestScore) {
+        best = card;
+        bestScore = score;
+      }
+    }
+    state.upgradeTargetId = best?.id || "";
   }
   const selectedTarget = state.cardsById.get(state.upgradeTargetId) || null;
   const chance = sourceItem && selectedTarget ? upgradeChance(sourceItem, selectedTarget, state.upgradeMultiplier) : 0;
@@ -2558,10 +2569,14 @@ function upgradeTargetCandidates(sourceItem) {
     list.push({ card, value });
   }
   state.upgradeTargetTotal = list.length;
-  return list
-    .sort((a, b) => a.value - b.value || effectiveRarityScore(b.card) - effectiveRarityScore(a.card))
-    .slice(0, UPGRADE_RENDER_LIMIT)
-    .map((entry) => entry.card);
+  list.sort((a, b) => a.value - b.value || effectiveRarityScore(b.card) - effectiveRarityScore(a.card));
+  if (list.length <= UPGRADE_RENDER_LIMIT) return list.map((entry) => entry.card);
+  // Trop de cibles: on en montre un echantillon reparti sur toute la fourchette (de ~80 % a ~1 %),
+  // et plus seulement les moins cheres (qui etaient toutes a ~80 %).
+  const picked = [];
+  const step = (list.length - 1) / (UPGRADE_RENDER_LIMIT - 1);
+  for (let i = 0; i < UPGRADE_RENDER_LIMIT; i += 1) picked.push(list[Math.round(i * step)].card);
+  return [...new Set(picked)];
 }
 
 function upgradeCandidateScore(sourceItem, card, targetValue) {
@@ -4223,7 +4238,7 @@ function revealSuspenseItem() {
 }
 
 function applyAutoSellIfNeeded(item) {
-  if (!item || item.isNew) return;
+  if (!item || item.isNew || item.wished) return;
   if (shouldAutoSellPull(item)) {
     item.autoSold = true;
     item.autoSoldValue = quickSellValue(item);
@@ -4235,6 +4250,11 @@ function resolvePulledItem(item) {
   if (!item || item.resolved) return item;
   item.resolved = true;
   item.isNew = ownedCount(item.card.id) === 0;
+  if (isWished(item.card.id)) {
+    // Carte de la wishlist packee: notification (une par carte et par ouverture).
+    item.wished = true;
+    showToast(`<strong>💖 Wishlist !</strong><span>Tu as packé ${escapeAttr(item.card.name)} (${psaById(item.psa).label}) • ${money(itemFinalValue(item))}</span>`, { kind: "income" });
+  }
   applyAutoSellIfNeeded(item);
   if (!item.autoSold && !item.replacedWorst) {
     const stored = addToBinder(item);
@@ -5722,10 +5742,10 @@ function applyAchievementReward(id) {
     state.coins += bonus;
     queueCoinBurst?.(bonus);
   }
-  if (id === "first_booster") state.coins += 500;
+  if (id === "first_booster") state.coins += 100;
   if (id === "novice_collector") grantFreeBoosters(10);
-  if (id === "first_trade") state.coins += 1000;
-  if (id === "first_duplicate") state.coins += 250;
+  if (id === "first_trade") state.coins += 200;
+  if (id === "first_duplicate") state.coins += 50;
   if (id === "series_complete") {
     const completedSet = state.selectedSet && ownedInSet(state.selectedSet.id) >= (state.cardsBySet.get(state.selectedSet.id) || []).length
       ? state.selectedSet
