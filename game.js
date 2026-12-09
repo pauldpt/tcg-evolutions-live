@@ -22,7 +22,7 @@ const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
 const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
 const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
-const SLEEVE_HOURLY_RATE = 0.03; // revenus des incubateurs divises par 5 (v51)
+const SLEEVE_HOURLY_RATE = 0.09; // v64: revenus des incubateurs x3 (0,03 -> 0,09)
 const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
@@ -1109,6 +1109,7 @@ function renderSelectedCollection(options = {}) {
 
   if (ui.collectionProgress) ui.collectionProgress.textContent = `${ownedInSet(set.id)}/${cards.length}`;
   if (!options.skipPossibleCards) renderPossibleCards(pullable);
+  else refreshPossibleOwned();
 }
 
 function renderPossibleCards(cards) {
@@ -1121,6 +1122,16 @@ function renderPossibleCards(cards) {
       <em>${money(maxPotentialValue(card), card.currency)}</em>
     </button>
   `).join("");
+}
+
+// Met a jour "possedee / grisee" et le nombre d'exemplaires sans recharger les images.
+function refreshPossibleOwned() {
+  ui.rarityRates?.querySelectorAll(".possible-card[data-card]").forEach((button) => {
+    const count = ownedCount(button.dataset.card);
+    button.classList.toggle("not-owned", !count);
+    const badge = button.querySelector("b");
+    if (badge) badge.textContent = count ? String(count) : "";
+  });
 }
 
 const preloadedImages = new Set();
