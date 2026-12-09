@@ -9754,7 +9754,7 @@ const EVENT_PERIOD_MS = 25 * 60 * 1000;
 const GAME_EVENTS = [
   { id: "xp", icon: "⭐", label: "Double XP", short: "XP x2", ms: 2 * 60 * 1000, color: "#ffd84d", desc: "Toute l'XP gagnée (boosters, casino, combats) est doublée." },
   { id: "income", icon: "💰", label: "Double revenus", short: "Revenus x2", ms: 2 * 60 * 1000, color: "#46dc8c", desc: "Les incubateurs produisent deux fois plus vite." },
-  { id: "upgrade", icon: "🎯", label: "Upgrade boosté", short: "Upgrade +10 pts", ms: 2 * 60 * 1000, color: "#4dc3ff", desc: "Les chances de réussite des upgrades sont augmentées de 10 points (ex. 50 % → 60 %)." },
+  { id: "upgrade", icon: "🎯", label: "Upgrade boosté", short: "Upgrade +5 pts", ms: 2 * 60 * 1000, color: "#4dc3ff", desc: "Les chances de réussite des upgrades sont augmentées de 5 points (ex. 50 % → 55 %)." },
   { id: "mutation", icon: "🧬", label: "Mutations x2", short: "Mutations x2", ms: 5 * 60 * 1000, color: "#d77bff", desc: "Les mutations en cours avancent deux fois plus vite." },
   { id: "expedition", icon: "🧭", label: "Expéditions x2", short: "Expéditions x2", ms: 5 * 60 * 1000, color: "#ff9f4d", desc: "Les expéditions en cours avancent deux fois plus vite." }
 ];
@@ -9822,7 +9822,7 @@ function eventXpMultiplier() {
   return eventActive("xp") ? 2 : 1;
 }
 function eventUpgradeBonus() {
-  return eventActive("upgrade") ? 0.1 : 0;
+  return eventActive("upgrade") ? 0.05 : 0;
 }
 // Mutations / expéditions: pendant l'événement, chaque seconde compte double -> on avance la fin d'autant.
 function applyEventSpeedup(id, runs) {
