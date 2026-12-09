@@ -8,9 +8,9 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261209t" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261209t" />
-    <link rel="stylesheet" href="noel.css?v=noel-16" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261209u" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261209u" />
+    <link rel="stylesheet" href="noel.css?v=noel-17" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
   </head>
   <body>
@@ -228,6 +228,7 @@
         </header>
         <div class="upgrade-toolbar">
           <input id="upgradeSearch" type="search" placeholder="Chercher une carte à upgrade" autocomplete="off" />
+          <button id="upgradeDupesOnly" class="upgrade-dupes" type="button" aria-pressed="false">Doublons seulement</button>
           <div class="upgrade-multipliers upgrade-ranges" role="group" aria-label="Chance de réussite">
             <button class="active" type="button" data-upgrade-range="all">Toutes</button>
             <button type="button" data-upgrade-range="r60">60-80 %</button>
@@ -629,6 +630,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261209t" defer></script>
+    <script src="game.js?v=glass-20261209u" defer></script>
   </body>
 </html>

@@ -3105,9 +3105,9 @@ html body .perf-options button.is-current { border-color: #0a84ff !important; ba
 .perf-options span { font-size: .8rem; line-height: 1.4; color: var(--lg-muted); font-weight: 550; }
 
 /* La grosse animation d'ouverture (walkout) reste complete meme en mode basse performance. */
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *),
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::before,
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::after {
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *),
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::before,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::after {
   animation-duration: 1ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
@@ -3131,8 +3131,8 @@ html.low-perf:not(#lp) .coin-float { display: none !important; }
 html.low-perf:not(#lp) .sidebar,
 html.low-perf:not(#lp) .modal-card,
 html.low-perf:not(#lp) .toast { background: #17152e !important; }
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::before,
-html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::after,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::before,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *, .upgrade-overlay, .upgrade-overlay *)::after,
 html.low-perf:not(#lp) img:not(.walkout img) { filter: none !important; }
 html.low-perf:not(#lp) .dex-card.missing img { filter: grayscale(1) brightness(.6) opacity(.45) !important; }
 

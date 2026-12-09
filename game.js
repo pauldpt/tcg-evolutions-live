@@ -18,7 +18,7 @@ function requiredSeason() {
   return Math.max(SAVE_SEASON, forced);
 }
 // Anti-spam: petite attente obligatoire apres chaque ouverture (x1 comme x10).
-const BOOSTER_COOLDOWN_MS = 1500;
+const BOOSTER_COOLDOWN_MS = 800;
 const STARTING_CREDITS = 250;
 // Economie: un booster coute un peu moins que sa valeur marche moyenne,
 // mais la revente instantanee au shop ne rend que QUICK_SELL_RATE de la valeur.
@@ -2491,7 +2491,7 @@ function renderUpgrade() {
       ? `${selectedItems.length > 1 ? `${selectedItems.length} cartes • ` : ""}${money(upgradeSourceValue(sourceItem))} ${selectedTarget ? ` → ${money(upgradeTargetValue(sourceItem, selectedTarget))} • chance ${formatPercent(chance)}` : ""}`
       : "Choisis une carte à upgrader");
   }
-  ui.upgradeSourceGrid.innerHTML = sourceItems.length ? sourceItems.map((item) => `
+  ui.upgradeSourceGrid.innerHTML = !sourceItems.length && state.upgradeDupesOnly ? `<p class="empty">Aucun doublon disponible.</p>` : sourceItems.length ? sourceItems.map((item) => `
     <button class="upgrade-card ${selectedSet.has(item.uid) ? "selected" : ""}" type="button" data-upgrade-source="${item.uid}">
       ${selectedSet.has(item.uid) ? `<i class="upg-check">${state.upgradeSourceUids.indexOf(item.uid) + 1}</i>` : ""}
       ${thumbImageTag(item.card)}
@@ -2547,7 +2547,8 @@ function upgradeSourceEntries() {
   const locked = lockedItemUids();
   return [...state.binder.values()]
     .filter((entry) => !query || normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
-    .flatMap((entry) => sortedInventoryItems(entry))
+    // "Doublons seulement": on garde toujours le meilleur exemplaire de chaque carte, on ne propose que les autres.
+    .flatMap((entry) => state.upgradeDupesOnly ? sortedInventoryItems(entry).slice(1) : sortedInventoryItems(entry))
     .filter((item) => itemFinalValue(item) > 0 && !locked.has(item.uid))
     .filter((item) => !query || normalize(item.card.name).includes(query) || normalize(item.card.setName).includes(query))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a) || a.card.name.localeCompare(b.card.name, "fr"))
@@ -2741,7 +2742,7 @@ function showUpgradeOverlay(sourceItem, target, success, chance) {
     </div>
   `;
   if (success) {
-    nextFrame(() => nextFrame(() => window.setTimeout(() => packBurst(ui.upgradeOverlayStage.querySelector(".upg-cine-card.is-target")), 3100)));
+    nextFrame(() => nextFrame(() => window.setTimeout(() => packBurst(ui.upgradeOverlayStage.querySelector(".upg-cine-card.is-target"), true), 3100)));
   }
 }
 
@@ -2787,7 +2788,7 @@ function runUpgrade() {
     renderUpgrade();
     saveGame();
     window.setTimeout(hideUpgradeOverlay, UPGRADE_RESULT_HOLD_MS);
-  }, isLowPerf() ? 300 : UPGRADE_ANIMATION_MS)));
+  }, UPGRADE_ANIMATION_MS)));
 }
 
 async function createTradeOffer() {
@@ -11095,6 +11096,15 @@ ui.cardDuplicateFilter?.addEventListener("change", (event) => {
 });
 
 ui.sellFilteredDupes?.addEventListener("click", sellFilteredDuplicates);
+
+document.getElementById("upgradeDupesOnly")?.addEventListener("click", (event) => {
+  state.upgradeDupesOnly = !state.upgradeDupesOnly;
+  event.currentTarget.classList.toggle("active", state.upgradeDupesOnly);
+  event.currentTarget.setAttribute("aria-pressed", String(state.upgradeDupesOnly));
+  state.upgradeSourceUids = [];
+  state.upgradeTargetId = "";
+  renderUpgrade();
+});
 
 ui.upgradeSearch?.addEventListener("input", (event) => {
   state.upgradeFilter = event.target.value;
