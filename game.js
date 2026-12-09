@@ -1,4 +1,4 @@
-const DATA_URL = "app_data/booster-lite.json?v=20261209e";
+const DATA_URL = "app_data/booster-lite.json?v=20261209f";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
 const CLOUD_CONFIG_KEY = "tcg-evolutions-cloud-config";
@@ -770,7 +770,8 @@ function cardImageCandidates(card, size = DETAIL_IMAGE_SIZE) {
   if (!card) return [];
   const urls = [];
   // Image explicite (anglaise ou pokemontcg.io quand la version FR n'existe pas): on l'essaie en premier.
-  if (card.image && !card.image.includes("/fr/")) urls.push(card.image.includes("assets.tcgdex.net") ? card.image.replace(/\/(high|low)\.webp$/, `/${size}.webp`) : card.image);
+  // Image d'une autre serie (reimpression meme illustration) ou d'un autre site: essayee en premier aussi.
+  if (card.image && (!card.image.includes("/fr/") || !card.image.includes(`/${card.setId}/`))) urls.push(card.image.includes("assets.tcgdex.net") ? card.image.replace(/\/(high|low)\.webp$/, `/${size}.webp`) : card.image);
   if (card.setId && card.localId) {
     CARD_IMAGE_LANGS.forEach((lang) => urls.push(remoteCardImage(card, lang, size)));
     if (size !== DETAIL_IMAGE_SIZE) CARD_IMAGE_LANGS.forEach((lang) => urls.push(remoteCardImage(card, lang, DETAIL_IMAGE_SIZE)));
