@@ -1838,6 +1838,7 @@ function cardTapFx(art, event, options = {}) {
   const card = state.cardsById.get(state.modalCardId);
   const items = sortedInventoryItems(state.binder.get(state.modalCardId));
   const item = items[state.modalItemIndex] || null;
+  if (!item?.mutation) return; // effets reserves aux cartes mutees
   const themeId = cardFxTheme(card, item);
   const theme = CFX_THEMES[themeId];
   const tier = Math.max(effectiveRarityScore(card), item?.mutation ? 9 : 0);
@@ -1944,19 +1945,6 @@ function cardTapFx(art, event, options = {}) {
       { transform: `translate(calc(-50% + ${dx * 0.7}px), calc(-50% + ${dy * 0.7}px)) scale(1.15) rotate(${spin * 0.6}deg)`, opacity: 1, offset: 0.4 },
       { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + gravity}px)) scale(.2) rotate(${spin}deg)`, opacity: 0 }
     ], { duration: 700 + Math.random() * 650, delay: 60 + Math.random() * 140, easing: "cubic-bezier(.15,.75,.3,1)", fill: "both" });
-  }
-
-  // 7) Cartes rares: banniere au pinceau avec le nom de la rarete
-  if (tier >= 6 || item?.mutation) {
-    const label = item?.mutation ? (MUTATIONS.find((m) => m.id === item.mutation)?.label || card?.rarity) : card?.rarity;
-    const banner = add("cfx-banner");
-    banner.innerHTML = `<span>${escapeAttr(String(label || ""))}</span>`;
-    banner.animate([
-      { clipPath: "inset(0 100% 0 0)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1.3)", opacity: 1 },
-      { clipPath: "inset(0 0 0 0)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1)", opacity: 1, offset: 0.2 },
-      { clipPath: "inset(0 0 0 0)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1)", opacity: 1, offset: 0.75 },
-      { clipPath: "inset(0 0 0 100%)", transform: "translate(-50%,-50%) rotate(-6deg) scale(1.02)", opacity: 0 }
-    ], { duration: 1400, delay: 240, easing: "cubic-bezier(.6,0,.2,1)", fill: "both" });
   }
 
   document.body.append(layer);
@@ -8560,7 +8548,7 @@ async function cancelFlipGame(id) {
   refreshFlip();
 }
 
-/* ===================== Loto gratuit (toutes les 5 min, une carte a gagner) ===================== */
+/* ===================== Loto gratuit (toutes les 3 min, une carte a gagner) ===================== */
 
 const LOTO_SPIN_MS = 7000;
 const loto = { data: null, offset: 0, spin: null, shownRound: null, primed: false, busy: false, error: "", prizes: new Map() };
@@ -8588,7 +8576,13 @@ const LOTO_RANDOM_FROM_ROUND = 9982297;
 // A partir de cette manche, le lot peut avoir une mutation aleatoire (meme graine = meme mutation pour tous).
 const LOTO_MUTATION_FROM_ROUND = 9982440;
 const LOTO_MUTATION_CHANCE = 0.4;
-function lotoRollMutation(rng) {
+// v101: manches toutes les 3 min (numeros >= 10,9 M) -> 33 % de mutation, mutation 100 % au hasard (uniforme).
+const LOTO_UNIFORM_FROM_ROUND = 10_900_000;
+function lotoRollMutation(rng, round) {
+  if (round >= LOTO_UNIFORM_FROM_ROUND) {
+    if (rng() >= 0.33) return undefined;
+    return MUTATIONS[Math.floor(rng() * MUTATIONS.length)].id;
+  }
   if (rng() >= LOTO_MUTATION_CHANCE) return undefined;
   const weights = MUTATIONS.map((_, index) => 0.72 ** index);
   let pick = rng() * weights.reduce((sum, w) => sum + w, 0);
@@ -8602,7 +8596,7 @@ let lotoAllCards = null;
 function lotoPrize(seed, round = Infinity) {
   if (!seed || !state.data) return null;
   if (round < LOTO_RANDOM_FROM_ROUND) return lotoPrizeFromBooster(seed);
-  const key = `r:${seed}`;
+  const key = `r:${seed}:${round >= LOTO_UNIFORM_FROM_ROUND ? 1 : 0}`;
   if (loto.prizes.has(key)) return loto.prizes.get(key);
   if (!lotoAllCards || lotoAllCards.data !== state.data) {
     const seen = new Map();
@@ -8620,7 +8614,7 @@ function lotoPrize(seed, round = Infinity) {
     Math.random = rng;
     const card = cards[Math.floor(rng() * cards.length)];
     prize = { card, psa: rollPsaGrade().id, finish: "normal" };
-    if (round >= LOTO_MUTATION_FROM_ROUND && round !== Infinity) prize.mutation = lotoRollMutation(rng);
+    if (round >= LOTO_MUTATION_FROM_ROUND && round !== Infinity) prize.mutation = lotoRollMutation(rng, round);
   } finally {
     Math.random = realRandom;
   }
@@ -8792,7 +8786,7 @@ function renderLoto() {
   body.innerHTML = `
     <section class="loto-hero">
       <div class="loto-hero-text">
-        <span class="flip-kicker">Gratuit • un tirage toutes les 5 min</span>
+        <span class="flip-kicker">Gratuit • un tirage toutes les 3 min</span>
         <h2>Loto <span>Pokémon</span></h2>
         <p>Une carte du jeu est tirée 100 % au hasard : toutes les cartes ont la même chance de tomber. Inscris-toi gratuitement : la roue désigne un gagnant qui repart avec la carte.</p>
         ${action}

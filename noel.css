@@ -1490,23 +1490,6 @@ html.low-perf:not(#lp) body .roulette .roul-stage.is-spinning .roul-wheel::befor
   clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
   background: radial-gradient(circle, #fff 0 30%, var(--c) 70%);
 }
-.cfx-banner {
-  position: absolute; left: 50%; top: 58%; width: 118%; padding: 10px 0;
-  display: grid; place-items: center;
-  background:
-    linear-gradient(90deg, transparent, var(--ink) 8% 92%, transparent),
-    var(--ink);
-  -webkit-mask: linear-gradient(90deg, transparent, #000 10% 90%, transparent);
-  mask: linear-gradient(90deg, transparent, #000 10% 90%, transparent);
-  clip-path: polygon(0 18%, 6% 0, 52% 10%, 100% 0, 96% 80%, 100% 100%, 44% 88%, 3% 100%);
-}
-.cfx-banner span {
-  font: 900 clamp(16px, 4.2vw, 30px)/1 system-ui, -apple-system, sans-serif;
-  text-transform: uppercase; letter-spacing: .22em;
-  background: linear-gradient(90deg, var(--c1), #fff, var(--c2), var(--c3));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 8px var(--c2));
-}
 #modalContent .modal-art { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .roulette .bet-box { align-items: end; }
 .roulette .bet-chips { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 6px; }
