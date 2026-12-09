@@ -649,10 +649,11 @@ function economyLevel(upgradeId) {
   return Math.max(1, Math.min(economyMaxLevel(upgradeId), Number(state.economyUpgradeLevels.get(upgradeId)) || 1));
 }
 
-// (Le +10 % d'XP par prestige est retire: seul le Bonus XP gagne +5 niveaux max par prestige.)
-function prestigeXpMultiplier() {
-  return 1;
+// Multiplicateur d'XP par prestige: +0,5 a chaque prestige (P1 x1,5, P2 x2, P3 x2,5 ... P8 x5).
+function prestigeXpMultiplier(p = state.prestige || 0) {
+  return 1 + 0.5 * Math.max(0, Math.min(PRESTIGE_MAX_XP, p));
 }
+const PRESTIGE_MAX_XP = 8;
 
 function economyBonus(upgradeId) {
   const upgrade = ECONOMY_UPGRADES.find((item) => item.id === upgradeId);
@@ -9215,6 +9216,7 @@ function renderPrestigeView() {
   const gains = maxed ? "" : `
     <div class="px-gains">
       <article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>
+      <article><i>${icon("chart")}</i><b>x${prestigeXpMultiplier(p).toLocaleString("fr-FR")} → x${prestigeXpMultiplier(p + 1).toLocaleString("fr-FR")}</b><span>XP gagnée</span></article>
       <article><i>${icon("chart")}</i><b>${10 + 5 * p} → ${10 + 5 * (p + 1)} niv.</b><span>Bonus XP maximum</span></article>
       ${moneyMode ? "" : `<article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>`}
       ${newSets.length ? `<article class="px-gain-sets"><i>${icon("cards")}</i><b>${newSets.length} séries</b><span>${newSets.map((set) => escapeAttr(set.name)).join(", ")}</span></article>` : ""}
