@@ -8909,9 +8909,9 @@ function ensureMutationLabs() {
 }
 
 function mutationLabCost() {
-  // Prix divises par 3: 2e labo ~3 300 €, 10e ~140 k€, 20e ~500 k€ (avant: 10 000 €, 420 k€, 1,5 M€).
+  // 2e labo ~3 300 €, puis courbe plus douce: 10e ~100 k€, 20e ~320 k€.
   const next = mutationLabCount() + 1;
-  return Math.round(10000 * (next - 1) ** 1.7 / 3 / 100) * 100;
+  return Math.round(10000 * (next - 1) ** 1.55 / 3 / 100) * 100;
 }
 
 function buyMutationLab() {
