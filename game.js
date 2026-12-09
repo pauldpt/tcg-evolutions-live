@@ -2340,6 +2340,7 @@ function receiveBattleJoin(payload, peerId) {
 }
 
 function startHostedBattle(room) {
+  if (!SIM) return p2pDisabled();
   const set = state.data.collections.find((item) => item.id === room.setId);
   const cost = battleCost(set);
   if (state.coins < cost) return setBattleStatus("Solde insuffisant au moment de lancer la battle.");
@@ -2381,6 +2382,7 @@ function serializeBattleForWire(battle) {
 }
 
 function receiveBattleStart(payload, peerId) {
+  if (!SIM) return null;
   const active = state.battle.active;
   if (!payload?.id || active?.id !== payload.id || payload.hostId !== peerId) return;
   const set = state.data.collections.find((item) => item.id === payload.setId);
@@ -2426,6 +2428,7 @@ function runBattleReveal(battle) {
 }
 
 function finishBattle(battle) {
+  if (!SIM) return null;
   const winner = battle.players.find((player) => player.id === battle.winnerId);
   battle.status = "finished";
   battle.winnerName = winner?.id === state.p2p.selfId ? "Toi" : winner?.name || "Joueur";
@@ -2836,6 +2839,7 @@ function runUpgrade() {
 }
 
 async function createTradeOffer() {
+  if (!SIM) return p2pDisabled();
   const coins = Math.max(0, Math.floor(Number(ui.tradeCoins?.value) || 0));
   if (!state.tradeSelected.length && coins <= 0) return setTradeMessage("Dépose au moins une carte ou des crédits.");
   if (state.tradeSelected.length > 3) return setTradeMessage("Maximum 3 cartes.");
@@ -2956,6 +2960,7 @@ function renderTradePreview() {
 }
 
 function acceptTradeOffer() {
+  if (!SIM) return p2pDisabled();
   const offer = parseTradeCode();
   if (!offer) return setTradeMessage("Code invalide.");
   if (state.redeemedTrades.has(offer.id)) return setTradeMessage("Offre déjà récupérée sur cette sauvegarde.");
@@ -2972,6 +2977,7 @@ function acceptTradeOffer() {
 }
 
 async function acceptCloudTradeOffer(offerId) {
+  if (!SIM) return p2pDisabled();
   const offer = state.cloud.incoming.find((item) => item.id === offerId);
   if (!offer || offer.status !== "pending") return;
   offer.cards.forEach((item) => {
@@ -3052,6 +3058,7 @@ function saveCloudConfig(config) {
 }
 
 async function connectCloud() {
+  if (!SIM) return p2pDisabled();
   if (!window.supabase?.createClient) return setTradeMessage("Supabase JS n'est pas chargé.");
   const saved = loadCloudConfig();
   const url = ui.supabaseUrl?.value.trim() || saved?.url || "";
@@ -3091,6 +3098,7 @@ function normalizeFriendCode(code) {
 }
 
 async function mergeCloudState(name) {
+  if (!SIM) return null;
   const client = state.cloud.client;
   await client.from("cloud_players").upsert({
     user_id: state.cloud.userId,
@@ -3121,6 +3129,7 @@ async function mergeCloudState(name) {
 }
 
 async function syncCloudState() {
+  if (!SIM) return null;
   if (!state.cloud.connected) return;
   const client = state.cloud.client;
   await client.from("cloud_players").upsert({
@@ -3741,6 +3750,7 @@ async function maybeCompleteLiveTrade(session) {
 }
 
 async function applyCompletedLiveTrade(session) {
+  if (!SIM) return null;
   const role = liveRole();
   const other = otherLiveRole();
   if (!role || !other || state.liveTrade.applied.has(session.id)) return;
@@ -8001,53 +8011,33 @@ async function confirmFlipPicker() {
   const items = picker.uids.map((uid) => findInventoryItem(uid))
     .filter((item) => item && !state.tradeSelected.includes(item.uid));
   if (!items.length) return;
-  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: flipStakeValue(item), ...(item.mutation ? { mutation: item.mutation } : {}) }));
-  // Une carte misee depuis un incubateur en sort (gains encaisses avant).
-  const stakedUids = new Set(items.map((item) => item.uid));
-  if ((state.sleeves || []).some((slot) => stakedUids.has(slot?.itemUid))) {
-    accrueSleeveIncome(Date.now());
-    state.sleeves.forEach((slot) => {
-      if (slot && stakedUids.has(slot.itemUid)) {
-        slot.cardId = "";
-        slot.itemUid = "";
-      }
-    });
-  }
-  // Les cartes quittent l'inventaire tout de suite (elles sont "sur la table"); rendues si le serveur refuse.
-  const byCard = new Map();
-  items.forEach((item) => {
-    if (!byCard.has(item.card.id)) byCard.set(item.card.id, new Set());
-    byCard.get(item.card.id).add(item.uid);
-  });
-  byCard.forEach((uids, cardId) => removeItemsByUid(state.binder.get(cardId), uids));
-  flushSave();
   flip.busy = true;
   flip.pickerDirty = true;
   renderFlip();
   const action = picker.mode === "jackpot" ? "jackpot" : picker.mode === "join" ? "join" : "create";
-  try {
-    const result = await flipRequest(action, { name: state.player.name || playerName(), cards, id: picker.gameId || undefined });
-    flip.busy = false;
-    flip.picker = null;
-    refreshHeavyViews({ skipSelectedCollection: true });
-    if (action === "join" && result.game) {
-      flip.seenGames.add(result.game.id);
-      await refreshFlip();
-      openFlipResult(result.game);
-      return;
-    }
-    showToast(action === "jackpot" ? "<strong>Jackpot</strong><span>Tes cartes sont dans la roue. Bonne chance !</span>" : "<strong>Coinflip créé</strong><span>En attente d'un adversaire.</span>");
-    await refreshFlip();
-  } catch (error) {
-    items.forEach((item) => addToBinder({ card: item.card, psa: psaById(item.psa).id, finish: item.finish || "normal" }));
-    flushSave();
-    flip.busy = false;
-    picker.error = error.message;
+  // Le serveur retire les cartes de TA partie et les mise avec leurs vraies valeurs.
+  const result = await serverAction("flipStake", { mode: action, uids: items.map((item) => item.uid), id: picker.gameId || "" });
+  flip.busy = false;
+  if (!result.ok) {
+    picker.error = result.reason || "Mise impossible.";
     picker.uids = [];
     flip.pickerDirty = true;
     renderFlip();
     refreshFlip();
+    return;
   }
+  flip.picker = null;
+  refreshHeavyViews({ skipSelectedCollection: true });
+  const external = result.external || {};
+  if (action === "join" && external.game) {
+    flip.seenGames.add(external.game.id);
+    await refreshFlip();
+    openFlipResult(external.game);
+    pullFlipMail();
+    return;
+  }
+  showToast(action === "jackpot" ? "<strong>Jackpot</strong><span>Tes cartes sont dans la roue. Bonne chance !</span>" : "<strong>Coinflip créé</strong><span>En attente d'un adversaire.</span>");
+  await refreshFlip();
 }
 
 async function cancelFlipGame(id) {
@@ -8623,19 +8613,12 @@ async function duelCreate() {
   if (cost > state.coins) return pulseNoMoney();
   if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
   duelUi.busy = true;
-  state.coins = Math.round((state.coins - cost) * 100) / 100;
-  flushSave();
-  renderCoins();
-  try {
-    await flipRequest("duel_create", { packs, cost, name: state.player.name });
+  const result = await serverAction("duelCreate", { packs });
+  if (result.ok) {
     duelUi.creating = false;
     duelUi.packs = new Map();
     showToast("<strong>Duel créé</strong><span>En attente d'un adversaire.</span>");
-  } catch (error) {
-    addCoins(cost);
-    flushSave();
-    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
-  }
+  } else showToast(`<strong>Duel</strong><span>${escapeAttr(result.reason || "Impossible.")}</span>`);
   duelUi.busy = false;
   renderCoins();
   await refreshFlip();
@@ -8647,34 +8630,19 @@ async function duelJoin(id) {
   if (duel.cost > state.coins) return pulseNoMoney();
   if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
   duelUi.busy = true;
-  state.coins = Math.round((state.coins - duel.cost) * 100) / 100;
-  flushSave();
-  renderCoins();
-  try {
-    const result = await flipRequest("duel_join", { id, cost: duel.cost, name: state.player.name });
-    duelUi.busy = false;
-    settleDuel(result.duel, { animate: true });
-  } catch (error) {
-    duelUi.busy = false;
-    addCoins(duel.cost);
-    flushSave();
-    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
-  }
+  const result = await serverAction("duelJoin", { id });
+  duelUi.busy = false;
+  if (result.ok && result.external?.duel) openDuelOverlay(result.external.duel, simulateDuel(result.external.duel));
+  else if (!result.ok) showToast(`<strong>Duel</strong><span>${escapeAttr(result.reason || "Impossible.")}</span>`);
   renderCoins();
   refreshFlip();
 }
 
 async function duelCancel(id) {
-  const duel = flip.data?.duels?.open.find((entry) => entry.id === id);
-  try {
-    await flipRequest("duel_cancel", { id });
-    if (duel) addCoins(duel.cost);
-    flushSave();
-    renderCoins();
-    showToast(`<strong>Duel annulé</strong><span>${creditMoney(duel?.cost || 0)} remboursés.</span>`);
-  } catch (error) {
-    showToast(`<strong>Duel</strong><span>${escapeAttr(error.message)}</span>`);
-  }
+  const result = await serverAction("duelCancel", { id });
+  if (result.ok) showToast(`<strong>Duel annulé</strong><span>${creditMoney(result.external?.duel?.cost || 0)} remboursés.</span>`);
+  else showToast(`<strong>Duel</strong><span>${escapeAttr(result.reason || "Impossible.")}</span>`);
+  renderCoins();
   refreshFlip();
 }
 
@@ -10387,6 +10355,23 @@ async function applyAhMine(data) {
   const applied = new Set(ah.appliedMail);
   const fresh = ah.mail.filter((mail) => mail?.id && !applied.has(mail.id));
   if (!fresh.length) return;
+  // Le courrier (ventes, gains, remboursements) est applique par le serveur, jamais par le navigateur.
+  if (!SIM) {
+    if (!server.mailBusy && Date.now() - (server.mailAt || 0) > 4000) {
+      server.mailBusy = true;
+      server.mailAt = Date.now();
+      serverAction("mail", {}).finally(() => { server.mailBusy = false; });
+    }
+    return;
+  }
+  applyMailEntries(fresh);
+}
+
+function applyMailEntries(fresh) {
+  const ah = state.ah;
+  const applied = new Set(ah.appliedMail);
+  fresh = fresh.filter((mail) => mail?.id && !applied.has(mail.id));
+  if (!fresh.length) return 0;
   const notes = [];
   fresh.forEach((mail) => {
     const card = state.cardsById.get(mail.cardId);
@@ -10434,12 +10419,12 @@ async function applyAhMine(data) {
   flushSave();
   renderCoins();
   notes.slice(0, 4).forEach((note, index) => window.setTimeout(() => showToast(`<strong>Courrier</strong><span>${note}</span>`, { kind: "income" }), index * 350));
-  ahRequest("ack", { method: "POST", body: { ids: fresh.map((mail) => mail.id) } }).catch(() => {});
+  return fresh.length;
 }
 
 function reconcilePendingPosts() {
   const ah = state.ah;
-  if (!ah.pendingPosts.length) return;
+  if (!SIM || !ah.pendingPosts.length) return;
   const nonces = new Set(ah.selling.map((listing) => listing.k).filter(Boolean));
   ah.pendingPosts = ah.pendingPosts.filter((pending) => {
     if (nonces.has(pending.nonce)) return false;
@@ -10464,30 +10449,14 @@ async function ahPost(uid) {
   if (!(startBid >= 0.01)) return setAhMessage("Mise à prix invalide.");
   if (buyout && buyout < startBid) return setAhMessage("L'achat immédiat doit être au moins égal à la mise à prix.");
   if (state.coins < deposit) return setAhMessage(`Il faut ${creditMoney(deposit)} de dépôt.`);
-  const nonce = randomId("n-");
-  const pending = { nonce, cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish, mutation: item.mutation || "", deposit, at: Date.now() };
-  removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
-  addCoins(-deposit);
-  state.ah.pendingPosts.push(pending);
-  state.ah.sellUid = "";
-  flushSave();
-  renderCoins();
   setAhMessage("Mise en vente...");
-  renderAh();
-  try {
-    await ahRequest("post", { method: "POST", body: { cardId: item.card.id, psa: pending.psa, finish: item.finish, mutation: item.mutation || "", startBid, buyout, hours, deposit, nonce, name: playerName() } });
-    state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
+  // Le serveur retire la carte et le depot de TA partie, puis la met en vente avec ses vraies infos.
+  const result = await serverAction("ahPost", { uid, startBid, buyout, hours });
+  if (result.ok) {
+    state.ah.sellUid = "";
     setAhMessage(`${item.card.name} mis aux enchères pour ${hours} h.`);
     showToast(`<strong>Mis en vente</strong><span>${escapeAttr(item.card.name)} ${psaLabel(item)} • dépôt ${creditMoney(deposit)}</span>`);
-  } catch (error) {
-    if (!error.network) {
-      state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
-      addToBinder({ card: item.card, psa: pending.psa, finish: item.finish, mutation: item.mutation });
-      addCoins(deposit);
-    }
-    setAhMessage(error.network ? "Connexion perdue: la vente sera vérifiée automatiquement." : error.message);
-  }
-  flushSave();
+  } else setAhMessage(result.reason || "Vente impossible.");
   renderCoins();
   state.ah.lastBrowse = 0;
   state.ah.lastMine = 0;
@@ -10505,16 +10474,9 @@ async function ahBid(listingId) {
     return setAhMessage(`Il te manque ${creditMoney(amount - state.coins)}.`);
   }
   setAhMessage("Enchère en cours...");
-  try {
-    await ahRequest("bid", { method: "POST", body: { id: listingId, amount, name: playerName() } });
-    addCoins(-amount);
-    state.ah.paid[listingId] = amount;
-    flushSave();
-    renderCoins();
-    setAhMessage(`Tu es le meilleur enchérisseur (${money(amount)}). Si quelqu'un surenchérit, tu es remboursé par courrier.`);
-  } catch (error) {
-    setAhMessage(error.message);
-  }
+  const result = await serverAction("ahBid", { id: listingId, amount });
+  setAhMessage(result.ok ? `Tu es le meilleur enchérisseur (${money(amount)}). Si quelqu'un surenchérit, tu es remboursé par courrier.` : (result.reason || "Enchère impossible."));
+  renderCoins();
   state.ah.lastBrowse = 0;
   state.ah.lastMine = 0;
   refreshAh({ browse: true, mine: true });
@@ -10528,16 +10490,9 @@ async function ahBuyout(listingId) {
     return setAhMessage(`Il te manque ${creditMoney(listing.bo - state.coins)}.`);
   }
   setAhMessage("Achat en cours...");
-  try {
-    await ahRequest("buyout", { method: "POST", body: { id: listingId, price: listing.bo, name: playerName() } });
-    addCoins(-listing.bo);
-    state.ah.paid[listingId] = listing.bo;
-    flushSave();
-    renderCoins();
-    setAhMessage("Acheté ! La carte arrive par courrier.");
-  } catch (error) {
-    setAhMessage(error.message);
-  }
+  const result = await serverAction("ahBuyout", { id: listingId });
+  setAhMessage(result.ok ? "Acheté ! La carte arrive par courrier." : (result.reason || "Achat impossible."));
+  renderCoins();
   state.ah.lastBrowse = 0;
   state.ah.lastMine = 0;
   await refreshAh({ browse: true, mine: true });
@@ -11741,6 +11696,12 @@ setupLoto();
 setupDuels();
 
 
+// Echanges et combats entre navigateurs (P2P): desactives, le serveur ne peut pas les verifier.
+function p2pDisabled() {
+  showToast("<strong>Désactivé</strong><span>Les échanges et combats directs entre joueurs sont coupés (anti-triche). Utilise l'hôtel des ventes et l'onglet Combat.</span>", { duration: 5000 });
+  return null;
+}
+
 /* ===================== Client: la partie est tenue par le serveur ===================== */
 // Au demarrage: compte obligatoire, puis on recupere l'etat du serveur (il fait foi).
 // Chaque action passe par serverCall: le serveur la joue, renvoie ses tirages, le client la rejoue a l'identique.
@@ -11841,6 +11802,7 @@ function serverCall(name, args = []) {
     if (response.hidden) {
       server.expectedDigest = response.digest || server.expectedDigest;
       await applyHiddenCasino(name, response);
+      settleAchievementsNow();
       scheduleDigestCheck();
       return response;
     }
@@ -11863,6 +11825,7 @@ function serverCall(name, args = []) {
     } finally {
       rngTap = null;
     }
+    settleAchievementsNow();
     scheduleDigestCheck();
     return response;
   };
@@ -11873,8 +11836,62 @@ function serverCall(name, args = []) {
   return next;
 }
 
+// Actions qui touchent un autre systeme (hotel des ventes, combat, duel, courrier): le serveur fait tout
+// d'un coup et renvoie les etapes jouees sur la partie; le client les rejoue dans le meme ordre.
+function serverAction(action, body = {}) {
+  server.pending += 1;
+  const run = async () => {
+    let response;
+    try {
+      response = await gameRequest(action, body);
+    } catch (error) {
+      if (error.status === 401) accountExpired();
+      return { ok: false, reason: error.message };
+    }
+    if (Number(response.now)) setServerClock(Number(response.now));
+    if (!response.ok) return response;
+    if (unrevealedPacks().length || state.revealPack.length) closeRevealOverlay();
+    for (const step of Array.isArray(response.steps) ? response.steps : []) {
+      const go = prepareServerCall(step.fn, step.args || [], {}, { internal: true });
+      const rolls = Array.isArray(step.rolls) ? step.rolls.slice() : [];
+      rngTap = () => (rolls.length ? rolls.shift() : Math.random());
+      frozenNow = Number(step.now) || null;
+      uidCounter = 0;
+      let promise;
+      try {
+        promise = go ? go() : null;
+      } finally {
+        frozenNow = null;
+      }
+      try {
+        await promise;
+      } finally {
+        rngTap = null;
+      }
+    }
+    server.expectedDigest = response.digest || server.expectedDigest;
+    settleAchievementsNow();
+    scheduleDigestCheck();
+    return response;
+  };
+  const next = server.queue.then(run, run).finally(() => {
+    server.pending = Math.max(0, server.pending - 1);
+  });
+  server.queue = next.catch(() => null);
+  return next;
+}
+
+// Cote serveur, les succes sont verifies dans la meme action: on fait pareil (au lieu d'attendre 1,5 s).
+function settleAchievementsNow() {
+  if (queueAchievementCheck.timer) {
+    window.clearTimeout(queueAchievementCheck.timer);
+    queueAchievementCheck.timer = null;
+  }
+  checkAchievements();
+}
+
 function clientBusy() {
-  return server.pending > 0 || server.casinoAnimating || captureUi.busy || slotUi.spinning || state.revealPack.length > 0 || state.summaryMode || state.walkoutPlaying || state.upgradeAnimating || state.packOpeningBusy;
+  return server.pending > 0 || Boolean(queueAchievementCheck.timer) || server.casinoAnimating || captureUi.busy || slotUi.spinning || Boolean(state.packSession) || unrevealedPacks().length > 0 || !ui.revealOverlay.classList.contains("hidden") || state.revealPack.length > 0 || state.summaryMode || state.walkoutPlaying || state.upgradeAnimating || state.packOpeningBusy;
 }
 
 // Quand tout est calme: l'empreinte locale doit etre celle du serveur, sinon on recharge l'etat du serveur.
@@ -11883,6 +11900,7 @@ function scheduleDigestCheck(delay = 700) {
   window.clearTimeout(server.checkTimer);
   server.checkTimer = window.setTimeout(() => {
     if (clientBusy()) return scheduleDigestCheck(1000);
+    checkAchievements();
     const local = economyDigest(JSON.parse(JSON.stringify(buildSaveObject())));
     if (local !== server.expectedDigest) {
       console.warn("[serveur] etat local different du serveur, resynchronisation");
@@ -11943,6 +11961,8 @@ const SERVER_ARG = {
   ids2000: (value) => (Array.isArray(value) && value.length <= 2000 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
   showcase: (value) => (Array.isArray(value) && value.length <= 10 && value.every((id) => typeof id === "string" && id.length <= 80) ? value : undefined),
   avatar: (value) => (["letter", "brand", "set"].includes(value) ? value : undefined),
+  packs: (value) => (Array.isArray(value) && value.length <= 20 && value.every((pack) => pack && typeof pack.set === "string" && pack.set.length <= 40 && Number.isInteger(pack.qty) && pack.qty >= 1 && pack.qty <= 50) ? value.map((pack) => ({ set: pack.set, qty: pack.qty })) : undefined),
+  json: (value) => (value && typeof value === "object" ? value : undefined),
   bet: (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e9 ? Math.round(value * 100) / 100 : undefined)
 };
 
@@ -12025,6 +12045,14 @@ const SERVER_CALLS = {
   startMutation: { args: ["int", "str"], run: (index, uid) => startMutation(index, uid) },
   collectMutationLab: { args: ["int"], run: (index) => collectMutationLab(index) },
   retryMutationLab: { args: ["int"], run: (index) => retryMutationLab(index) },
+  // Actions internes: seul le serveur peut les lancer (le client les rejoue telles que le serveur les a jouees).
+  ahPostLocal: { internal: true, args: ["str", "int"], run: (uid, hours) => ahPostLocal(uid, hours) },
+  ahPayLocal: { internal: true, args: ["str", "bet"], run: (listingId, amount) => ahPayLocal(listingId, amount) },
+  flipStakeLocal: { internal: true, args: ["uids"], run: (uids) => flipStakeLocal(uids) },
+  duelPayLocal: { internal: true, args: ["packs"], run: (packs) => duelPayLocal(packs) },
+  duelRefundLocal: { internal: true, args: ["bet"], run: (cost) => { addCoins(cost); flushSave(); renderCoins(); return cost; } },
+  settleDuelLocal: { internal: true, args: ["json"], run: (duel) => { settleDuel(duel); return 1; } },
+  applyMailLocal: { internal: true, args: ["json"], run: (mail) => applyMailEntries(Array.isArray(mail) ? mail : []) },
   // Preferences (la wishlist compte pour la vente auto des boosters: elle doit etre la meme partout).
   setPrefs: {
     args: [],
@@ -12053,6 +12081,66 @@ const SERVER_CALLS = {
 async function bjUntilSettled(action) {
   action();
   for (let guard = 0; state.bj.phase === "dealer" && guard < 100; guard += 1) await new Promise((resolve) => window.setTimeout(resolve, 200));
+}
+
+/* ----- Hotel des ventes / Combat / Duel: la partie "argent et cartes", jouee par le serveur ----- */
+function ahPostLocal(uid, hours) {
+  const item = findInventoryItem(uid);
+  if (!item || isItemLocked(uid) || state.tradeSelected.includes(uid)) return null;
+  if (![12, 24, 48].includes(hours)) return null;
+  const deposit = ahDeposit(item, hours);
+  if (state.coins < deposit) return null;
+  removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
+  addCoins(-deposit);
+  touchBinder();
+  flushSave();
+  renderCoins();
+  refreshHeavyViews({ skipSelectedCollection: true });
+  return { cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", mutation: item.mutation || "", deposit };
+}
+
+function ahPayLocal(listingId, amount) {
+  if (!(amount > 0) || state.coins < amount) return null;
+  addCoins(-amount);
+  state.ah.paid[listingId] = amount;
+  flushSave();
+  renderCoins();
+  return amount;
+}
+
+function flipStakeLocal(uids) {
+  const items = [...new Set(uids)].map((uid) => findInventoryItem(uid)).filter((item) => item && !state.tradeSelected.includes(item.uid));
+  if (!items.length || items.length !== new Set(uids).size) return null;
+  const cards = items.map((item) => ({ cardId: item.card.id, psa: psaById(item.psa).id, finish: item.finish || "normal", value: flipStakeValue(item), ...(item.mutation ? { mutation: item.mutation } : {}) }));
+  const staked = new Set(items.map((item) => item.uid));
+  if ((state.sleeves || []).some((slot) => staked.has(slot?.itemUid))) {
+    accrueSleeveIncome(Date.now());
+    state.sleeves.forEach((slot) => {
+      if (slot && staked.has(slot.itemUid)) {
+        slot.cardId = "";
+        slot.itemUid = "";
+      }
+    });
+  }
+  const byCard = new Map();
+  items.forEach((item) => {
+    if (!byCard.has(item.card.id)) byCard.set(item.card.id, new Set());
+    byCard.get(item.card.id).add(item.uid);
+  });
+  byCard.forEach((set, cardId) => removeItemsByUid(state.binder.get(cardId), set));
+  touchBinder();
+  flushSave();
+  return { cards };
+}
+
+function duelPayLocal(packs) {
+  if (!packs.length || packs.some((pack) => !collectionById(pack.set))) return null;
+  const cost = duelPackCost(packs);
+  if (!(cost > 0) || cost > state.coins) return null;
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  flushSave();
+  renderCoins();
+  return { cost };
 }
 
 // Etat des parties de casino en cours (garde par le serveur entre deux actions).
@@ -12191,9 +12279,11 @@ function crashPeekSoon() {
 }
 
 // Verifie et applique une demande; renvoie false si elle est invalide.
-function prepareServerCall(name, args, ui) {
+// Les actions "internal" ne sont jamais acceptees depuis une demande du joueur.
+function prepareServerCall(name, args, ui, { internal = false } = {}) {
   const call = Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) ? SERVER_CALLS[name] : null;
   if (!call || !Array.isArray(args) || args.length !== call.args.length) return null;
+  if (call.internal && !internal) return null;
   const cleanArgs = call.args.map((type, index) => SERVER_ARG[type](args[index]));
   if (cleanArgs.some((value) => value === undefined)) return null;
   Object.entries(call.ui || {}).forEach(([field, type]) => {
@@ -12256,6 +12346,7 @@ if (SIM) {
     digest: (raw) => economyDigest(JSON.parse(raw)),
     currentDigest: () => economyDigest(JSON.parse(JSON.stringify(buildSaveObject()))),
     prepareCall: (name, args, ui) => prepareServerCall(name, args, ui),
+    prepareInternal: (name, args) => prepareServerCall(name, args, {}, { internal: true }),
     allowNoop: (name) => Boolean(Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) && SERVER_CALLS[name].allowNoop),
     isHidden: (name) => Boolean(Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) && SERVER_CALLS[name].hidden),
     casinoExport: () => JSON.stringify(casinoStateExport()),

@@ -5,7 +5,9 @@ const store = createStore();
 const ah = createAuctionHouse(store);
 
 const PUBLIC_ACTIONS = new Set(["browse", "history"]);
-const WRITE_ACTIONS = { post: ah.post, bid: ah.bid, buyout: ah.buyout, cancel: ah.cancel, ack: ah.ackMail };
+// Mise en vente, encheres, achats et courrier passent par /api/game (le serveur debite la vraie partie).
+// Ici il ne reste que l'annulation (la carte revient par courrier, applique par le serveur).
+const WRITE_ACTIONS = { cancel: ah.cancel };
 
 function send(res, status, body, cache = "no-store") {
   res.setHeader("Access-Control-Allow-Origin", "*");

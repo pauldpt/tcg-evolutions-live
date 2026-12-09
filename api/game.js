@@ -31,6 +31,7 @@ export default async function handler(req, res) {
     if (req.method === "GET" && action === "crashPeek") return send(res, 200, await game.crashPeek(bearer(req)));
     if (req.method === "POST") {
       const input = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+      if (game.bridges.includes(action)) return send(res, 200, await game.bridge(bearer(req), action, input));
       return send(res, 200, await game.act(bearer(req), action, input));
     }
     throw new GameError("Action inconnue.", 404);
