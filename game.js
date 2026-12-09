@@ -7919,10 +7919,40 @@ function lotoRng(seed) {
   };
 }
 
-// Lot de la manche: on ouvre (en secret) un booster d'une serie au hasard avec les vrais taux de drop,
-// et la meilleure carte de ce booster est mise en jeu. Meme graine = meme carte pour tout le monde.
-function lotoPrize(seed) {
+// Lot de la manche: une carte 100 % au hasard parmi toutes les cartes du jeu (chacune a la meme chance),
+// avec un PSA tire normalement. Meme graine = meme carte pour tout le monde.
+// Les manches d'avant LOTO_RANDOM_FROM_ROUND gardent l'ancien tirage (meilleure carte d'un booster).
+const LOTO_RANDOM_FROM_ROUND = 9982297;
+let lotoAllCards = null;
+function lotoPrize(seed, round = Infinity) {
   if (!seed || !state.data) return null;
+  if (round < LOTO_RANDOM_FROM_ROUND) return lotoPrizeFromBooster(seed);
+  const key = `r:${seed}`;
+  if (loto.prizes.has(key)) return loto.prizes.get(key);
+  if (!lotoAllCards || lotoAllCards.data !== state.data) {
+    const seen = new Map();
+    [...state.pullableCardsBySet.keys()].sort().forEach((setId) => {
+      (state.pullableCardsBySet.get(setId) || []).forEach((card) => seen.set(card.id, card));
+    });
+    lotoAllCards = { data: state.data, cards: [...seen.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) };
+  }
+  const cards = lotoAllCards.cards;
+  if (!cards.length) return null;
+  const rng = lotoRng(seed);
+  const realRandom = Math.random;
+  let prize = null;
+  try {
+    Math.random = rng;
+    const card = cards[Math.floor(rng() * cards.length)];
+    prize = { card, psa: rollPsaGrade().id, finish: "normal" };
+  } finally {
+    Math.random = realRandom;
+  }
+  loto.prizes.set(key, prize);
+  return prize;
+}
+
+function lotoPrizeFromBooster(seed) {
   if (loto.prizes.has(seed)) return loto.prizes.get(seed);
   const sets = state.data.collections
     .filter((set) => (state.pullableCardsBySet.get(set.id) || []).length)
@@ -7978,7 +8008,7 @@ function notifyLotoRound(round) {
   const first = loto.notifiedRound == null;
   loto.notifiedRound = round.round;
   if (activeView() === "loto") return;
-  const prize = lotoPrize(round.seed);
+  const prize = lotoPrize(round.seed, round.round);
   if (!prize) return;
   tab?.classList.add("has-news");
   if (first) return;
@@ -8015,7 +8045,7 @@ function startLotoSpin(result) {
       if (result.winnerPid === flipMe()) packBurst(document.querySelector(".loto-prize-card"), true);
     }
     if (result.winnerPid === flipMe()) {
-      const prize = lotoPrize(result.seed);
+      const prize = lotoPrize(result.seed, result.round);
       showToast(`<strong>🎉 Loto gagné !</strong><span>${escapeAttr(prize?.card.name || "La carte")} arrive dans ton inventaire.</span>`, { kind: "income" });
     }
   }, ms);
@@ -8049,7 +8079,7 @@ function renderLoto() {
   const round = spin ? spin.result : data?.loto;
   const entries = round?.entries || [];
   const segments = lotoSegments(entries);
-  const prize = round ? lotoPrize(round.seed) : null;
+  const prize = round ? lotoPrize(round.seed, round.round) : null;
   const left = data ? data.loto.endsAt - lotoNow() : 0;
   const closed = left <= (data?.loto.closeMs || 6000);
   const joined = Boolean(data?.loto.entries.some((entry) => entry.pid === flipMe()));
@@ -8070,7 +8100,7 @@ function renderLoto() {
         <b>${(segment.share * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</b>
       </li>`).join("") : `<li class="flip-empty">Personne n'est encore inscrit. Sois le premier !</li>`;
   const history = (data?.history || []).slice(0, 8).map((item) => {
-    const won = lotoPrize(item.seed);
+    const won = lotoPrize(item.seed, item.round);
     return `
       <li class="${item.winnerPid === flipMe() ? "is-me" : ""}">
         ${won ? `<span class="loto-h-thumb">${thumbImageTag(won.card)}</span>` : ""}
@@ -8088,7 +8118,7 @@ function renderLoto() {
       <div class="loto-hero-text">
         <span class="flip-kicker">Gratuit • un tirage toutes les 3 min</span>
         <h2>Loto <span>Pokémon</span></h2>
-        <p>Une carte du jeu est tirée au hasard (comme si on ouvrait un booster, avec les vrais taux de drop). Inscris-toi gratuitement : la roue désigne un gagnant qui repart avec la carte.</p>
+        <p>Une carte du jeu est tirée 100 % au hasard : toutes les cartes ont la même chance de tomber. Inscris-toi gratuitement : la roue désigne un gagnant qui repart avec la carte.</p>
         ${action}
         ${loto.error && !data ? `<p class="loto-error">${escapeAttr(loto.error)}</p>` : ""}
       </div>
@@ -10174,7 +10204,7 @@ async function applyAhMine(data) {
       });
       notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "Cartes reçues")}`);
     } else if (mail.kind === "loto") {
-      const prize = lotoPrize(mail.seed);
+      const prize = lotoPrize(mail.seed, Number(mail.round) || Infinity);
       if (prize) addToBinder({ card: prize.card, psa: psaById(prize.psa).id, finish: prize.finish });
       notes.push(`<b>Loto gagné</b> ${escapeAttr(prize?.card.name || "Carte")} ${prize ? psaById(prize.psa).label : ""} • dans ton inventaire`);
     } else if (mail.kind === "duel") {
