@@ -1,6 +1,6 @@
 // Cache versionne: les fichiers du jeu sont servis depuis le cache (instantane),
 // puis mis a jour en arriere-plan. Les donnees (5 Mo) ne sont plus retelechargees a chaque visite.
-const CACHE_VERSION = "tcg-evolutions-v81";
+const CACHE_VERSION = "tcg-evolutions-v82";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const IMAGE_CACHE = "tcg-evolutions-images-v1";
 const IMAGE_CACHE_LIMIT = 1500;
@@ -26,8 +26,8 @@ self.addEventListener("activate", (event) => {
     const keys = await caches.keys();
     const old = keys.filter((key) => key !== APP_CACHE && key !== IMAGE_CACHE);
     await Promise.all(old.map((key) => caches.delete(key)));
-    // La page se recharge elle-meme (evenement controllerchange) des qu'aucune ouverture de booster n'est en cours.
-    await self.clients.claim();
+    // Pas de clients.claim(): les onglets deja ouverts gardent leur version (aucun rechargement force),
+    // la nouvelle s'applique a la prochaine ouverture du jeu.
   })());
 });
 

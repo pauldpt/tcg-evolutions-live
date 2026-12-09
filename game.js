@@ -1335,24 +1335,21 @@ function preloadRemainingAssets() {
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  const hadController = Boolean(navigator.serviceWorker.controller);
+  // Plus de rechargement automatique quand une nouvelle version sort: la partie se sauvegarde toute seule,
+  // la nouvelle version s'applique simplement a la prochaine ouverture du jeu. On previent juste le joueur.
   navigator.serviceWorker.register("sw.js").then((registration) => {
-    // On verifie souvent s'il y a une nouvelle version: une fois installee, elle recharge la page.
     window.setInterval(() => registration.update().catch(() => {}), 120000);
+    registration.addEventListener("updatefound", () => {
+      const worker = registration.installing;
+      if (!worker || !navigator.serviceWorker.controller) return;
+      worker.addEventListener("statechange", () => {
+        if (worker.state !== "installed" && worker.state !== "activated") return;
+        if (state.updateNoticeShown) return;
+        state.updateNoticeShown = true;
+        showToast("<strong>Nouvelle version disponible</strong><span>Elle s'appliquera à ta prochaine ouverture du jeu. Ta partie est sauvegardée.</span>", { duration: 7000 });
+      });
+    });
   }).catch((error) => console.warn("Cache offline indisponible", error));
-  // Filet de securite: nouvelle version active = sauvegarde puis rechargement.
-  // On n'interrompt jamais une ouverture de booster: on attend qu'elle soit finie.
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadController || state.reloadingForUpdate) return;
-    state.reloadingForUpdate = true;
-    const tryReload = () => {
-      const opening = state.packOpeningBusy || state.walkoutPlaying || (ui.revealOverlay && !ui.revealOverlay.classList.contains("hidden"));
-      if (opening) return window.setTimeout(tryReload, 1000);
-      flushSave();
-      window.location.reload();
-    };
-    tryReload();
-  });
 }
 
 function dynamicDropRate(card) {
@@ -5024,8 +5021,8 @@ function cardXp(card) {
   return Math.max(1, Math.round(1 + score * 0.75 + rareBonus + Math.min(12, Math.log2(cardValue(card) + 1) * 1.4)));
 }
 
-// Bonus d'XP global (boosters, casino, combats): x10 pour tout le monde.
-const GLOBAL_XP_BOOST = 10;
+// Bonus d'XP global (boosters, casino, combats): x3 pour tout le monde.
+const GLOBAL_XP_BOOST = 3;
 function xpMultipliers() {
   return XP_GAIN_MULTIPLIER * GLOBAL_XP_BOOST * (1 + economyBonus("xpBoost") / 100) * prestigeXpMultiplier();
 }
