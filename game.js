@@ -6016,8 +6016,28 @@ function saveSignature(raw) {
   h2 = globalThis.Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ globalThis.Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
 }
+// Copies de securite locales (anciennes saisons, avant chargement du compte...). Une grosse collection
+// les rend enormes: le stockage du navigateur (~5 Mo) se remplit et la vraie sauvegarde ne s'ecrit plus.
+function pruneSaveCopies({ keepLatestBackup = false } = {}) {
+  const copies = [];
+  for (let i = 0; i < window.localStorage.length; i += 1) {
+    const key = window.localStorage.key(i);
+    if (key && key.startsWith(`${SAVE_KEY}-`) && key !== SAVE_SIG_KEY) copies.push(key);
+  }
+  const backups = copies.filter((key) => /-backup-\d+$/.test(key)).sort();
+  const keep = keepLatestBackup ? backups.at(-1) : null;
+  copies.forEach((key) => { if (key !== keep) window.localStorage.removeItem(key); });
+  window.localStorage.removeItem(LEGACY_SAVE_KEY);
+}
 function writeSignedSave(raw) {
-  window.localStorage.setItem(SAVE_KEY, raw);
+  try {
+    window.localStorage.setItem(SAVE_KEY, raw);
+  } catch {
+    // Stockage plein: on jette les copies locales (le compte garde la vraie partie) et on reessaie.
+    pruneSaveCopies();
+    window.localStorage.removeItem(SAVE_KEY);
+    window.localStorage.setItem(SAVE_KEY, raw);
+  }
   window.localStorage.setItem(SAVE_SIG_KEY, saveSignature(raw));
 }
 function saveLooksTampered(raw, save) {
@@ -6028,6 +6048,8 @@ function saveLooksTampered(raw, save) {
 }
 
 function loadSave() {
+  // Menage au demarrage: on ne garde que la derniere copie de secours (les comptes ont la vraie partie sur le serveur).
+  try { pruneSaveCopies({ keepLatestBackup: true }); } catch { /* ignore */ }
   try {
     const raw = window.localStorage.getItem(SAVE_KEY) || window.localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return;
@@ -9770,7 +9792,7 @@ async function uploadAccountSave({ force = false } = {}) {
   setAccountStatus("saving");
   try {
     const data = await accountPayload();
-    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force, season: requiredSeason(), profile: publicProfile() } });
+    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force, season: requiredSeason(), profile: publicProfile(), basedOn: state.account.syncedAt || 0 } });
     state.account.syncedAt = result.savedAt;
     state.account.dirty = false;
     writeAccount();
@@ -9800,6 +9822,8 @@ async function downloadAccountSave() {
   window.clearTimeout(state.saveTimer);
   window.clearTimeout(state.accountSaveTimer);
   const previous = window.localStorage.getItem(SAVE_KEY);
+  // Une seule copie de la partie de l'appareil (avant: une de plus a chaque chargement, jusqu'a saturer le stockage).
+  try { pruneSaveCopies(); } catch { /* ignore */ }
   if (previous) {
     try {
       window.localStorage.setItem(`${SAVE_KEY}-backup-${Date.now()}`, previous);
@@ -9807,7 +9831,15 @@ async function downloadAccountSave() {
       // ignore
     }
   }
-  if (decoded.save) writeSignedSave(decoded.save);
+  if (decoded.save) {
+    try {
+      writeSignedSave(decoded.save);
+    } catch {
+      // Toujours trop gros avec la copie: on la jette aussi, la partie du compte passe avant.
+      pruneSaveCopies();
+      writeSignedSave(decoded.save);
+    }
+  }
   if (decoded.player?.id && decoded.player?.key) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(decoded.player));
   state.account.syncedAt = result.save.savedAt;
   state.account.dirty = false;
@@ -10089,6 +10121,8 @@ async function initAccount() {
   // Une partie plus recente existe sur le compte (autre appareil) ?
   try {
     const me = await accountRequest("me");
+    // Partie modifiee depuis la page admin: on la recharge toujours.
+    if (me.adminAt && me.adminAt > (state.account.syncedAt || 0)) return downloadAccountSave();
     if (me.hasSave && me.savedAt > (state.account.syncedAt || 0) + 2000) {
       if (!state.account.dirty) return downloadAccountSave();
       openAccountModal();

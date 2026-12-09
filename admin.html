@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin · TCG Evolutions</title>
+  <style>
+    :root {
+      --bg: #0d0c2b; --panel: rgba(255, 255, 255, .06); --panel-2: rgba(255, 255, 255, .1); --line: rgba(255, 255, 255, .12);
+      --ink: #f4f3ff; --ink-2: #b9b6e6; --accent: #7c6bff; --good: #3ddc97; --bad: #ff5a7a; --warn: #ffc857;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+      background: radial-gradient(80% 60% at 20% 0%, #2a2380 0%, transparent 60%), radial-gradient(60% 50% at 100% 30%, #3b1a6b 0%, transparent 60%), var(--bg); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 7px 12px; }
+    button:hover { background: rgba(255, 255, 255, .16); }
+    button:disabled { opacity: .5; cursor: wait; }
+    button.primary { background: var(--accent); border-color: transparent; font-weight: 700; }
+    button.danger { background: rgba(255, 90, 122, .18); border-color: rgba(255, 90, 122, .45); color: #ffd0da; }
+    button.small { padding: 4px 9px; font-size: 12.5px; }
+    input, select { background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 14px 60px; }
+    header.top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    header.top h1 { font-size: 20px; margin: 0 auto 0 0; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; backdrop-filter: blur(8px); }
+    .login { max-width: 360px; margin: 12vh auto; display: grid; gap: 10px; }
+    .login h1 { margin: 0 0 4px; font-size: 22px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tabs button.active { background: #fff; color: #1b1a63; font-weight: 700; }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    th { color: var(--ink-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td { background: rgba(255, 255, 255, .05); }
+    tr.current td { background: rgba(124, 107, 255, .16); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--ink-2); }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; margin-right: 4px; }
+    .tag.bad { background: rgba(255, 90, 122, .2); color: #ffb3c3; }
+    .tag.warn { background: rgba(255, 200, 87, .18); color: #ffe2a3; }
+    .tag.good { background: rgba(61, 220, 151, .16); color: #aff5d4; }
+    .tag.info { background: rgba(124, 107, 255, .22); color: #d6d0ff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    .stat { background: rgba(0, 0, 0, .2); border-radius: 12px; padding: 10px 12px; }
+    .stat small { display: block; color: var(--ink-2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+    .stat b { font-size: 17px; }
+    .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; }
+    .form label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-2); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    h3 { font-size: 14px; margin: 18px 0 10px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .toolbar input { flex: 1 1 200px; }
+    #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 92vw; padding: 10px 16px; border-radius: 12px;
+      background: #1f1d5e; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); display: none; z-index: 10; }
+    #toast.show { display: block; }
+    #toast.err { border-color: rgba(255, 90, 122, .6); }
+    .back { margin-bottom: 12px; }
+    .hidden { display: none !important; }
+    .log li { margin-bottom: 6px; }
+    @media (max-width: 640px) { .wrap { padding: 12px 10px 60px; } th, td { padding: 7px 8px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <form id="login" class="card login hidden">
+      <h1>Admin TCG Evolutions</h1>
+      <p class="muted" style="margin:0">Connecte-toi avec ton compte du jeu.</p>
+      <input id="loginName" placeholder="Pseudo" autocomplete="username" required />
+      <input id="loginPass" type="password" placeholder="Mot de passe" autocomplete="current-password" required />
+      <button class="primary" type="submit">Se connecter</button>
+      <p id="loginError" class="muted" style="margin:0;color:#ffb3c3"></p>
+    </form>
+
+    <div id="app" class="hidden">
+      <header class="top">
+        <h1>Admin TCG Evolutions</h1>
+        <span id="who" class="muted"></span>
+        <button id="refresh" type="button">Actualiser</button>
+        <button id="backupAll" type="button">Sauvegarde complète</button>
+        <button id="logout" type="button">Déconnexion</button>
+      </header>
+      <nav class="tabs">
+        <button type="button" data-tab="players" class="active">Joueurs</button>
+        <button type="button" data-tab="ah">Hôtel des ventes</button>
+        <button type="button" data-tab="deleted">Comptes supprimés</button>
+        <button type="button" data-tab="log">Journal</button>
+      </nav>
+      <section id="tab-players"></section>
+      <section id="tab-player" class="hidden"></section>
+      <section id="tab-ah" class="hidden"></section>
+      <section id="tab-deleted" class="hidden"></section>
+      <section id="tab-log" class="hidden"></section>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <script src="admin.js?v=1" defer></script>
+</body>
+</html>
