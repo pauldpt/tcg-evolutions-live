@@ -1341,11 +1341,17 @@ function registerServiceWorker() {
     window.setInterval(() => registration.update().catch(() => {}), 120000);
   }).catch((error) => console.warn("Cache offline indisponible", error));
   // Filet de securite: nouvelle version active = sauvegarde puis rechargement.
+  // On n'interrompt jamais une ouverture de booster: on attend qu'elle soit finie.
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController || state.reloadingForUpdate) return;
     state.reloadingForUpdate = true;
-    flushSave();
-    window.location.reload();
+    const tryReload = () => {
+      const opening = state.packOpeningBusy || state.walkoutPlaying || (ui.revealOverlay && !ui.revealOverlay.classList.contains("hidden"));
+      if (opening) return window.setTimeout(tryReload, 1000);
+      flushSave();
+      window.location.reload();
+    };
+    tryReload();
   });
 }
 
@@ -6047,6 +6053,24 @@ function saveLooksTampered(raw, save) {
   return sig !== saveSignature(raw);
 }
 
+// Partie locale inutilisable alors qu'un compte est connecte: on ne joue pas (ni n'envoie) une partie vide,
+// on recharge celle du compte. Une seule tentative par session pour ne jamais boucler.
+function recoverFromAccount() {
+  state.dormant = true;
+  state.recovering = true;
+  let tried = false;
+  try { tried = window.sessionStorage.getItem("tcg-evolutions-recover") === "1"; window.sessionStorage.setItem("tcg-evolutions-recover", "1"); } catch { tried = false; }
+  if (tried) {
+    state.dormant = false;
+    return;
+  }
+  window.setTimeout(() => {
+    if (!state.account) state.account = readAccount();
+    if (!state.account) { state.dormant = false; return; }
+    downloadAccountSave().catch(() => { state.dormant = false; });
+  }, 300);
+}
+
 function loadSave() {
   // Menage au demarrage: on ne garde que la derniere copie de secours (les comptes ont la vraie partie sur le serveur).
   try { pruneSaveCopies({ keepLatestBackup: true }); } catch { /* ignore */ }
@@ -6059,14 +6083,15 @@ function loadSave() {
       window.localStorage.removeItem(SAVE_KEY);
       window.localStorage.removeItem(SAVE_SIG_KEY);
       state.saveTampered = true;
-      // Compte connecte: on recharge sa vraie partie depuis le serveur (jamais l'inverse).
-      window.setTimeout(() => {
-        if (state.account) downloadAccountSave().catch(() => {});
-      }, 1500);
+      // Compte connecte: on recharge sa vraie partie depuis le serveur (jamais l'inverse), sans rien ecrire avant.
+      if (readAccount()) {
+        recoverFromAccount();
+        return;
+      }
       window.setTimeout(() => showToast("<strong>Sauvegarde modifiée</strong><span>La sauvegarde de cet appareil a été modifiée à la main : elle est ignorée. Connecte-toi à ton compte pour récupérer ta vraie partie.</span>", { duration: 9000 }), 2500);
       return;
     }
-    if ((Number(save.season) || 1) < requiredSeason()) {
+    if ((Number(save.season) || 1) < SAVE_SEASON) {
       try { window.localStorage.setItem(`${SAVE_KEY}-season${Number(save.season) || 1}`, raw); } catch { /* stockage plein */ }
       window.localStorage.removeItem(SAVE_KEY);
       window.localStorage.removeItem(LEGACY_SAVE_KEY);
@@ -6074,6 +6099,7 @@ function loadSave() {
       window.setTimeout(() => showToast("<strong>Nouvelle saison</strong><span>Tout le monde repart de zéro : nouveaux taux de drop, Prestige au niveau 75.</span>", { kind: "income" }), 2500);
       return;
     }
+    try { window.sessionStorage.removeItem("tcg-evolutions-recover"); } catch { /* ignore */ }
     state.boosterCooldownUntil = Math.min(Date.now() + BOOSTER_COOLDOWN_MS, Number(save.boosterCooldownUntil) || 0);
     state.opened = save.opened || 0;
     state.level = Math.max(1, save.level || 1);
@@ -6163,6 +6189,7 @@ function loadSave() {
     });
   } catch (error) {
     console.error("Sauvegarde illisible", error);
+    if (readAccount()) recoverFromAccount();
     try {
       const raw = window.localStorage.getItem(SAVE_KEY);
       if (raw) window.localStorage.setItem(`${SAVE_KEY}-backup-${Date.now()}`, raw);
@@ -9716,27 +9743,38 @@ async function accountRequest(action, { method = "GET", body } = {}) {
     failure.restored = Boolean(data.restored);
     throw failure;
   }
-  applyForcedSeason(data.season);
+  applyForcedSeason(data.season, data.name);
   return data;
 }
 
-// Le serveur impose une saison plus recente a ce compte: on met la partie locale de cote et on repart de zero.
-function applyForcedSeason(season) {
+function localSaveSeason() {
+  try { return Number(JSON.parse(window.localStorage.getItem(SAVE_KEY) || "null")?.season) || 0; } catch { return 0; }
+}
+
+// Le serveur dit quelle saison impose CE compte (data.name = le compte de la reponse, pas forcement celui
+// deja enregistre sur l'appareil: a la connexion, c'est le nouveau compte). Avant, la saison etait notee
+// sous le nom du compte precedent, qui voyait ensuite sa partie effacee ("Nouvelle saison").
+function applyForcedSeason(season, name) {
+  const id = String(name || "").trim().toLowerCase();
+  if (!id || !season) return;
   const wanted = Number(season) || 0;
-  if (wanted <= requiredSeason()) return;
-  const key = forcedSeasonKey();
-  if (!key) return;
+  const key = `${FORCED_SEASON_KEY}:${id}`;
   try {
-    const raw = window.localStorage.getItem(SAVE_KEY);
-    // La partie de cet appareil est deja de la bonne saison: on retient juste la saison, rien a effacer.
-    let localSeason = 0;
-    try { localSeason = Number(JSON.parse(raw || "null")?.season) || 0; } catch { localSeason = 0; }
-    if (localSeason >= wanted) {
-      window.localStorage.setItem(key, String(wanted));
+    if (wanted <= SAVE_SEASON) {
+      window.localStorage.removeItem(key); // corrige une saison notee par erreur
       return;
     }
-    if (raw) window.localStorage.setItem(`${SAVE_KEY}-season${requiredSeason()}`, raw);
+    if (Number(window.localStorage.getItem(key)) === wanted) return;
     window.localStorage.setItem(key, String(wanted));
+  } catch {
+    return;
+  }
+  // Compte deja connecte sur cet appareil et partie locale d'une saison plus ancienne: on recharge celle du compte.
+  const current = String(state.account?.name || "").toLowerCase();
+  if (current !== id || localSaveSeason() >= wanted) return;
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (raw) window.localStorage.setItem(`${SAVE_KEY}-season${localSaveSeason() || 1}`, raw);
     window.localStorage.removeItem(SAVE_KEY);
     window.localStorage.removeItem(LEGACY_SAVE_KEY);
   } catch {
@@ -9745,6 +9783,8 @@ function applyForcedSeason(season) {
   state.dormant = true;
   window.clearTimeout(state.saveTimer);
   window.clearTimeout(state.accountSaveTimer);
+  if (state.account) state.account.syncedAt = 0;
+  writeAccount();
   window.location.reload();
 }
 
@@ -10039,7 +10079,7 @@ async function submitAccountForm(form) {
     writeAccount();
     renderAccountChip();
     if (result.hasSave) {
-      renderAccountChoice(result);
+      renderAccountChoice(result, { allowKeep: (Number(result.season) || 0) <= Math.max(SAVE_SEASON, localSaveSeason()) });
     } else {
       await uploadAccountSave({ force: true });
       closeAccountModal();
@@ -10052,7 +10092,7 @@ async function submitAccountForm(form) {
   }
 }
 
-function renderAccountChoice(result) {
+function renderAccountChoice(result, { allowKeep = true } = {}) {
   const body = document.getElementById("accountModalBody");
   if (!body) return;
   body.innerHTML = `
@@ -10066,7 +10106,7 @@ function renderAccountChoice(result) {
     <p class="account-hint">Ce compte a déjà une partie. Laquelle veux-tu garder ?</p>
     <div class="account-actions is-stacked">
       <button type="button" class="primary-button" data-account-action="load">Charger la partie du compte</button>
-      <button type="button" class="ghost-button" data-account-action="overwrite">Garder ma partie actuelle (remplace celle du compte)</button>
+      ${allowKeep ? '<button type="button" class="ghost-button" data-account-action="overwrite">Garder ma partie actuelle (remplace celle du compte)</button>' : ""}
     </div>
   `;
 }
