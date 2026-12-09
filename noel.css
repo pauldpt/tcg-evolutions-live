@@ -919,6 +919,9 @@ html body .prestige2-view .prestige-body { gap: 16px; }
 .px-loses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
 .px-loses b { font-weight: 900; opacity: .8; }
 .px-loses span { padding: 5px 11px; border-radius: 999px; background: rgba(232, 38, 63, .18); border: 1px solid rgba(232, 38, 63, .45); font-weight: 800; }
+.px-keeps span { background: rgba(46, 204, 113, .16); border-color: rgba(46, 204, 113, .5); }
+.px-money-go { display: flex; justify-content: center; margin: 6px 0 4px; }
+.px-money-go .prestige-go { min-width: 240px; }
 
 .px-path { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); gap: 0; margin: 4px 0; padding: 10px 0; list-style: none; }
 .px-path::before { content: ""; position: absolute; left: 6%; right: 6%; top: 36px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .15); }

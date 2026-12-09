@@ -9142,8 +9142,21 @@ function prestigeKeepCount() {
   return (state.prestige || 0) + 1;
 }
 
+// A partir du Prestige 2, les prestiges suivants (3 a 8) ne font plus rien perdre:
+// on garde cartes, niveau, argent, incubateurs et labos. Ils coutent juste de l'argent.
+const MONEY_PRESTIGE_FROM = 2;
+const MONEY_PRESTIGE_COSTS = { 3: 500000, 4: 1000000, 5: 2000000, 6: 4000000, 7: 7000000, 8: 10000000 };
+function isMoneyPrestige(p = state.prestige || 0) {
+  return p >= MONEY_PRESTIGE_FROM && p < PRESTIGE_MAX;
+}
+function moneyPrestigeCost(p = state.prestige || 0) {
+  return MONEY_PRESTIGE_COSTS[p + 1] || 0;
+}
+
 function canPrestige() {
-  return state.level >= PRESTIGE_LEVEL && (state.prestige || 0) < PRESTIGE_MAX;
+  if ((state.prestige || 0) >= PRESTIGE_MAX) return false;
+  if (isMoneyPrestige()) return state.coins >= moneyPrestigeCost();
+  return state.level >= PRESTIGE_LEVEL;
 }
 
 function renderPrestigeView() {
@@ -9163,13 +9176,15 @@ function renderPrestigeView() {
     .filter((item) => !query || normalize(item.card.name).includes(query))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 120);
-  const levelPct = Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
+  const moneyMode = isMoneyPrestige(p);
+  const cost = moneyPrestigeCost(p);
+  const levelPct = moneyMode ? Math.min(100, Math.floor(state.coins / cost * 100)) : Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
   const nextIncome = 1 + (p + 1) * 0.25;
   const gains = maxed ? "" : `
     <div class="px-gains">
       <article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>
       <article><i>${icon("chart")}</i><b>${10 + 5 * p} → ${10 + 5 * (p + 1)} niv.</b><span>Bonus XP maximum</span></article>
-      <article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>
+      ${moneyMode ? "" : `<article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>`}
       <article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>
     </div>`;
   const path = Array.from({ length: PRESTIGE_MAX }, (_, index) => {
@@ -9187,17 +9202,18 @@ function renderPrestigeView() {
       <div class="px-hero-text">
         <span class="px-kicker">Prestige ${p} / ${PRESTIGE_MAX}</span>
         <h2>${maxed ? "Prestige maximum" : ready ? `Prestige ${p + 1} disponible` : "Prestige"}</h2>
-        <p>${maxed ? "Toutes les mutations sont débloquées. Tu es au sommet." : "Recommence de zéro et deviens plus fort pour toujours."}</p>
+        <p>${maxed ? "Toutes les mutations sont débloquées. Tu es au sommet." : moneyMode ? `Tu gardes tout : il suffit de payer ${money(cost)}.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
         ${maxed ? "" : `<div class="px-level">
           <div class="px-level-bar"><i style="width:${levelPct}%"></i></div>
-          <span>${ready ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
+          <span>${moneyMode ? `${money(Math.min(state.coins, cost))} / ${money(cost)}` : ready ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
         </div>`}
       </div>
     </section>
     ${gains}
-    ${maxed ? "" : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span><span>Incubateurs et labos</span></div>`}
+    ${maxed ? "" : moneyMode ? `<div class="px-loses px-keeps"><b>Tu gardes tout :</b><span>Niveau et XP</span><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
+    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span><span>Incubateurs et labos</span></div>`}
     <ol class="px-path">${path}</ol>
-    ${maxed ? "" : `
+    ${maxed || moneyMode ? "" : `
     <section class="prestige-keep">
       <header class="flip-section-head">
         <div><span class="flip-kicker">Avant de prestige</span><strong>Cartes à garder (${kept.length}/${keep})</strong></div>
@@ -9215,6 +9231,22 @@ function renderPrestigeView() {
 }
 
 function doPrestige() {
+  if (isMoneyPrestige()) {
+    const cost = moneyPrestigeCost();
+    if (state.coins < cost) return pulseNoMoney();
+    if (!window.confirm(`Prestige ${state.prestige + 1} pour ${money(cost)}.\nTu gardes tes cartes, ton niveau, tes incubateurs et tes labos.\nContinuer ?`)) return;
+    accrueSleeveIncome(Date.now(), { force: true });
+    state.coins = Math.round((state.coins - cost) * 100) / 100;
+    queueCoinBurst(-cost);
+    state.prestige = (state.prestige || 0) + 1;
+    state.prestigeKeep = [];
+    ensureMutationLabs();
+    renderAll();
+    flushSave();
+    updatePrestigeTabs();
+    showToast(`<strong>Prestige ${state.prestige} !</strong><span>Nouvelles mutations débloquées, et tu as tout gardé.</span>`, { kind: "level", duration: 6000 });
+    return;
+  }
   if (!canPrestige()) return;
   const keep = state.prestigeKeep.map(findInventoryItem).filter(Boolean).slice(0, prestigeKeepCount());
   const names = keep.map((item) => item.card.name).join(", ") || "aucune carte";
