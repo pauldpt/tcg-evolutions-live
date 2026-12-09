@@ -1307,7 +1307,18 @@ function preloadRemainingAssets() {
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("sw.js").catch((error) => console.warn("Cache offline indisponible", error));
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.register("sw.js").then((registration) => {
+    // On verifie souvent s'il y a une nouvelle version: une fois installee, elle recharge la page.
+    window.setInterval(() => registration.update().catch(() => {}), 120000);
+  }).catch((error) => console.warn("Cache offline indisponible", error));
+  // Filet de securite: nouvelle version active = sauvegarde puis rechargement.
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || state.reloadingForUpdate) return;
+    state.reloadingForUpdate = true;
+    flushSave();
+    window.location.reload();
+  });
 }
 
 function dynamicDropRate(card) {
