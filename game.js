@@ -9643,7 +9643,8 @@ async function loadBoard(force = false) {
 function renderBoard() {
   const body = document.getElementById("boardBody");
   if (!body) return;
-  const players = profileUi.board?.players || [];
+  // Prestige, puis niveau, puis collection.
+  const players = [...(profileUi.board?.players || [])].sort((a, b) => (Number(b.prestige) || 0) - (Number(a.prestige) || 0) || (Number(b.level) || 0) - (Number(a.level) || 0) || (Number(b.rate) || 0) - (Number(a.rate) || 0) || (Number(b.owned) || 0) - (Number(a.owned) || 0) || (Number(b.value) || 0) - (Number(a.value) || 0));
   const me = (state.account?.name || "").toLowerCase();
   body.innerHTML = `
     <header class="pf-head board-head"><div><span class="px-kicker">Classement</span><strong>${players.length} dresseur${players.length > 1 ? "s" : ""} avec un compte</strong></div>
