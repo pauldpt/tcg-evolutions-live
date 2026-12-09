@@ -51,7 +51,7 @@ const STARTING_CREDITS = 250;
 // Economie: un booster coute un peu moins que sa valeur marche moyenne,
 // mais la revente instantanee au shop ne rend que QUICK_SELL_RATE de la valeur.
 // => ouvrir + tout revendre = perte (~20%), garder/collectionner/sleeves/marche = gain.
-const BOOSTER_PRICE_EV_RATIO = 0.85;
+const BOOSTER_PRICE_EV_RATIO = 1; // v113: prix = 100 % de la valeur moyenne du booster (avant 0,85)
 const QUICK_SELL_RATE = 0.7;
 const TEN_BOOSTER_DISCOUNT = 0.95;
 const FULL_COLLECTION_BOOSTER_DISCOUNT = 0.8;
