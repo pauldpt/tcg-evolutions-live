@@ -1,4 +1,4 @@
-const DATA_URL = "app_data/booster-lite.json?v=20261118";
+const DATA_URL = "app_data/booster-lite.json?v=20261209c";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
 const CLOUD_CONFIG_KEY = "tcg-evolutions-cloud-config";
@@ -14,13 +14,13 @@ const STARTING_CREDITS = 250;
 // => ouvrir + tout revendre = perte (~20%), garder/collectionner/sleeves/marche = gain.
 const BOOSTER_PRICE_EV_RATIO = 0.85;
 const QUICK_SELL_RATE = 0.7;
-const TEN_BOOSTER_DISCOUNT = 0.9;
+const TEN_BOOSTER_DISCOUNT = 0.95;
 const FULL_COLLECTION_BOOSTER_DISCOUNT = 0.8;
 const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
 const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
 const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
-const SLEEVE_HOURLY_RATE = 0.15; // x5 (avant 0.03)
+const SLEEVE_HOURLY_RATE = 0.03; // revenus des incubateurs divises par 5 (v51)
 const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
@@ -50,8 +50,11 @@ const PSA_GRADES = [
 ];
 const ECONOMY_UPGRADES = [
   { id: "boosterDiscount", label: "Réduction boosters", unit: "%", maxBonus: 12, baseCost: 60 },
-  { id: "xpBoost", label: "Bonus XP", unit: "%", maxBonus: 20, baseCost: 50 }
+  { id: "xpBoost", label: "Bonus XP", unit: "%", maxBonus: 20, baseCost: 50 },
+  { id: "labSpeed", label: "Vitesse des mutations", unit: "min", baseCost: 20000 }
 ];
+// Labos de mutation: 10 min au niveau 1, 3 min au niveau 20 (lineaire).
+const LAB_SPEED_MAX_LEVEL = 20;
 const BASE_SLEEVE_SLOTS = 20;
 const MAX_SLEEVE_LEVEL = 10;
 const MAX_LEVEL_BEFORE_PRESTIGE = 100;
@@ -87,6 +90,40 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "addict_1000", tier: "Secrets", medal: "cards", title: "Addict", description: "Ouvrir 1000 boosters" },
   { id: "no_life_30", tier: "Secrets", medal: "moon", title: "No Life", description: "Se connecter 30 jours de suite" },
   { id: "sleeve_1m", tier: "Secrets", medal: "chart", title: "Investissement Rentable", description: "Récupérer 1M€ grâce aux incubateurs" },
+  { id: "boosters_10", tier: "Boosters", medal: "bronze", title: "Ça s'ouvre tout seul", description: "Ouvrir 10 boosters", reward: "300€" },
+  { id: "boosters_100", tier: "Boosters", medal: "silver", title: "Déchireur de papier", description: "Ouvrir 100 boosters", reward: "2 500€" },
+  { id: "boosters_500", tier: "Boosters", medal: "gold", title: "Usine à boosters", description: "Ouvrir 500 boosters", reward: "15 000€" },
+  { id: "boosters_5000", tier: "Boosters", medal: "trophy", title: "Montagne de papier", description: "Ouvrir 5 000 boosters", reward: "250 000€" },
+  { id: "boosters_10000", tier: "Boosters", medal: "crown", title: "Légende des boosters", description: "Ouvrir 10 000 boosters", reward: "1 000 000€" },
+  { id: "collector_2500", tier: "Collection", medal: "gold", title: "Encyclopédie", description: "2 500 cartes différentes", reward: "100 000€" },
+  { id: "collector_5000", tier: "Collection", medal: "trophy", title: "Bibliothèque nationale", description: "5 000 cartes différentes", reward: "500 000€" },
+  { id: "collector_10000", tier: "Collection", medal: "crown", title: "Pokédex vivant", description: "10 000 cartes différentes", reward: "2 000 000€" },
+  { id: "value_10k", tier: "Collection", medal: "bronze", title: "Petit trésor", description: "Collection d'une valeur de 10 000€", reward: "1 000€" },
+  { id: "value_100k", tier: "Collection", medal: "silver", title: "Coffre-fort", description: "Collection d'une valeur de 100 000€", reward: "10 000€" },
+  { id: "value_1m", tier: "Collection", medal: "gold", title: "Musée privé", description: "Collection d'une valeur de 1M€", reward: "100 000€" },
+  { id: "sets_5", tier: "Séries", medal: "gold", title: "Complétiste", description: "Compléter 5 séries", reward: "50 000€" },
+  { id: "sets_15", tier: "Séries", medal: "trophy", title: "Archiviste des séries", description: "Compléter 15 séries", reward: "300 000€" },
+  { id: "foreign_jp", tier: "Séries", medal: "bronze", title: "Konnichiwa", description: "Obtenir une carte d'une série japonaise", reward: "1 000€" },
+  { id: "foreign_en", tier: "Séries", medal: "bronze", title: "Import US", description: "Obtenir une carte d'une série anglaise", reward: "1 000€" },
+  { id: "vintage", tier: "Séries", medal: "silver", title: "Vintage", description: "Obtenir une carte du Set de Base", reward: "5 000€" },
+  { id: "psa10_50", tier: "PSA", medal: "silver", title: "Collection de diamants", description: "50 PSA 10", reward: "25 000€" },
+  { id: "level_10", tier: "Niveaux", medal: "bronze", title: "Dresseur confirmé", description: "Atteindre le niveau 10", reward: "1 000€" },
+  { id: "level_25", tier: "Niveaux", medal: "silver", title: "Champion d'arène", description: "Atteindre le niveau 25", reward: "5 000€" },
+  { id: "level_50", tier: "Niveaux", medal: "gold", title: "Membre du Conseil 4", description: "Atteindre le niveau 50", reward: "25 000€" },
+  { id: "level_100", tier: "Niveaux", medal: "trophy", title: "Maître Pokémon", description: "Atteindre le niveau 100", reward: "100 000€" },
+  { id: "prestige_1", tier: "Prestige", medal: "silver", title: "Renaissance", description: "Faire un premier Prestige", reward: "10 000€" },
+  { id: "prestige_3", tier: "Prestige", medal: "gold", title: "Phénix", description: "Atteindre le Prestige 3", reward: "50 000€" },
+  { id: "prestige_5", tier: "Prestige", medal: "trophy", title: "Immortel", description: "Atteindre le Prestige 5", reward: "200 000€" },
+  { id: "prestige_max", tier: "Prestige", medal: "crown", title: "Au sommet", description: "Atteindre le Prestige maximum", reward: "1 000 000€" },
+  { id: "first_mutation", tier: "Mutations", medal: "bronze", title: "Expérience réussie", description: "Posséder une carte mutée", reward: "5 000€" },
+  { id: "mutations_10", tier: "Mutations", medal: "silver", title: "Savant fou", description: "Posséder 10 cartes mutées", reward: "25 000€" },
+  { id: "mutation_top", tier: "Mutations", medal: "trophy", title: "Mutation ultime", description: "Posséder une carte Hacker", reward: "250 000€" },
+  { id: "labs_5", tier: "Mutations", medal: "silver", title: "Complexe scientifique", description: "Avoir 5 laboratoires de mutation", reward: "20 000€" },
+  { id: "incubators_10", tier: "Sleeve", medal: "silver", title: "Couveuse", description: "Débloquer 10 incubateurs", reward: "10 000€" },
+  { id: "sleeve_10k", tier: "Sleeve", medal: "bronze", title: "Rentier", description: "Récupérer 10 000€ grâce aux incubateurs", reward: "2 000€" },
+  { id: "trades_10", tier: "Social", medal: "silver", title: "Marchand", description: "10 ventes ou achats à l'Hôtel des ventes", reward: "10 000€" },
+  { id: "showcase_full", tier: "Social", medal: "silver", title: "Vitrine complète", description: "Remplir les 10 places de ta vitrine", reward: "5 000€" },
+  { id: "streak_7", tier: "Social", medal: "bronze", title: "Fidèle", description: "Se connecter 7 jours de suite", reward: "5 000€" },
   { id: "tcg_king", tier: "Secrets", medal: "crown", title: "Roi du TCG", description: "Obtenir tous les autres succès" },
   { id: "ultimate_collector", tier: "Ultime", medal: "crown", title: "Le Collectionneur Ultime", description: "Toutes les cartes, toutes les séries, Prestige 100, 1000 PSA 10, 1000 victoires Booster Battle", reward: "Nom en or, cadre arc-en-ciel permanent, titre exclusif affiché partout" }
 ];
@@ -310,7 +347,6 @@ const state = {
   incubatorSlots: 4,
   sleevePickerSlot: -1,
   sleeveLifetimeEarned: 0,
-  parisBets: [],
   wishlist: [],
   flipHistory: [],
   duelDone: [],
@@ -406,6 +442,7 @@ const state = {
   },
   redeemedTrades: new Set(),
   claimedAchievements: new Set(),
+  showcase: [],
   freeBoosters: new Map(),
   opened: 0,
   level: 1,
@@ -511,6 +548,7 @@ const ICON_PATHS = {
   bolt: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/>',
   tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.6"/>',
   spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/>'
 };
 const MEDAL_ICON = { bronze: "medal", silver: "medal", gold: "medal" };
@@ -560,8 +598,19 @@ function cardValue(card) {
   return Number(card.price) || 0;
 }
 
+// Bonus XP: +5 niveaux max a chaque prestige (10 de base). Reduction boosters reste a 10.
+function economyMaxLevel(upgradeId) {
+  if (upgradeId === "labSpeed") return LAB_SPEED_MAX_LEVEL;
+  return upgradeId === "xpBoost" ? 10 + 5 * Math.max(0, state.prestige || 0) : 10;
+}
+
 function economyLevel(upgradeId) {
-  return Math.max(1, Math.min(10, Number(state.economyUpgradeLevels.get(upgradeId)) || 1));
+  return Math.max(1, Math.min(economyMaxLevel(upgradeId), Number(state.economyUpgradeLevels.get(upgradeId)) || 1));
+}
+
+// +10 % d'XP par prestige.
+function prestigeXpMultiplier() {
+  return 1 + 0.1 * Math.max(0, state.prestige || 0);
 }
 
 function economyBonus(upgradeId) {
@@ -716,6 +765,8 @@ function remoteCardImage(card, lang = "fr", size = DETAIL_IMAGE_SIZE) {
 function cardImageCandidates(card, size = DETAIL_IMAGE_SIZE) {
   if (!card) return [];
   const urls = [];
+  // Image explicite (anglaise ou pokemontcg.io quand la version FR n'existe pas): on l'essaie en premier.
+  if (card.image && !card.image.includes("/fr/")) urls.push(card.image.includes("assets.tcgdex.net") ? card.image.replace(/\/(high|low)\.webp$/, `/${size}.webp`) : card.image);
   if (card.setId && card.localId) {
     CARD_IMAGE_LANGS.forEach((lang) => urls.push(remoteCardImage(card, lang, size)));
     if (size !== DETAIL_IMAGE_SIZE) CARD_IMAGE_LANGS.forEach((lang) => urls.push(remoteCardImage(card, lang, DETAIL_IMAGE_SIZE)));
@@ -751,6 +802,19 @@ window.nextCardImage = function nextCardImage(img) {
   const next = card && cardImageCandidates(card, img.dataset.size || DETAIL_IMAGE_SIZE).find((url) => !brokenImageUrls.has(url));
   if (next) {
     img.src = next;
+    return;
+  }
+  // Le serveur d'images renvoie parfois des 503 passageres: on reessaie 2 fois avant d'abandonner.
+  const tries = Number(img.dataset.retry || 0);
+  if (card && tries < 2) {
+    img.dataset.retry = String(tries + 1);
+    const candidates = cardImageCandidates(card, img.dataset.size || DETAIL_IMAGE_SIZE);
+    window.setTimeout(() => {
+      if (!img.isConnected) return;
+      candidates.forEach((url) => brokenImageUrls.delete(url));
+      const first = candidates[0];
+      if (first) img.src = `${first}${first.includes("?") ? "&" : "?"}r=${tries + 1}`;
+    }, 1200 * (tries + 1) + Math.random() * 1500);
     return;
   }
   img.onerror = null;
@@ -850,6 +914,7 @@ function pickDefaultCollection() {
 }
 
 function renderAll() {
+  renderAdminPanel();
   renderPlayer();
   if (activeView() === "opener") window.requestAnimationFrame(() => renderBoosterRing());
   renderCollections();
@@ -923,20 +988,20 @@ function renderActiveView(view = activeView()) {
     renderAh();
     refreshAh({ browse: true, mine: true });
   }
-  if (view === "sleeve") renderSleeves();
+  if (view === "sleeve") {
+    renderSleeves();
+    if (state.incTab === "mut") renderMutations();
+  }
   if (view === "prestige") renderPrestigeView();
-  if (view === "mutation") renderMutations();
   if (view === "achievements") renderAchievements({ force: true });
+  if (view === "profile") renderProfile();
+  if (view === "leaderboard") loadBoard();
   if (view === "sets") renderCollections();
   if (view === "casino") renderCasino();
   if (view === "top") renderTop();
   if (view === "flip") {
     renderFlip();
     refreshFlip();
-  }
-  if (view === "paris") {
-    renderParis();
-    fetchParis();
   }
 }
 
@@ -1526,14 +1591,16 @@ function cardTypeLabel(card) {
   return card.category || "Autre";
 }
 
+// Dans la grille: juste l'etiquette de mutation (l'animation n'apparait qu'en ouvrant la carte, sinon ca rame).
 function renderOwnedCard(card, count) {
   const entry = state.binder.get(card.id);
+  const best = bestInventoryItem(entry);
+  const fav = isFav(card.id);
   return `
-    <button class="owned-card ${isFav(card.id) ? "is-fav" : ""}${mutationClass(bestInventoryItem(entry))}" type="button" data-card="${card.id}">
-      ${isFav(card.id) ? `<i class="fav-star" aria-label="Favori">★</i>` : ""}
+    <button class="owned-card ${fav ? "is-fav" : ""}${best?.mutation ? ` has-tag mutc-${best.mutation}` : ""}" type="button" data-card="${card.id}">
+      ${fav ? `<i class="fav-star" aria-label="Favori">★</i>` : ""}
       ${thumbImageTag(card)}
-      ${mutationFx(bestInventoryItem(entry))}
-      ${bestInventoryItem(entry)?.mutation ? mutationBadge(bestInventoryItem(entry), { short: true }) : ""}
+      ${best?.mutation ? mutationBadge(best, { short: true }) : ""}
       <b>x${count}</b>
     </button>
   `;
@@ -1968,9 +2035,26 @@ function renderRarityLab() {
   `;
   ui.economyUpgradeGrid.innerHTML = ECONOMY_UPGRADES.map((upgrade) => {
     const level = economyLevel(upgrade.id);
+    if (upgrade.id === "labSpeed") {
+      const max = economyMaxLevel(upgrade.id);
+      const cost = economyUpgradeCost(upgrade.id);
+      return `
+      <article class="lab-upgrade-card economy-card">
+        <div class="lab-rarity-preview economy-preview economy-${upgrade.id}">${icon("clock")}</div>
+        <div>
+          <strong>${upgrade.label}</strong>
+          <small>Niveau ${level}/${max} • durée d'une mutation</small>
+          <em>${formatLabDuration(mutationDurationMs(level))}${level < max ? ` → ${formatLabDuration(mutationDurationMs(level + 1))}` : " max"}</em>
+        </div>
+        <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${level >= max || state.coins < cost ? "disabled" : ""}>
+          ${level >= max ? "Max" : `Améliorer ${money(cost)}`}
+        </button>
+      </article>`;
+    }
     const bonus = economyBonus(upgrade.id);
     const nextCost = economyUpgradeCost(upgrade.id);
-    const nextBonus = level >= 10 ? bonus : (level / 9 * upgrade.maxBonus);
+    const max = economyMaxLevel(upgrade.id);
+    const nextBonus = level >= max ? bonus : (level / 9 * upgrade.maxBonus);
     return `
       <article class="lab-upgrade-card economy-card">
         <div class="lab-rarity-preview economy-preview economy-${upgrade.id}">
@@ -1978,11 +2062,11 @@ function renderRarityLab() {
         </div>
         <div>
           <strong>${upgrade.label}</strong>
-          <small>Niveau ${level}/10</small>
-          <em>+${bonus.toFixed(1)}%${level < 10 ? ` → +${nextBonus.toFixed(1)}%` : " max"}</em>
+          <small>Niveau ${level}/${max}${upgrade.id === "xpBoost" ? ` • +5 niv. max par prestige${state.prestige ? ` • Prestige +${Math.round((prestigeXpMultiplier() - 1) * 100)} % XP` : ""}` : ""}</small>
+          <em>+${bonus.toFixed(1)}%${level < max ? ` → +${nextBonus.toFixed(1)}%` : " max"}</em>
         </div>
-        <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${level >= 10 || state.coins < nextCost ? "disabled" : ""}>
-          ${level >= 10 ? "Max" : `Améliorer ${money(nextCost)}`}
+        <button class="primary-button" type="button" data-upgrade-economy="${upgrade.id}" ${level >= max || state.coins < nextCost ? "disabled" : ""}>
+          ${level >= max ? "Max" : `Améliorer ${money(nextCost)}`}
         </button>
       </article>
     `;
@@ -1997,7 +2081,7 @@ function economyUpgradeCost(upgradeId) {
 
 function buyEconomyUpgrade(upgradeId) {
   const level = economyLevel(upgradeId);
-  if (level >= 10) return;
+  if (level >= economyMaxLevel(upgradeId)) return;
   const cost = economyUpgradeCost(upgradeId);
   if (state.coins < cost) return pulseNoMoney();
   state.coins -= cost;
@@ -3636,6 +3720,7 @@ function renderCasino() {
   renderBlackjack();
   renderCrash();
   renderSlots();
+  renderCapture();
 }
 
 function stakeAmount() {
@@ -4079,15 +4164,16 @@ function playWalkout(item, level) {
   state.walkoutPlaying = true;
   state.walkoutHoldBlock = true;
   const k = level === "icon" ? 1.25 : 1;
-  const landAt = isLowPerf() ? 0 : Math.round(3200 * k);
+  // Toujours l'animation complete (meme en mode basse performance) et impossible a passer.
+  const landAt = Math.round(3200 * k);
   window.clearTimeout(state.walkoutTimer);
   window.clearTimeout(state.walkoutBurstTimer);
   state.walkoutBurstTimer = window.setTimeout(() => {
     const root = ui.revealStage.querySelector(".walkout");
     if (root) root.dataset.burst = "1";
-    packBurst(root?.querySelector(".wo-card"));
+    packBurst(root?.querySelector(".wo-card"), true);
   }, landAt);
-  state.walkoutTimer = window.setTimeout(finishWalkout, isLowPerf() ? 300 : landAt + 900);
+  state.walkoutTimer = window.setTimeout(finishWalkout, landAt + 900);
 }
 
 function skipWalkout() {
@@ -4796,15 +4882,57 @@ function xpForLevel(level) {
 }
 
 function levelUpReward(level) {
-  return Math.round(20 * level ** 1.5);
+  // Primes faibles: niv 10 ~ 28 €, niv 50 ~ 180 €, niv 100 ~ 400 €.
+  return Math.round(2 * level ** 1.15);
 }
 
+// XP deux fois plus facile (v55) + bonus pour les cartes rares (sans exploser).
+const XP_GAIN_MULTIPLIER = 2;
+
 function cardXp(card) {
-  return Math.max(1, Math.round(1 + effectiveRarityScore(card) * 0.75 + Math.min(12, Math.log2(cardValue(card) + 1) * 1.4)));
+  const score = effectiveRarityScore(card);
+  const rareBonus = score >= 9 ? (score - 8) ** 1.5 * 1.6 : 0;
+  return Math.max(1, Math.round(1 + score * 0.75 + rareBonus + Math.min(12, Math.log2(cardValue(card) + 1) * 1.4)));
+}
+
+function xpMultipliers() {
+  return XP_GAIN_MULTIPLIER * (1 + economyBonus("xpBoost") / 100) * prestigeXpMultiplier();
 }
 
 function packXp(pack) {
-  return Math.max(6, Math.round(pack.reduce((sum, item) => sum + cardXp(item.card), 0) * 0.88 * (1 + economyBonus("xpBoost") / 100)));
+  return Math.max(6, Math.round(pack.reduce((sum, item) => sum + cardXp(item.card), 0) * 0.88 * xpMultipliers()));
+}
+
+// Casino: XP selon le multiplicateur atteint (jamais selon la somme gagnee). Mise mini 10 € pour eviter le spam a 0,10 €.
+const CASINO_XP_MIN_BET = 10;
+function casinoXp(mult, bet, anchor = null) {
+  if (!(mult > 0) || !(bet >= CASINO_XP_MIN_BET)) return 0;
+  const xp = Math.max(1, Math.round(6 * Math.log2(1 + Math.min(mult, 1000)) * xpMultipliers() / XP_GAIN_MULTIPLIER));
+  addXp(xp);
+  xpBurst(xp, anchor);
+  return xp;
+}
+
+// Combats: XP fixe (victoire > defaite), pas lie a la valeur des cartes.
+function combatXp(won, anchor = null) {
+  const xp = Math.round((won ? 40 : 10) * xpMultipliers() / XP_GAIN_MULTIPLIER);
+  addXp(xp);
+  xpBurst(xp, anchor);
+  return xp;
+}
+
+function xpBurst(xp, anchor = null) {
+  if (isLowPerf() || !(xp > 0)) return;
+  const target = anchor || document.querySelector(".level-meta, .player-card, #levelValue") || ui.coins;
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  const float = document.createElement("span");
+  float.className = "coin-float gain xp-float";
+  float.textContent = `+${xp} XP`;
+  float.style.left = `${rect.left + rect.width / 2}px`;
+  float.style.top = `${rect.top - 18}px`;
+  document.body.appendChild(float);
+  window.setTimeout(() => float.remove(), 1300);
 }
 
 function packValue(pack) {
@@ -4951,11 +5079,21 @@ function totalIncubatorStored() {
   return (state.sleeves || []).reduce((sum, slot) => sum + (Number(slot?.stored) || 0), 0);
 }
 
+// Anti spam-clic: on ne recolte qu'apres au moins 10 min de production stockee.
+const INCUBATOR_MIN_COLLECT_MIN = 10;
+function incubatorCollectMin(slot) {
+  return sleeveHourlyGain(slot) * INCUBATOR_MIN_COLLECT_MIN / 60;
+}
+function incubatorReady(slot) {
+  const stored = Number(slot?.stored) || 0;
+  return stored >= 0.01 && (stored >= incubatorCollectMin(slot) - 0.005 || !slot?.cardId);
+}
+
 function collectIncubator(index, anchor = null) {
   accrueSleeveIncome(Date.now());
   const slot = state.sleeves[index];
   const amount = Math.floor((Number(slot?.stored) || 0) * 100) / 100;
-  if (!slot || amount < 0.01) return 0;
+  if (!slot || amount < 0.01 || !incubatorReady(slot)) return 0;
   slot.stored = Math.max(0, slot.stored - amount);
   state.coins = Math.round((state.coins + amount) * 100) / 100;
   state.sleeveLifetimeEarned += amount;
@@ -5075,12 +5213,14 @@ function updateIncubatorCounters() {
     if (box) {
       const full = stored >= incubatorCapacity(slot) - 0.005 && stored > 0;
       box.classList.toggle("is-full", full);
+      box.classList.toggle("is-waiting", !incubatorReady(slot) && stored > 0);
       box.style.setProperty("--fill", Math.min(1, stored / Math.max(0.01, incubatorCapacity(slot))).toFixed(3));
     }
   });
   if (ui.sleeveCollectAll) {
-    ui.sleeveCollectAll.disabled = total < 0.01;
-    ui.sleeveCollectAll.textContent = total >= 0.01 ? `Tout récupérer +${creditMoney(Math.floor(total * 100) / 100)}` : "Rien à récupérer";
+    const ready = (state.sleeves || []).reduce((sum, slot) => sum + (incubatorReady(slot) ? Number(slot.stored) || 0 : 0), 0);
+    ui.sleeveCollectAll.disabled = ready < 0.01;
+    ui.sleeveCollectAll.textContent = ready >= 0.01 ? `Tout récupérer +${creditMoney(Math.floor(ready * 100) / 100)}` : `Récolte possible après ${INCUBATOR_MIN_COLLECT_MIN} min de production`;
   }
 }
 
@@ -5324,7 +5464,7 @@ function renderPrestige() {
   if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
   if (ui.prestigeDescription) {
     ui.prestigeDescription.textContent = ready
-      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs et ton argent. En échange, tes incubateurs produisent plus, pour toujours."
+      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs et ton argent. En échange, tes incubateurs produisent plus, tu gagnes +10 % d'XP et le Bonus XP monte de 5 niveaux de plus, pour toujours."
       : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur permanent sur tes incubateurs.`;
   }
   if (ui.prestigeCurrent) ui.prestigeCurrent.textContent = state.prestige;
@@ -5375,9 +5515,16 @@ function achievementStats() {
     const cards = state.cardsBySet.get(set.id) || [];
     return cards.every((card) => psaCompletionForCard(card.id).some((grade) => grade.grade === 10 && grade.owned));
   });
-  const maxPull = Math.max(0, ...[...state.binder.values()].flatMap((entry) => (entry.items || []).map(itemFinalValue)));
+  const allItems = [...state.binder.values()].flatMap((entry) => entry.items || []);
+  const maxPull = Math.max(0, ...allItems.map(itemFinalValue));
+  const value = allItems.reduce((sum, item) => sum + itemFinalValue(item), 0);
+  const mutated = allItems.filter((item) => item.mutation).length;
+  const hacker = allItems.some((item) => item.mutation === "hacker");
+  const setIds = new Set([...state.binder.values()].map((entry) => entry.card.setId));
+  const foreignJp = [...setIds].some((id) => String(id).startsWith("jp-"));
+  const foreignEn = [...setIds].some((id) => collectionById(id)?.language === "en" || String(collectionById(id)?.name || "").startsWith("🇬🇧"));
   const minDrop = Math.min(Infinity, ...[...state.binder.values()].map((entry) => quickDropRate(entry.card)).filter((value) => value > 0));
-  return { owned, total, completeSets: completeSets.length, psa10Sets: psa10Sets.length, psa10: psa10Count(), maxPull, minDrop };
+  return { owned, total, completeSets: completeSets.length, psa10Sets: psa10Sets.length, psa10: psa10Count(), maxPull, minDrop, value, mutated, hacker, foreignJp, foreignEn, vintage: setIds.has("base1") };
 }
 
 function achievementUnlocked(id, stats = achievementStats()) {
@@ -5414,7 +5561,40 @@ function achievementUnlocked(id, stats = achievementStats()) {
     case "addict_1000": return state.opened >= 1000;
     case "no_life_30": return state.loginStreak >= 30;
     case "sleeve_1m": return state.sleeveLifetimeEarned >= 1000000;
-    case "tcg_king": return ACHIEVEMENT_DEFINITIONS.filter((item) => !["tcg_king", "ultimate_collector"].includes(item.id)).every((item) => achievementUnlocked(item.id, stats));
+    case "boosters_10": return state.opened >= 10;
+    case "boosters_100": return state.opened >= 100;
+    case "boosters_500": return state.opened >= 500;
+    case "boosters_5000": return state.opened >= 5000;
+    case "boosters_10000": return state.opened >= 10000;
+    case "collector_2500": return stats.owned >= 2500;
+    case "collector_5000": return stats.owned >= 5000;
+    case "collector_10000": return stats.owned >= 10000;
+    case "value_10k": return stats.value >= 10000;
+    case "value_100k": return stats.value >= 100000;
+    case "value_1m": return stats.value >= 1000000;
+    case "sets_5": return stats.completeSets >= 5;
+    case "sets_15": return stats.completeSets >= 15;
+    case "foreign_jp": return stats.foreignJp;
+    case "foreign_en": return stats.foreignEn;
+    case "vintage": return stats.vintage;
+    case "psa10_50": return stats.psa10 >= 50;
+    case "level_10": return state.level >= 10;
+    case "level_25": return state.level >= 25;
+    case "level_50": return state.level >= 50;
+    case "level_100": return state.level >= 100;
+    case "prestige_3": return state.prestige >= 3;
+    case "prestige_5": return state.prestige >= 5;
+    case "prestige_max": return state.prestige >= PRESTIGE_MAX;
+    case "first_mutation": return stats.mutated >= 1;
+    case "mutations_10": return stats.mutated >= 10;
+    case "mutation_top": return stats.hacker;
+    case "labs_5": return mutationLabCount() >= 5;
+    case "incubators_10": return sleeveSlotCount() >= 10;
+    case "sleeve_10k": return state.sleeveLifetimeEarned >= 10000;
+    case "trades_10": return state.tradesCompleted >= 10;
+    case "showcase_full": return showcaseItems().length >= SHOWCASE_SIZE;
+    case "streak_7": return state.loginStreak >= 7;
+    case "tcg_king": return ACHIEVEMENT_DEFINITIONS.filter((item) => !["tcg_king", "ultimate_collector"].includes(item.id)).every((item) => state.claimedAchievements.has(item.id) || achievementUnlocked(item.id, stats));
     case "ultimate_collector": return stats.total > 0 && stats.owned >= stats.total && state.prestige >= 100 && stats.psa10 >= 1000 && state.battleWins >= 1000;
     default: return false;
   }
@@ -5424,20 +5604,16 @@ function renderAchievements(options = {}) {
   if (!ui.achievementsGrid) return;
   if (!options.force && activeView() !== "achievements") return;
   const stats = achievementStats();
-  const unlocked = ACHIEVEMENT_DEFINITIONS.filter((item) => achievementUnlocked(item.id, stats)).length;
-  const claimable = ACHIEVEMENT_DEFINITIONS.filter((item) => item.reward && !state.claimedAchievements.has(item.id) && achievementUnlocked(item.id, stats)).length;
+  const isDone = (id) => state.claimedAchievements.has(id) || achievementUnlocked(id, stats);
+  const unlocked = ACHIEVEMENT_DEFINITIONS.filter((item) => isDone(item.id)).length;
   if (ui.achievementsStatus) ui.achievementsStatus.textContent = `${unlocked}/${ACHIEVEMENT_DEFINITIONS.length}`;
-  if (ui.claimAllAchievements) {
-    ui.claimAllAchievements.disabled = claimable <= 0;
-    ui.claimAllAchievements.textContent = claimable > 0 ? `Récupérer ${claimable} récompense${claimable > 1 ? "s" : ""}` : "Aucune récompense dispo";
-  }
+  if (ui.claimAllAchievements) ui.claimAllAchievements.hidden = true;
   const groups = [...new Set(ACHIEVEMENT_DEFINITIONS.map((item) => item.tier))];
   ui.achievementsGrid.innerHTML = groups.map((group) => `
     <section class="achievement-group">
       <h3>${group}</h3>
       ${ACHIEVEMENT_DEFINITIONS.filter((item) => item.tier === group).map((item) => {
-        const done = achievementUnlocked(item.id, stats);
-        const claimed = state.claimedAchievements.has(item.id);
+        const done = isDone(item.id);
         return `
           <article class="achievement-card ${done ? "done" : ""}">
             ${medalIcon(item.medal)}
@@ -5446,7 +5622,7 @@ function renderAchievements(options = {}) {
               <span>${item.description}</span>
               ${item.reward ? `<small>Récompense : ${item.reward}</small>` : ""}
             </div>
-            <button type="button" data-claim-achievement="${item.id}" ${done && !claimed && item.reward ? "" : "disabled"}>${claimed ? "Pris" : done ? item.reward ? "Récupérer" : "OK" : "Bloqué"}</button>
+            <em class="ach-state ${done ? "is-done" : ""}">${done ? "✓ Obtenu" : "🔒"}</em>
           </article>
         `;
       }).join("")}
@@ -5480,7 +5656,64 @@ function claimAllAchievements() {
   runWhenIdle(saveGame, 0);
 }
 
+// Succes valides automatiquement: notification en bas a gauche + recompense versee.
+function rewardMoney(item) {
+  const match = String(item.reward || "").match(/^([\d\s]+)\s*€$/);
+  return match ? Number(match[1].replace(/\s/g, "")) : 0;
+}
+
+function queueAchievementCheck(delay = 1500) {
+  if (queueAchievementCheck.timer) return;
+  queueAchievementCheck.timer = window.setTimeout(() => {
+    queueAchievementCheck.timer = null;
+    runWhenIdle(checkAchievements, 0);
+  }, delay);
+}
+
+function checkAchievements() {
+  if (!state.data || state.dormant) return;
+  const stats = achievementStats();
+  const fresh = [];
+  for (let pass = 0; pass < 2; pass += 1) {
+    ACHIEVEMENT_DEFINITIONS.forEach((item) => {
+      if (state.claimedAchievements.has(item.id) || !achievementUnlocked(item.id, stats)) return;
+      applyAchievementReward(item.id);
+      state.claimedAchievements.add(item.id);
+      fresh.push(item);
+    });
+  }
+  if (!fresh.length) return;
+  fresh.slice(0, 4).forEach((item, index) => window.setTimeout(() => showAchievementToast(item), index * 900));
+  if (fresh.length > 4) window.setTimeout(() => showAchievementToast({ title: `+${fresh.length - 4} autres succès`, description: "Va voir l'onglet Succès", medal: "trophy" }), 4 * 900);
+  renderPlayer();
+  renderAchievements();
+  scheduleSave(1000);
+}
+
+function showAchievementToast(item) {
+  let host = document.getElementById("achievementToastHost");
+  if (!host) {
+    host = Object.assign(document.createElement("div"), { id: "achievementToastHost", className: "ach-toast-host" });
+    document.body.appendChild(host);
+  }
+  const toast = document.createElement("div");
+  toast.className = `ach-toast medal-${item.medal || "bronze"}`;
+  toast.innerHTML = `${medalIcon(item.medal || "bronze")}<div><small>Succès débloqué</small><strong>${escapeAttr(item.title)}</strong><span>${escapeAttr(item.description || "")}${item.reward ? ` • <b>+${escapeAttr(item.reward)}</b>` : ""}</span></div>`;
+  host.appendChild(toast);
+  window.requestAnimationFrame(() => toast.classList.add("visible"));
+  window.setTimeout(() => {
+    toast.classList.remove("visible");
+    window.setTimeout(() => toast.remove(), 450);
+  }, 5200);
+}
+
 function applyAchievementReward(id) {
+  const definition = ACHIEVEMENT_DEFINITIONS.find((item) => item.id === id);
+  const bonus = definition && !["first_booster", "first_trade", "first_duplicate"].includes(id) ? rewardMoney(definition) : 0;
+  if (bonus > 0) {
+    state.coins += bonus;
+    queueCoinBurst?.(bonus);
+  }
   if (id === "first_booster") state.coins += 500;
   if (id === "novice_collector") grantFreeBoosters(10);
   if (id === "first_trade") state.coins += 1000;
@@ -5515,6 +5748,7 @@ function activeView() {
 
 function saveGame() {
   scheduleSave(SAVE_DEBOUNCE_MS);
+  queueAchievementCheck();
 }
 
 function scheduleSave(delay = SAVE_DEBOUNCE_MS) {
@@ -5569,7 +5803,6 @@ function flushSave() {
     sleeves: state.sleeves,
     incubatorSlots: state.incubatorSlots,
     sleeveLifetimeEarned: state.sleeveLifetimeEarned,
-    parisBets: state.parisBets,
     wishlist: state.wishlist,
     flipHistory: state.flipHistory,
     duelDone: state.duelDone,
@@ -5592,6 +5825,7 @@ function flushSave() {
     battleWins: state.battleWins,
     redeemedTrades: [...state.redeemedTrades],
     claimedAchievements: [...state.claimedAchievements],
+    showcase: state.showcase || [],
     freeBoosters: [...state.freeBoosters.entries()],
     profileAvatar: state.profileAvatar,
     liveTradeApplied: [...state.liveTrade.applied],
@@ -5633,6 +5867,7 @@ function loadSave() {
     if (save.best?.id) state.best = state.cardsById.get(save.best.id) || null;
     state.redeemedTrades = new Set(save.redeemedTrades || []);
     state.claimedAchievements = new Set(save.claimedAchievements || []);
+    state.showcase = Array.isArray(save.showcase) ? save.showcase.filter((uid) => typeof uid === "string").slice(0, 10) : [];
     state.freeBoosters = new Map(save.freeBoosters || []);
     state.profileAvatar = ["letter", "brand", "set"].includes(save.profileAvatar) ? save.profileAvatar : "letter";
     state.liveTrade.applied = new Set(save.liveTradeApplied || []);
@@ -5656,9 +5891,11 @@ function loadSave() {
     state.duelDone = Array.isArray(save.duelDone) ? save.duelDone.filter((id) => typeof id === "string").slice(-300) : [];
     state.flipHistory = Array.isArray(save.flipHistory) ? save.flipHistory.filter((entry) => entry && typeof entry.id === "string").slice(0, 60) : [];
     state.wishlist = Array.isArray(save.wishlist) ? save.wishlist.map(String).slice(0, 300) : [];
-    state.parisBets = Array.isArray(save.parisBets)
-      ? save.parisBets.map(normalizeParisBet).filter(Boolean).slice(-80)
-      : [];
+    // L'onglet Paris a ete supprime: les paris sportifs encore en attente sont rembourses.
+    const parisRefund = Array.isArray(save.parisBets)
+      ? save.parisBets.filter((bet) => bet?.status === "open").reduce((sum, bet) => sum + (Number(bet.stake) || 0), 0)
+      : 0;
+    if (parisRefund > 0) state.coins = Math.round((state.coins + parisRefund) * 100) / 100;
     // L'ancien onglet Combats a disparu: les paris encore en attente sont rembourses.
     const combatRefund = Array.isArray(save.combatBets)
       ? save.combatBets.filter((bet) => bet?.status === "open").reduce((sum, bet) => sum + (Number(bet.stake) || 0), 0)
@@ -5729,6 +5966,7 @@ function clearSession() {
   state.historyBest = new Map();
   state.redeemedTrades = new Set();
   state.claimedAchievements = new Set();
+  state.showcase = [];
   state.freeBoosters = new Map();
   state.revealQueue = [];
   state.revealPack = [];
@@ -5752,7 +5990,6 @@ function clearSession() {
   state.economyUpgradeLevels = new Map();
   state.sleeves = normalizeSleeves([]);
   state.sleeveLifetimeEarned = 0;
-  state.parisBets = [];
   state.wishlist = [];
   state.flipHistory = [];
   state.favorites = [];
@@ -6198,6 +6435,7 @@ function bjFinish(result, payout, reason = "") {
   bj.payout = Math.round(payout * 100) / 100;
   bj.reason = reason;
   payCasino(bj.payout);
+  if (result === "blackjack" || result === "win") casinoXp(bj.payout / Math.max(0.01, bj.bet), bj.bet, document.querySelector(".bj-table"));
   renderBlackjack();
   renderCasinoBalance();
   if (result === "blackjack" || result === "win") {
@@ -6274,6 +6512,7 @@ function crashCreditAuto() {
   const win = Math.round(mine.bet * mine.cashedAt * 100) / 100;
   crashMarkPaid(round.id);
   payCasino(win);
+  casinoXp(mine.cashedAt, mine.bet, document.getElementById("crashButton"));
   renderCasinoBalance();
   showToast(`<strong>Crash</strong><span>Encaissé à ${mine.cashedAt.toFixed(2).replace(".", ",")}x • +${creditMoney(win)}</span>`, { kind: "income" });
 }
@@ -6310,6 +6549,8 @@ async function crashCashOut() {
       crashMarkPaid(result.roundId);
       payCasino(result.win);
       coinBurst(result.win, document.getElementById("crashButton"));
+      const mine = result.round?.bets?.find((entry) => entry.pid === flipMe());
+      if (mine?.bet) casinoXp(mine.cashedAt || result.win / mine.bet, mine.bet, document.getElementById("crashButton"));
     }
   } catch (error) {
     showToast(`<strong>Crash</strong><span>${escapeAttr(error.message)}</span>`);
@@ -6621,6 +6862,7 @@ async function slotSpin() {
     if (result.jackpot) state.slotJackpot = Math.max(SLOT_JACKPOT_SEED, Math.round((slotJackpot() - result.win) * 100) / 100);
     payCasino(result.win);
     coinBurst(result.win, document.getElementById("slotSpin"));
+    casinoXp(result.win / bet, bet, document.querySelector(".slot-machine"));
     machine?.classList.add("is-win");
     if (result.win >= bet * 20) machine?.classList.add("is-big");
     if (result.jackpot) {
@@ -6642,6 +6884,185 @@ async function slotSpin() {
     slotUi.auto = 0;
   }
   renderSlots();
+}
+
+
+/* ----- Capture: on lance des Poké Balls, chaque capture fait monter le multiplicateur (facon penalty Stake) ----- */
+// Chances de capture par palier, reglees pour un retour joueur d'environ 95 % des le 4e palier.
+// Cumul: 90 % • 76,5 % • 59,7 % • 47,1 % • 31,6 % • 19 % • 12,7 % • 9,5 %
+// Esperance ~0,95 a chaque palier (chance cumulee x multiplicateur).
+const CAPTURE_STEPS = [
+  { mult: 1.5, chance: 0.633, name: "Pikachu", ball: "poke" },
+  { mult: 2, chance: 0.75, name: "Évoli", ball: "poke" },
+  { mult: 3, chance: 0.667, name: "Ronflex", ball: "super" },
+  { mult: 5, chance: 0.6, name: "Dracaufeu", ball: "super" },
+  { mult: 7.5, chance: 0.667, name: "Lugia", ball: "hyper" },
+  { mult: 10, chance: 0.75, name: "Mewtwo", ball: "hyper" },
+  { mult: 15, chance: 0.667, name: "Rayquaza", ball: "hyper" },
+  { mult: 25, chance: 0.6, name: "Arceus", ball: "master" },
+  { mult: 50, chance: 0.5, name: "Mew", ball: "master" }
+];
+const captureUi = { bet: 0, step: 0, busy: false, state: "idle", lost: -1, cards: null };
+
+function captureCard(name) {
+  if (!captureUi.cards) captureUi.cards = new Map();
+  if (!captureUi.cards.has(name)) {
+    const target = normalizeTopQuery(name);
+    const card = playableCards().find((item) => normalizeTopQuery(item.name) === target && cardImage(item, THUMB_IMAGE_SIZE))
+      || playableCards().find((item) => normalizeTopQuery(item.name).startsWith(target) && cardImage(item, THUMB_IMAGE_SIZE));
+    captureUi.cards.set(name, card || null);
+  }
+  return captureUi.cards.get(name);
+}
+
+function captureBallHtml(type, extra = "") {
+  return `<span class="cap-ball cap-ball-${type} ${extra}" aria-hidden="true"><i></i></span>`;
+}
+
+function renderCapture() {
+  const root = document.getElementById("captureGame");
+  if (!root || !state.data) return;
+  const playing = captureUi.state === "playing";
+  const index = Math.min(captureUi.step, CAPTURE_STEPS.length - 1);
+  const target = CAPTURE_STEPS[captureUi.state === "lost" ? captureUi.lost : index];
+  const card = captureCard(target.name);
+  const ladder = document.getElementById("captureLadder");
+  if (ladder) {
+    ladder.innerHTML = CAPTURE_STEPS.map((step, i) => {
+      const done = i < captureUi.step;
+      const current = playing && i === captureUi.step;
+      const lost = captureUi.state === "lost" && i === captureUi.lost;
+      return `<li class="${done ? "is-done" : ""} ${current ? "is-current" : ""} ${lost ? "is-lost" : ""}">
+        ${captureBallHtml(step.ball, "is-mini")}<span>${escapeAttr(step.name)}</span><b>x${step.mult.toLocaleString("fr-FR")}</b>
+      </li>`;
+    }).reverse().join("");
+  }
+  const wild = document.getElementById("captureWild");
+  if (wild && wild.dataset.name !== target.name) {
+    wild.dataset.name = target.name;
+    wild.innerHTML = `<span class="cap-wild-art">${card ? imageTag(card, 'decoding="async" draggable="false"', THUMB_IMAGE_SIZE) : ""}</span><b>${escapeAttr(target.name)} sauvage</b>`;
+  }
+  const ball = document.getElementById("captureBall");
+  if (ball && !captureUi.busy) ball.innerHTML = captureBallHtml(target.ball);
+  const win = captureUi.bet * (CAPTURE_STEPS[captureUi.step - 1]?.mult || 0);
+  const next = CAPTURE_STEPS[captureUi.step];
+  const throwButton = document.getElementById("captureThrow");
+  const cash = document.getElementById("captureCash");
+  if (throwButton) {
+    throwButton.disabled = captureUi.busy;
+    throwButton.textContent = playing ? `Lancer (${Math.round(next.chance * 100)} % • x${next.mult.toLocaleString("fr-FR")})` : "Miser et lancer";
+  }
+  if (cash) {
+    cash.hidden = !playing || captureUi.step < 1;
+    cash.disabled = captureUi.busy;
+    cash.textContent = `Encaisser ${creditMoney(win)}`;
+  }
+  const betBox = document.getElementById("captureBetBox");
+  if (betBox) betBox.classList.toggle("is-locked", playing);
+  const message = document.getElementById("captureMessage");
+  if (message && !captureUi.busy) {
+    message.textContent = captureUi.state === "lost"
+      ? `${target.name} s'est échappé… mise perdue.`
+      : captureUi.state === "won"
+        ? captureUi.lastWin
+        : playing
+          ? (captureUi.step ? `${captureUi.step} capturé${captureUi.step > 1 ? "s" : ""} • gain actuel ${creditMoney(win)}` : `Mise ${creditMoney(captureUi.bet)} • lance ta première Poké Ball !`)
+          : "Choisis ta mise et capture un max de Pokémon";
+  }
+}
+
+function captureWait(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function captureThrow() {
+  if (captureUi.busy) return;
+  if (captureUi.state !== "playing") {
+    const bet = takeBet("captureBet");
+    if (!bet) return;
+    captureUi.bet = bet;
+    captureUi.step = 0;
+    captureUi.state = "playing";
+    captureUi.lost = -1;
+    renderCasinoBalance();
+    saveGame();
+  }
+  const step = CAPTURE_STEPS[captureUi.step];
+  const caught = Math.random() < step.chance;
+  captureUi.busy = true;
+  renderCapture();
+  const scene = document.getElementById("captureScene");
+  const ballHost = document.getElementById("captureBall");
+  const wild = document.getElementById("captureWild");
+  const message = document.getElementById("captureMessage");
+  scene?.classList.remove("is-caught", "is-fled");
+  const fast = isLowPerf();
+  const ball = ballHost?.querySelector(".cap-ball");
+  if (message) message.textContent = "Poké Ball, go !";
+  if (ball && wild && scene && !fast) {
+    const from = ball.getBoundingClientRect();
+    const to = wild.querySelector(".cap-wild-art")?.getBoundingClientRect() || wild.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height * 0.75 - (from.top + from.height / 2);
+    await ball.animate([
+      { transform: "translate(0,0) scale(1) rotate(0deg)" },
+      { transform: `translate(${dx * 0.5}px, ${dy - 120}px) scale(.8) rotate(360deg)`, offset: 0.5 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.6) rotate(720deg)` }
+    ], { duration: 650, easing: "cubic-bezier(.3,.1,.4,1)", fill: "forwards" }).finished;
+    wild.classList.add("is-absorbed");
+    const shakes = caught ? 3 : 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < shakes; i += 1) {
+      if (message) message.textContent = ".".repeat(i + 1);
+      await ball.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(.6) rotate(720deg)` },
+        { transform: `translate(${dx}px, ${dy}px) scale(.6) rotate(${720 - 22}deg)`, offset: 0.25 },
+        { transform: `translate(${dx}px, ${dy}px) scale(.6) rotate(${720 + 22}deg)`, offset: 0.75 },
+        { transform: `translate(${dx}px, ${dy}px) scale(.6) rotate(720deg)` }
+      ], { duration: 520, easing: "ease-in-out" }).finished;
+      await captureWait(160);
+    }
+  } else {
+    await captureWait(250);
+  }
+  wild?.classList.remove("is-absorbed");
+  if (caught) {
+    scene?.classList.add("is-caught");
+    captureUi.step += 1;
+    if (message) message.textContent = `${step.name} capturé ! x${step.mult.toLocaleString("fr-FR")}`;
+    await captureWait(fast ? 200 : 650);
+    if (captureUi.step >= CAPTURE_STEPS.length) {
+      captureUi.busy = false;
+      captureCashOut();
+      return;
+    }
+  } else {
+    scene?.classList.add("is-fled");
+    captureUi.lost = captureUi.step;
+    captureUi.state = "lost";
+    captureUi.step = 0;
+    await captureWait(fast ? 200 : 500);
+    saveGame();
+  }
+  captureUi.busy = false;
+  if (ballHost) ballHost.innerHTML = "";
+  scene?.classList.remove("is-caught");
+  renderCapture();
+}
+
+function captureCashOut() {
+  if (captureUi.busy || captureUi.state !== "playing" || captureUi.step < 1) return;
+  const mult = CAPTURE_STEPS[captureUi.step - 1].mult;
+  const win = Math.round(captureUi.bet * mult * 100) / 100;
+  payCasino(win);
+  casinoXp(mult, captureUi.bet, document.getElementById("captureScene"));
+  coinBurst(win, document.getElementById("captureThrow"));
+  captureUi.lastWin = `${captureUi.step} Pokémon capturé${captureUi.step > 1 ? "s" : ""} • x${mult.toLocaleString("fr-FR")} • +${creditMoney(win)}`;
+  if (captureUi.step >= CAPTURE_STEPS.length) showToast(`<strong>${CAPTURE_STEPS[CAPTURE_STEPS.length - 1].name} capturé !</strong><span>x${CAPTURE_STEPS[CAPTURE_STEPS.length - 1].mult} • +${creditMoney(win)}</span>`, { kind: "income" });
+  captureUi.state = "won";
+  captureUi.step = 0;
+  document.getElementById("captureBall")?.replaceChildren();
+  renderCasinoBalance();
+  renderCapture();
 }
 
 function setupCasino() {
@@ -6675,6 +7096,8 @@ function setupCasino() {
       }
       renderSlots();
     }
+    if (id === "captureThrow") captureThrow();
+    if (id === "captureCash") captureCashOut();
     if (id === "crashButton") {
       const round = crashMp.data?.round;
       if (round?.phase === "running") crashCashOut();
@@ -6791,6 +7214,7 @@ function recordFlipHistory(data) {
     fresh.push({ id, kind: "jackpot", at: round.settledAt || Date.now(), won: !round.refunded && round.winnerPid === me, refunded: Boolean(round.refunded), staked: mine.value, total: round.total, opponent: round.refunded ? "" : round.winnerName, players: round.players, chance: mine.value / (round.total || 1) });
   });
   if (!fresh.length) return;
+  fresh.forEach((entry) => { if (!entry.refunded) combatXp(entry.won); });
   state.flipHistory = [...fresh, ...state.flipHistory].sort((a, b) => b.at - a.at).slice(0, 60);
   saveGame();
 }
@@ -7524,6 +7948,7 @@ function settleDuel(duel, { animate = false } = {}) {
       staked, total: Math.round((result.a.total + result.b.total) * 100) / 100, opponent: other.name,
       chance: result[side].total / ((result.a.total + result.b.total) || 1)
     }, ...state.flipHistory].slice(0, 60);
+    if (result.winner !== "tie") combatXp(result.winner === side);
     touchBinder();
     flushSave();
     refreshHeavyViews({ skipSelectedCollection: true });
@@ -7896,8 +8321,17 @@ const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, 
 const MUTATIONS_PER_PRESTIGE = 2;
 const PRESTIGE_LEVEL = 100;
 const PRESTIGE_MAX = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
-const MUTATION_LAB_MAX = 10;
-const MUTATION_DURATION_MS = 5 * 60 * 1000;
+const MUTATION_LAB_MAX = 20;
+
+function mutationDurationMs(level = economyLevel("labSpeed")) {
+  const t = (Math.max(1, Math.min(LAB_SPEED_MAX_LEVEL, level)) - 1) / (LAB_SPEED_MAX_LEVEL - 1);
+  return Math.round((10 - 7 * t) * 60 * 1000);
+}
+
+function formatLabDuration(ms) {
+  const total = Math.round(ms / 1000);
+  return `${Math.floor(total / 60)} min${total % 60 ? ` ${String(total % 60).padStart(2, "0")} s` : ""}`;
+}
 
 function mutationById(id) {
   return MUTATIONS[MUTATION_INDEX.get(id)] || null;
@@ -7929,9 +8363,13 @@ function mutationBadge(item, { short = false } = {}) {
   return `<span class="mut-badge mut-badge-${mutation.id}">${mutation.label}${short ? "" : ` ×${mutation.mult.toLocaleString("fr-FR")}`}</span>`;
 }
 
+const MUTATION_PARTICLES = { gold: 6, diamond: 6, bloodrot: 3, candy: 6, lava: 6, radioactive: 6, divine: 6 };
+
 function mutationFx(item) {
   const mutation = mutationById(item?.mutation);
-  return mutation ? `<i class="mut-fx mut-${mutation.id}" aria-hidden="true"><b></b></i>` : "";
+  if (!mutation) return "";
+  const particles = MUTATION_PARTICLES[mutation.id] || 0;
+  return `<i class="mut-fx mut-${mutation.id}" aria-hidden="true"><b></b><em></em>${"<s></s>".repeat(particles)}</i>`;
 }
 
 function mutationClass(item) {
@@ -7956,8 +8394,9 @@ function ensureMutationLabs() {
 }
 
 function mutationLabCost() {
-  const next = mutationLabCount() + 1; // 2e labo = 10 000 €, puis x2,2 a chaque fois
-  return Math.round(10000 * 2.2 ** (next - 2));
+  // 2e labo = 10 000 €, courbe douce ensuite (10e ~420 k€, 20e ~1,5 M€) au lieu de x2,2 a chaque fois.
+  const next = mutationLabCount() + 1;
+  return Math.round(10000 * (next - 1) ** 1.7 / 1000) * 1000;
 }
 
 function buyMutationLab() {
@@ -7985,14 +8424,14 @@ function startMutation(labIndex, uid) {
   if (isItemLocked(uid) || state.tradeSelected.includes(uid)) return;
   const target = nextMutationFor(item);
   if (!target) return showToast("<strong>Mutation max</strong><span>Cette carte a déjà la meilleure mutation débloquée. Prestige pour en débloquer d'autres.</span>");
-  Object.assign(lab, { itemUid: uid, target: target.id, from: item.mutation || "", startedAt: Date.now(), endsAt: Date.now() + MUTATION_DURATION_MS, result: null });
+  Object.assign(lab, { itemUid: uid, target: target.id, from: item.mutation || "", startedAt: Date.now(), endsAt: Date.now() + mutationDurationMs(), result: null });
   state.mutationPicker = null;
   touchBinder();
   saveGame();
   renderMutations();
 }
 
-// Resultat tire une seule fois a la fin des 5 min: reussite -> mutation suivante, echec -> un cran en dessous.
+// Resultat tire une seule fois a la fin du minuteur: reussite -> mutation suivante, echec -> un cran en dessous.
 function resolveMutationLabs() {
   let changed = false;
   (state.mutationLabs || []).forEach((lab) => {
@@ -8019,7 +8458,7 @@ function resolveMutationLabs() {
   if (changed) {
     touchBinder();
     saveGame();
-    if (activeView() === "mutation") renderMutations();
+    if (activeView() === "sleeve") renderMutations();
   }
 }
 
@@ -8102,7 +8541,7 @@ function renderMutations() {
         </article>`;
     }
     const left = lab.endsAt - Date.now();
-    const progress = Math.min(100, Math.max(0, (1 - left / MUTATION_DURATION_MS) * 100));
+    const progress = Math.min(100, Math.max(0, (1 - left / Math.max(1, (lab.endsAt - (lab.startedAt || lab.endsAt - mutationDurationMs())))) * 100));
     return `
       <article class="mut-lab is-running">
         <span class="mut-lab-num">Labo ${index + 1}</span>
@@ -8115,7 +8554,7 @@ function renderMutations() {
   const canBuy = mutationLabCount() < MUTATION_LAB_MAX;
   body.innerHTML = `
     <div class="mut-intro">
-      <p>Mets une carte dans un labo: au bout de <b>5 min</b> elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur.</p>
+      <p>Mets une carte dans un labo: au bout de <b>${formatLabDuration(mutationDurationMs())}</b> (améliorable dans Bonus → Économie) elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur.</p>
       ${canBuy ? `<button type="button" class="flip-cta" data-mut-buy>Nouveau labo (${mutationLabCount()}/${MUTATION_LAB_MAX}) • ${money(mutationLabCost())}</button>` : `<span class="mut-maxed">${MUTATION_LAB_MAX}/${MUTATION_LAB_MAX} labos</span>`}
     </div>
     <div class="mut-labs">${labs}</div>
@@ -8134,7 +8573,7 @@ function renderMutationPicker() {
         <div class="flip-pick-grid">${items.map((item) => {
           const next = nextMutationFor(item);
           return `<button type="button" class="flip-pick" data-mut-pick="${item.uid}">
-            <span class="mut-pick-art${mutationClass(item)}">${thumbImageTag(item.card)}${mutationFx(item)}</span>
+            <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
             <span>${escapeAttr(item.card.name)}</span>
             <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %)</small>
           </button>`;
@@ -8146,13 +8585,13 @@ function renderMutationPicker() {
 
 function tickMutations() {
   resolveMutationLabs();
-  if (activeView() !== "mutation") return;
+  if (activeView() !== "sleeve") return;
   (state.mutationLabs || []).forEach((lab, index) => {
     const node = document.querySelector(`[data-mut-timer="${index}"]`);
     if (!node || !lab.endsAt) return;
     node.textContent = formatLabTime(lab.endsAt - Date.now());
     const bar = node.parentElement?.querySelector(".mut-progress i");
-    if (bar) bar.style.width = `${Math.min(100, Math.max(0, (1 - (lab.endsAt - Date.now()) / MUTATION_DURATION_MS) * 100)).toFixed(1)}%`;
+    if (bar) bar.style.width = `${Math.min(100, Math.max(0, (1 - (lab.endsAt - Date.now()) / Math.max(1, lab.endsAt - (lab.startedAt || lab.endsAt - mutationDurationMs()))) * 100)).toFixed(1)}%`;
   });
 }
 
@@ -8177,28 +8616,47 @@ function renderPrestigeView() {
   state.prestigeKeep = state.prestigeKeep.filter((uid) => findInventoryItem(uid)).slice(0, keep);
   const kept = state.prestigeKeep.map(findInventoryItem).filter(Boolean);
   const nextMutations = MUTATIONS.slice(p * MUTATIONS_PER_PRESTIGE, p * MUTATIONS_PER_PRESTIGE + MUTATIONS_PER_PRESTIGE);
-  const steps = Array.from({ length: PRESTIGE_MAX }, (_, index) => {
-    const unlocks = MUTATIONS.slice(index * 2, index * 2 + 2).map((mutation) => `<span class="mut-chip mutc-${mutation.id}">${mutation.label}</span>`).join("");
-    return `<li class="${index < p ? "is-done" : index === p ? "is-next" : ""}"><b>P${index + 1}</b><span>${unlocks}</span><small>garde ${index + 1} carte${index ? "s" : ""}</small></li>`;
-  }).join("");
   const query = normalize(state.prestigeQuery || "");
   const candidates = [...state.binder.values()]
     .flatMap((entry) => sortedInventoryItems(entry))
     .filter((item) => !query || normalize(item.card.name).includes(query))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 120);
+  const levelPct = Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
+  const nextIncome = 1 + (p + 1) * 0.25;
+  const gains = maxed ? "" : `
+    <div class="px-gains">
+      <article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>
+      <article><i>${icon("bolt")}</i><b>+${p * 10} % → +${(p + 1) * 10} %</b><span>XP gagnée</span></article>
+      <article><i>${icon("chart")}</i><b>${10 + 5 * p} → ${10 + 5 * (p + 1)} niv.</b><span>Bonus XP maximum</span></article>
+      <article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>
+      <article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>
+    </div>`;
+  const path = Array.from({ length: PRESTIGE_MAX }, (_, index) => {
+    const mutations = MUTATIONS.slice(index * 2, index * 2 + 2);
+    const status = index < p ? "is-done" : index === p ? "is-next" : "";
+    return `<li class="${status}">
+      <span class="px-node">${index < p ? icon("crown") : `<b>${index + 1}</b>`}</span>
+      <span class="px-node-muts">${mutations.map((m) => `<i class="mutc-${m.id}" title="${m.label}"></i>`).join("")}</span>
+      <small>P${index + 1}</small>
+    </li>`;
+  }).join("");
   body.innerHTML = `
-    <section class="prestige-hero ${ready ? "is-ready" : ""}">
-      <div>
-        <span class="flip-kicker">Prestige ${p}/${PRESTIGE_MAX}</span>
-        <strong>${maxed ? "Prestige maximum atteint" : ready ? `Prestige ${p + 1} disponible !` : `Niveau ${PRESTIGE_LEVEL} requis (tu es niveau ${state.level})`}</strong>
-        <p>${maxed
-          ? "Toutes les mutations sont débloquées."
-          : `Le Prestige te remet <b>niveau 1</b> et <b>vide ta collection</b> et tes incubateurs et <b>tout ton argent est perdu</b> (portefeuille + incubateurs). Tu gardes <b>${keep} carte${keep > 1 ? "s" : ""}</b> de ton choix et tu débloques les mutations <b>${nextMutations.map((m) => m.label).join(" et ")}</b>.`}</p>
+    <section class="px-hero ${ready ? "is-ready" : ""} ${maxed ? "is-max" : ""}">
+      <div class="px-emblem" aria-hidden="true"><span class="px-ring"></span><span class="px-ring px-ring-2"></span><span class="px-crown">${icon("crown")}</span><b>${p}</b></div>
+      <div class="px-hero-text">
+        <span class="px-kicker">Prestige ${p} / ${PRESTIGE_MAX}</span>
+        <h2>${maxed ? "Prestige maximum" : ready ? `Prestige ${p + 1} disponible` : "Prestige"}</h2>
+        <p>${maxed ? "Toutes les mutations sont débloquées. Tu es au sommet." : "Recommence de zéro et deviens plus fort pour toujours."}</p>
+        ${maxed ? "" : `<div class="px-level">
+          <div class="px-level-bar"><i style="width:${levelPct}%"></i></div>
+          <span>${ready ? "Niveau 100 atteint" : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
+        </div>`}
       </div>
-      <div class="prestige-big">${p}</div>
     </section>
-    <ol class="prestige-steps">${steps}</ol>
+    ${gains}
+    ${maxed ? "" : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span><span>Incubateurs et labos</span></div>`}
+    <ol class="px-path">${path}</ol>
     ${maxed ? "" : `
     <section class="prestige-keep">
       <header class="flip-section-head">
@@ -8209,7 +8667,7 @@ function renderPrestigeView() {
       <input type="search" class="flip-search" data-prestige-search placeholder="Chercher une carte à garder..." value="${escapeAttr(state.prestigeQuery || "")}" autocomplete="off" />
       <div class="flip-pick-grid prestige-grid">${candidates.map((item) => `
         <button type="button" class="flip-pick ${state.prestigeKeep.includes(item.uid) ? "is-on" : ""}" data-prestige-toggle="${item.uid}">
-          <span class="mut-pick-art${mutationClass(item)}">${thumbImageTag(item.card)}${mutationFx(item)}</span>
+          <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
           <span>${escapeAttr(item.card.name)}</span>
           <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} • ${money(itemFinalValue(item))}</small>
         </button>`).join("")}</div>
@@ -8249,10 +8707,24 @@ function doPrestige() {
   renderAll();
   flushSave();
   updatePrestigeTabs();
-  showToast(`<strong>Prestige ${state.prestige} !</strong><span>Nouvelles mutations débloquées. Va dans l'onglet Mutations.</span>`, { kind: "level", duration: 6000 });
+  showToast(`<strong>Prestige ${state.prestige} !</strong><span>Nouvelles mutations débloquées. Va dans l'onglet Incubateurs, partie Mutations.</span>`, { kind: "level", duration: 6000 });
 }
 
+function setIncubatorTab(tab) {
+  state.incTab = tab === "mut" ? "mut" : "inc";
+  document.querySelectorAll("[data-inc-tab]").forEach((button) => button.classList.toggle("active", button.dataset.incTab === state.incTab));
+  document.querySelectorAll("[data-inc-pane]").forEach((pane) => pane.classList.toggle("active", pane.dataset.incPane === state.incTab));
+  if (state.incTab === "mut") renderMutations();
+}
+
+document.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-inc-tab]");
+  if (tab) setIncubatorTab(tab.dataset.incTab);
+});
+
 function updatePrestigeTabs() {
+  const lock = document.getElementById("mutTabLock");
+  if (lock) lock.hidden = (state.prestige || 0) >= 1;
   const mutationTab = document.querySelector('.tab-button[data-view="mutation"]');
   if (mutationTab) mutationTab.hidden = (state.prestige || 0) < 1;
   const prestigeTab = document.querySelector('.tab-button[data-view="prestige"]');
@@ -8332,7 +8804,7 @@ function setupPrestigeMutations() {
 }
 
 /* ---------- Top marche + wishlist ---------- */
-const TOP_LIMIT = 50;
+const TOP_PAGE = 120; // toutes les cartes, affichees par paquets de 120
 let topCache = null;
 
 function isWished(cardId) {
@@ -8368,7 +8840,7 @@ function wishButton(cardId, { big = false } = {}) {
 function topMarketCards() {
   if (!topCache || topCache.data !== state.data) {
     const cards = playableCards().filter((card) => cardValue(card) > 0).sort((a, b) => cardValue(b) - cardValue(a));
-    topCache = { data: state.data, cards: cards.slice(0, TOP_LIMIT) };
+    topCache = { data: state.data, cards };
   }
   return topCache.cards;
 }
@@ -8378,18 +8850,28 @@ function renderTop() {
   if (!body || !state.data) return;
   const mode = state.topMode === "wish" ? "wish" : "top";
   const wishlist = (state.wishlist || []).map((id) => state.cardsById.get(id)).filter(Boolean);
-  const cards = mode === "wish" ? wishlist : topMarketCards();
+  const query = normalizeTopQuery(state.topQuery);
+  const all = mode === "wish" ? wishlist : topMarketCards();
+  const ranked = all.map((card, index) => ({ card, rank: mode === "top" ? index + 1 : 0 }))
+    .filter(({ card }) => !query || normalizeTopQuery(`${card.name} ${collectionById(card.setId)?.name || card.setName || ""}`).includes(query));
+  const limit = state.topLimit || TOP_PAGE;
+  const cards = ranked.slice(0, limit);
+  const status = document.getElementById("topCount");
+  if (status && mode === "top") status.textContent = ranked.length.toLocaleString("fr-FR");
   document.querySelectorAll("[data-top-mode]").forEach((button) => button.classList.toggle("active", button.dataset.topMode === mode));
   const count = document.getElementById("topWishCount");
   if (count) count.textContent = String(wishlist.length);
+  if (!cards.length && mode === "top") {
+    body.innerHTML = `<div class="top-empty"><strong>Aucune carte</strong><span>Aucune carte ne correspond à ta recherche.</span></div>`;
+    return;
+  }
   if (!cards.length) {
     body.innerHTML = `<div class="top-empty"><strong>Ta wishlist est vide</strong><span>Appuie sur le cœur d'une carte (ici ou en ouvrant une carte) pour l'ajouter.</span></div>`;
     return;
   }
-  body.innerHTML = cards.map((card, index) => {
+  body.innerHTML = cards.map(({ card, rank }) => {
     const set = collectionById(card.setId);
     const owned = ownedCount(card.id);
-    const rank = mode === "top" ? index + 1 : 0;
     return `
       <article class="top-card ${rank && rank <= 3 ? `is-podium rank-${rank}` : ""} ${owned ? "is-owned" : ""}">
         ${rank ? `<span class="top-rank">#${rank}</span>` : ""}
@@ -8404,7 +8886,11 @@ function renderTop() {
           </div>
         </div>
       </article>`;
-  }).join("");
+  }).join("") + (ranked.length > cards.length ? `<button type="button" class="ghost-button top-more" data-top-more>Afficher plus (${(ranked.length - cards.length).toLocaleString("fr-FR")} restantes)</button>` : "");
+}
+
+function normalizeTopQuery(text) {
+  return String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
 function setupTop() {
@@ -8417,9 +8903,15 @@ function setupTop() {
       toggleWish(wish.dataset.wish);
       return;
     }
+    if (event.target.closest("[data-top-more]")) {
+      state.topLimit = (state.topLimit || TOP_PAGE) + TOP_PAGE * 2;
+      renderTop();
+      return;
+    }
     const mode = event.target.closest("[data-top-mode]");
     if (mode) {
       state.topMode = mode.dataset.topMode;
+      state.topLimit = TOP_PAGE;
       renderTop();
       return;
     }
@@ -8429,494 +8921,238 @@ function setupTop() {
       if (card) showCardInfo(card);
     }
   });
-}
-
-/* ---------- Paris (vrais matchs, cotes reelles, plusieurs sports) ---------- */
-// Matchs et cotes via /api/football (api-sports.io, cache serveur d'une heure par sport).
-// Paris d'avant-match uniquement, simples ou combines; reglement au resultat final.
-const PARIS_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
-  ? "https://tcg-evolutions.vercel.app/api/football"
-  : "/api/football";
-const PARIS_POLL_MS = 10 * 60 * 1000;
-const PARIS_CLOSE_BEFORE_MS = 60 * 1000;
-const PARIS_MAX_OPEN = 40;
-const PARIS_MAX_LEGS = 12;
-const PARIS_SPORT_ICONS = { football: "⚽", basketball: "🏀", hockey: "🏒", americanFootball: "🏈", baseball: "⚾" };
-const PARIS_SPORT_LABELS = { football: "Football", basketball: "Basket", hockey: "Hockey", americanFootball: "Foot US", baseball: "Baseball" };
-
-const paris = {
-  data: null,
-  loading: false,
-  error: "",
-  day: 1,
-  sport: "all",
-  league: "all",
-  slip: [],
-  fetchedAt: 0
-};
-
-// Anciens paris (un seul match, id numerique de foot) -> format a plusieurs selections.
-function normalizeParisBet(bet) {
-  if (!bet || !(bet.stake > 0) || !(bet.odds > 1)) return null;
-  if (Array.isArray(bet.legs) && bet.legs.length) return bet;
-  if (!["home", "away", "draw"].includes(bet.pick)) return null;
-  const fixtureId = typeof bet.fixtureId === "number" ? `football:${bet.fixtureId}` : String(bet.fixtureId || "");
-  if (!fixtureId) return null;
-  return {
-    id: bet.id,
-    stake: bet.stake,
-    odds: bet.odds,
-    status: bet.status,
-    payout: bet.payout || 0,
-    at: bet.at || Date.now(),
-    kickoff: bet.kickoff,
-    legs: [{ fixtureId, pick: bet.pick, odds: bet.odds, home: bet.home, away: bet.away, league: bet.league, sport: "football", kickoff: bet.kickoff, status: bet.status === "open" ? "open" : bet.status, score: bet.score || "" }]
-  };
-}
-
-async function fetchParis({ force = false } = {}) {
-  if (paris.loading) return;
-  if (!force && paris.data && Date.now() - paris.fetchedAt < PARIS_POLL_MS) return;
-  paris.loading = true;
-  try {
-    const response = await fetch(PARIS_API, { cache: "no-store" });
-    const data = await response.json();
-    paris.data = data;
-    paris.error = data.error || (response.ok ? "" : "Les matchs sont indisponibles pour le moment.");
-    paris.fetchedAt = Date.now();
-    settleParisBets();
-  } catch {
-    paris.error = "Impossible de charger les matchs (connexion ?).";
-  } finally {
-    paris.loading = false;
-    if (activeView() === "paris") renderParis();
-  }
-}
-
-function parisFixture(id) {
-  for (const day of paris.data?.days || []) {
-    const fixture = day.fixtures.find((item) => item.id === id);
-    if (fixture) return fixture;
-  }
-  return null;
-}
-
-function parisOpen(fixture) {
-  return fixture && fixture.status === "NS" && fixture.odds && Date.now() < fixture.ts - PARIS_CLOSE_BEFORE_MS;
-}
-
-function parisLegLabel(leg) {
-  if (leg.pick === "draw") return "Match nul";
-  return `Victoire ${leg.pick === "home" ? leg.home : leg.away}`;
-}
-
-function parisOdd(value) {
-  return Number(value).toFixed(2).replace(".", ",");
-}
-
-function parisTime(ts) {
-  return new Date(ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-}
-
-function parisAgo(ts) {
-  if (!ts) return "jamais";
-  const minutes = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  if (minutes < 1) return "à l'instant";
-  if (minutes < 60) return `il y a ${minutes} min`;
-  return `il y a ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-}
-
-function settleParisBets() {
-  const results = paris.data?.results;
-  if (!results || !state.parisBets.length) return;
-  let changed = false;
-  state.parisBets.forEach((bet) => {
-    if (bet.status !== "open") return;
-    bet.legs.forEach((leg) => {
-      if (leg.status !== "open") return;
-      const result = results[leg.fixtureId];
-      if (!result) return;
-      changed = true;
-      leg.score = result.outcome === "void" ? "" : `${result.home}-${result.away}`;
-      leg.status = result.outcome === "void" ? "void" : result.outcome === leg.pick ? "won" : "lost";
-    });
-    const title = bet.legs.length > 1 ? `Combiné x${bet.legs.length}` : `${bet.legs[0].home} - ${bet.legs[0].away}`;
-    if (bet.legs.some((leg) => leg.status === "lost")) {
-      if (bet.status === "open") {
-        bet.status = "lost";
-        bet.payout = 0;
-        changed = true;
-      }
-      return;
-    }
-    if (bet.legs.some((leg) => leg.status === "open")) return;
-    changed = true;
-    const won = bet.legs.filter((leg) => leg.status === "won");
-    if (!won.length) {
-      bet.status = "void";
-      bet.payout = bet.stake;
-      addCoins(bet.stake);
-      showToast(`<strong>Pari remboursé</strong><span>${escapeAttr(title)} • +${creditMoney(bet.stake)}</span>`);
-      return;
-    }
-    // Un match annule dans un combine compte pour une cote de 1.
-    const odds = won.reduce((product, leg) => product * leg.odds, 1);
-    bet.status = "won";
-    bet.payout = Math.round(bet.stake * odds * 100) / 100;
-    addCoins(bet.payout);
-    showToast(`<strong>Pari gagné !</strong><span>${escapeAttr(title)} • +${creditMoney(bet.payout)}</span>`, { kind: "income" });
+  let searchTimer = 0;
+  document.getElementById("topSearch")?.addEventListener("input", (event) => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      state.topQuery = event.target.value;
+      state.topLimit = TOP_PAGE;
+      renderTop();
+    }, 180);
   });
-  if (!changed) return;
-  const open = state.parisBets.filter((bet) => bet.status === "open");
-  const done = state.parisBets.filter((bet) => bet.status !== "open").slice(-40);
-  state.parisBets = [...done, ...open];
-  renderPlayer();
-  saveGame();
 }
 
-function parisSlipLegs() {
-  return paris.slip
-    .map((selection) => ({ selection, fixture: parisFixture(selection.fixtureId) }))
-    .filter(({ fixture }) => parisOpen(fixture));
+/* ===================== Profil (vitrine) + Classement ===================== */
+const SHOWCASE_SIZE = 10;
+const profileUi = { picking: -1, query: "", board: null, boardAt: 0, loading: false, viewing: null };
+
+function showcaseItems() {
+  return (state.showcase || []).map((uid) => uid && findInventoryItem(uid)).filter(Boolean);
 }
 
-function parisSlipOdds(legs) {
-  return Math.round(legs.reduce((product, { selection, fixture }) => product * fixture.odds[selection.pick], 1) * 100) / 100;
+function collectionRate() {
+  const total = playableCardsCount();
+  return total ? ownedPlayableCardsCount() / total * 100 : 0;
 }
 
-function toggleParisSelection(fixtureId, pick) {
-  const existing = paris.slip.find((selection) => selection.fixtureId === fixtureId);
-  if (existing && existing.pick === pick) {
-    paris.slip = paris.slip.filter((selection) => selection !== existing);
-  } else if (existing) {
-    existing.pick = pick;
-  } else if (paris.slip.length >= PARIS_MAX_LEGS) {
-    showToast(`<strong>Combiné complet</strong><span>Maximum ${PARIS_MAX_LEGS} matchs dans un ticket.</span>`);
-    return;
-  } else {
-    paris.slip.push({ fixtureId, pick });
-  }
+function collectionValue() {
+  return [...state.binder.values()].reduce((sum, entry) => sum + (entry.items || []).reduce((acc, item) => acc + itemFinalValue(item), 0), 0);
 }
 
-function placeParisBet() {
-  const legs = parisSlipLegs();
-  if (!legs.length) return;
-  if (legs.length !== paris.slip.length) {
-    showToast("<strong>Ticket mis à jour</strong><span>Un match a commencé, il a été retiré du ticket.</span>");
-    paris.slip = legs.map(({ selection }) => selection);
-    renderParis();
-    return;
-  }
-  if (state.parisBets.filter((bet) => bet.status === "open").length >= PARIS_MAX_OPEN) {
-    showToast(`<strong>Trop de paris en cours</strong><span>Maximum ${PARIS_MAX_OPEN} paris en attente.</span>`);
-    return;
-  }
-  const stake = takeBet("parisBet");
-  if (!stake) return;
-  const odds = parisSlipOdds(legs);
-  const bet = {
-    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    stake,
-    odds,
-    status: "open",
-    payout: 0,
-    at: Date.now(),
-    kickoff: Math.min(...legs.map(({ fixture }) => fixture.ts)),
-    legs: legs.map(({ selection, fixture }) => ({
-      fixtureId: fixture.id,
-      pick: selection.pick,
-      odds: fixture.odds[selection.pick],
-      home: fixture.home.name,
-      away: fixture.away.name,
-      league: fixture.league.name,
-      sport: fixture.sport,
-      kickoff: fixture.ts,
-      status: "open",
-      score: ""
+function publicProfile() {
+  if (!state.data) return null;
+  return {
+    level: state.level,
+    prestige: state.prestige || 0,
+    owned: ownedPlayableCardsCount(),
+    total: playableCardsCount(),
+    rate: collectionRate(),
+    value: collectionValue(),
+    achievements: state.claimedAchievements.size,
+    showcase: (state.showcase || []).map((uid) => uid && findInventoryItem(uid)).filter(Boolean).map((item) => ({
+      id: item.card.id, psa: psaById(item.psa).grade, mutation: item.mutation || "", value: itemFinalValue(item)
     }))
   };
-  state.parisBets.push(bet);
-  showToast(`<strong>${legs.length > 1 ? `Combiné x${legs.length} placé` : "Pari placé"}</strong><span>${creditMoney(stake)} @ ${parisOdd(odds)} • gain possible ${creditMoney(stake * odds)}</span>`);
-  paris.slip = [];
-  renderPlayer();
-  saveGame();
-  renderParis();
 }
 
-function parisCrest(team) {
-  const initials = escapeAttr(team.name.split(/\s+/).map((word) => word[0]).join("").slice(0, 3).toUpperCase());
-  return team.logo
-    ? `<span class="paris-crest"><img src="${escapeAttr(team.logo)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.textContent='${initials}'"></span>`
-    : `<span class="paris-crest is-text">${initials}</span>`;
-}
-
-function parisStatusCell(fixture) {
-  if (["FT", "AET", "PEN", "AOT", "AP"].includes(fixture.status)) return `<span class="paris-state is-done">Terminé</span>`;
-  if (["PST", "CANC", "ABD", "AWD", "WO", "POST"].includes(fixture.status)) return `<span class="paris-state is-void">${["PST", "POST"].includes(fixture.status) ? "Reporté" : "Annulé"}</span>`;
-  if (fixture.status !== "NS" && fixture.status !== "TBD") {
-    const label = fixture.status === "HT" ? "Mi-temps"
-      : typeof fixture.elapsed === "string" && fixture.elapsed ? fixture.elapsed
-      : fixture.elapsed != null ? `${fixture.elapsed}'` : "En cours";
-    return `<span class="paris-state is-live">${label}</span>`;
+function showcaseSlotHtml(item, index, editable) {
+  if (!item) {
+    return editable
+      ? `<button type="button" class="sc-slot sc-empty" data-sc-pick="${index}"><i>+</i><span>Ajouter</span></button>`
+      : `<div class="sc-slot sc-empty is-static"><i>?</i></div>`;
   }
-  // Onglet "Cette semaine": on affiche aussi le jour.
-  if (paris.day === 3) {
-    return `<span class="paris-state is-date"><small>${new Date(fixture.ts).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</small>${parisTime(fixture.ts)}</span>`;
-  }
-  return `<span class="paris-state">${parisTime(fixture.ts)}</span>`;
-}
-
-function parisMatchRow(fixture) {
-  const open = parisOpen(fixture);
-  const scored = fixture.goals.home != null && fixture.goals.away != null;
-  const mine = state.parisBets.some((bet) => bet.legs.some((leg) => leg.fixtureId === fixture.id));
-  const result = paris.data?.results?.[fixture.id];
-  const selected = paris.slip.find((selection) => selection.fixtureId === fixture.id);
-  const threeWay = fixture.sport === "football";
-  const oddsCell = (pick, label) => {
-    const value = fixture.odds?.[pick];
-    return `<button type="button" class="paris-odd ${selected?.pick === pick ? "is-picked" : ""} ${result?.outcome === pick ? "is-winner" : ""}" data-paris-fixture="${escapeAttr(fixture.id)}" data-paris-pick="${pick}" ${open ? "" : "disabled"}>
-      <span>${label}</span><b>${value ? `${fixture.estimated ? "≈" : ""}${parisOdd(value)}` : "—"}</b>
-    </button>`;
-  };
+  const value = Number.isFinite(item.value) ? item.value : itemFinalValue(item);
   return `
-    <article class="paris-match ${open ? "" : "is-closed"} ${mine ? "has-bet" : ""}">
-      <div class="paris-when">${parisStatusCell(fixture)}</div>
-      <div class="paris-teams" ${fixture.estimated ? 'title="Pas de cote bookmaker pour ce match: cote estimée d\'après le bilan des équipes"' : ""}>
-        <div class="paris-team">${parisCrest(fixture.home)}<b>${escapeAttr(fixture.home.name)}</b>${scored ? `<em>${fixture.goals.home}</em>` : ""}</div>
-        <div class="paris-team">${parisCrest(fixture.away)}<b>${escapeAttr(fixture.away.name)}</b>${scored ? `<em>${fixture.goals.away}</em>` : ""}</div>
-      </div>
-      <div class="paris-odds">${oddsCell("home", "1")}${threeWay ? oddsCell("draw", "N") : `<span class="paris-odd-gap"></span>`}${oddsCell("away", "2")}</div>
-      ${mine ? `<span class="paris-mine" title="Tu as parié sur ce match">${icon("tag")}</span>` : ""}
-    </article>`;
+    <${editable ? "button type=\"button\"" : "div"} class="sc-slot" ${editable ? `data-sc-pick="${index}"` : ""}>
+      <span class="sc-rank">#${index + 1}</span>
+      <span class="sc-art ${psaVisualClass(item)}${mutationClass(item)}">${thumbImageTag(item.card)}${mutationFx(item)}</span>
+      ${item.mutation ? mutationBadge(item, { short: true }) : ""}
+      <strong>${escapeAttr(item.card.name)}</strong>
+      <small>${psaById(item.psa).label} • ${money(value)}</small>
+    </${editable ? "button" : "div"}>`;
 }
 
-function renderParis() {
-  const view = document.querySelector(".paris-view");
-  if (!view) return;
-  const balance = document.getElementById("parisBalance");
-  if (balance) balance.textContent = creditMoney(state.coins);
-  const data = paris.data;
-  const days = data?.days || [];
-  const status = document.getElementById("parisStatus");
-  if (status) {
-    status.innerHTML = data?.updatedAt
-      ? `<i class="paris-dot"></i>Matchs ESPN • cotes DraftKings • mis à jour ${parisAgo(data.updatedAt)} • prochaine mise à jour vers ${parisTime(data.nextUpdate)}`
-      : paris.loading ? "Chargement des matchs..." : "";
-  }
-  const sportFilter = (fixture) => paris.sport === "all" || fixture.sport === paris.sport;
-  const tabs = document.getElementById("parisDays");
-  if (tabs) {
-    tabs.innerHTML = days.map((day, index) => `
-      <button type="button" class="${index === paris.day ? "active" : ""}" data-paris-day="${index}">
-        ${day.label}<small>${day.fixtures.filter(sportFilter).length}</small>
-      </button>`).join("");
-  }
-  const day = days[paris.day] || { fixtures: [] };
-  const sportsBox = document.getElementById("parisSports");
-  if (sportsBox) {
-    const counts = new Map();
-    day.fixtures.forEach((fixture) => counts.set(fixture.sport, (counts.get(fixture.sport) || 0) + 1));
-    const sportIds = Object.keys(PARIS_SPORT_LABELS);
-    sportsBox.innerHTML = [`<button type="button" class="${paris.sport === "all" ? "active" : ""}" data-paris-sport="all"><i>🏆</i>Tous<small>${day.fixtures.length}</small></button>`]
-      .concat(sportIds.map((sport) => `
-        <button type="button" class="${paris.sport === sport ? "active" : ""} ${counts.get(sport) ? "" : "is-empty"}" data-paris-sport="${sport}">
-          <i>${PARIS_SPORT_ICONS[sport]}</i>${PARIS_SPORT_LABELS[sport]}<small>${counts.get(sport) || 0}</small>
-        </button>`)).join("");
-  }
-  const leagues = new Map();
-  day.fixtures.filter(sportFilter).forEach((fixture) => {
-    const key = `${fixture.sport}:${fixture.league.id}`;
-    if (!leagues.has(key)) leagues.set(key, { ...fixture.league, key, sport: fixture.sport, fixtures: [] });
-    leagues.get(key).fixtures.push(fixture);
+function profileStatsHtml(p) {
+  return `
+    <div class="pf-stats">
+      <article><b>${Number(p.rate || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %</b><span>Collection</span><i class="pf-bar"><i style="width:${Math.min(100, p.rate || 0)}%"></i></i></article>
+      <article><b>${Number(p.owned || 0).toLocaleString("fr-FR")}</b><span>sur ${Number(p.total || 0).toLocaleString("fr-FR")} cartes</span></article>
+      <article><b>${money(p.value || 0)}</b><span>Valeur</span></article>
+      <article><b>Niv. ${p.level || 1}${p.prestige ? ` • P${p.prestige}` : ""}</b><span>Niveau</span></article>
+      <article><b>${p.achievements || 0}</b><span>Succès</span></article>
+    </div>`;
+}
+
+function renderProfile() {
+  const body = document.getElementById("profileBody");
+  if (!body || !state.data) return;
+  const items = Array.from({ length: SHOWCASE_SIZE }, (_, index) => {
+    const uid = state.showcase?.[index];
+    return uid ? findInventoryItem(uid) : null;
   });
-  if (paris.league !== "all" && !leagues.has(paris.league)) paris.league = "all";
-  const chips = document.getElementById("parisLeagues");
-  if (chips) {
-    chips.innerHTML = leagues.size > 1 ? [`<button type="button" class="${paris.league === "all" ? "active" : ""}" data-paris-league="all">Toutes les compétitions</button>`]
-      .concat([...leagues.values()].map((league) => `
-        <button type="button" class="${league.key === paris.league ? "active" : ""}" data-paris-league="${escapeAttr(league.key)}">
-          ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : `<i>${PARIS_SPORT_ICONS[league.sport]}</i>`}${escapeAttr(league.name)}
-        </button>`)).join("") : "";
-  }
-  const list = document.getElementById("parisList");
-  if (list) {
-    const shown = [...leagues.values()].filter((league) => paris.league === "all" || league.key === paris.league);
-    const failing = (data?.sports || []).filter((sport) => sport.error && (paris.sport === "all" || sport.id === paris.sport));
-    const notice = failing.length && day.fixtures.length
-      ? `<p class="paris-notice">${failing.map((sport) => `${PARIS_SPORT_ICONS[sport.id]} ${escapeAttr(sport.label)} indisponible : ${escapeAttr(sport.error)}`).join("<br>")}</p>`
-      : "";
-    if (paris.error && !day.fixtures.length) {
-      list.innerHTML = `<div class="paris-empty">${icon("bolt")}<strong>Matchs indisponibles</strong><span>${escapeAttr(paris.error)}</span></div>`;
-    } else if (!data && paris.loading) {
-      list.innerHTML = `<div class="paris-empty"><strong>Chargement des matchs...</strong></div>`;
-    } else if (!shown.length) {
-      const errorText = failing.map((sport) => `${sport.label} : ${sport.error}`).join(" • ");
-      list.innerHTML = `${notice}<div class="paris-empty"><strong>Aucun match ${["hier", "aujourd'hui", "demain", "cette semaine"][paris.day] || ""}${paris.sport !== "all" ? ` en ${PARIS_SPORT_LABELS[paris.sport]}` : ""}</strong><span>${escapeAttr(errorText || "Essaie un autre jour ou un autre sport.")}</span></div>`;
-    } else {
-      // En direct d'abord, puis les matchs a venir, les matchs termines a la fin.
-      const rank = (fixture) => (fixture.status === "NS" || fixture.status === "TBD" ? 1 : ["FT", "AET", "PEN", "AOT", "AP", "PST", "CANC", "ABD", "AWD", "WO", "POST"].includes(fixture.status) ? 2 : 0);
-      const leagueKey = (league) => {
-        const best = Math.min(...league.fixtures.map(rank));
-        const first = Math.min(...league.fixtures.filter((fixture) => rank(fixture) === best).map((fixture) => fixture.ts));
-        return best * 1e13 + first;
-      };
-      list.innerHTML = notice + shown.sort((a, b) => leagueKey(a) - leagueKey(b)).map((league) => `
-        <section class="paris-league">
-          <header>
-            ${league.logo ? `<img src="${escapeAttr(league.logo)}" alt="" loading="lazy">` : `<span class="paris-league-icon">${PARIS_SPORT_ICONS[league.sport]}</span>`}
-            <strong>${escapeAttr(league.name)}</strong>
-            <small>${PARIS_SPORT_LABELS[league.sport]} • ${escapeAttr(league.country || "")}${league.round ? ` • ${escapeAttr(String(league.round).replace("Regular Season - ", "Journée "))}` : ""}</small>
-            <span class="paris-cols"><i>1</i><i>${league.sport === "football" ? "N" : ""}</i><i>2</i></span>
-          </header>
-          ${league.fixtures.sort((a, b) => rank(a) - rank(b) || a.ts - b.ts).map(parisMatchRow).join("")}
-        </section>`).join("");
-    }
-  }
-  renderParisSlip();
-  renderParisBets();
-}
-
-function renderParisSlip() {
-  const box = document.getElementById("parisSlip");
-  if (!box) return;
-  const legs = parisSlipLegs();
-  paris.slip = legs.map(({ selection }) => selection);
-  const title = document.getElementById("parisSlipTitle");
-  if (title) title.textContent = legs.length > 1 ? `Combiné • ${legs.length} matchs` : "Ton ticket";
-  if (!legs.length) {
-    box.innerHTML = `<p class="paris-hint">Clique sur une cote pour l'ajouter : <b>1</b> = victoire de l'équipe à domicile, <b>N</b> = match nul (foot), <b>2</b> = victoire de l'équipe à l'extérieur.<br><br>Ajoute plusieurs matchs pour faire un <b>combiné</b> : les cotes se multiplient, mais il faut tout gagner.</p>`;
-    return;
-  }
-  const odds = parisSlipOdds(legs);
-  const prev = document.getElementById("parisBet")?.value || "1";
-  box.innerHTML = `
-    <div class="paris-ticket-legs">
-      ${legs.map(({ selection, fixture }) => `
-        <div class="paris-leg">
-          <span class="paris-leg-sport">${PARIS_SPORT_ICONS[fixture.sport]}</span>
-          <span class="paris-leg-main">
-            <strong>${escapeAttr(parisLegLabel({ pick: selection.pick, home: fixture.home.name, away: fixture.away.name }))}</strong>
-            <small>${escapeAttr(fixture.home.name)} - ${escapeAttr(fixture.away.name)} • ${new Date(fixture.ts).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })} ${parisTime(fixture.ts)}</small>
-          </span>
-          <b>${parisOdd(fixture.odds[selection.pick])}</b>
-          <button type="button" class="paris-leg-remove" data-paris-remove="${escapeAttr(fixture.id)}" aria-label="Retirer">${icon("cross")}</button>
-        </div>`).join("")}
-    </div>
-    <div class="paris-total-odds"><span>${legs.length > 1 ? "Cote totale du combiné" : "Cote"}</span><b>${parisOdd(odds)}</b></div>
-    <div class="bet-box">
-      <label>Mise<input id="parisBet" type="text" inputmode="decimal" value="${escapeAttr(prev)}" autocomplete="off" /></label>
-      <div class="bet-chips">
-        <button type="button" data-bet-target="parisBet" data-bet-adjust="half">½</button>
-        <button type="button" data-bet-target="parisBet" data-bet-adjust="double">x2</button>
-        <button type="button" data-bet-target="parisBet" data-bet-adjust="1">+1</button>
-        <button type="button" data-bet-target="parisBet" data-bet-adjust="10">+10</button>
-        <button type="button" data-bet-target="parisBet" data-bet-adjust="max">Max</button>
+  const name = state.account?.name || playerName();
+  body.innerHTML = `
+    <section class="pf-hero">
+      <div class="pf-avatar">${escapeAttr(name.slice(0, 1).toUpperCase())}</div>
+      <div class="pf-id">
+        <span class="px-kicker">${state.account ? "Profil public" : "Profil local"}</span>
+        <h2>${escapeAttr(name)}</h2>
+        <p>${state.account ? "Ta vitrine et tes stats sont visibles dans le Classement." : "Crée un compte pour apparaître dans le Classement."}</p>
       </div>
-    </div>
-    <p class="paris-gain">Gain possible <b id="parisGain">${creditMoney((readBet("parisBet") || 0) * odds)}</b></p>
-    <div class="paris-slip-actions">
-      <button type="button" class="ghost-button" data-paris-clear>Vider</button>
-      <button type="button" class="primary-button" data-paris-place>${legs.length > 1 ? "Valider le combiné" : "Valider le pari"}</button>
-    </div>
-  `;
-  const gain = document.getElementById("parisGain");
-  if (gain) gain.textContent = creditMoney((readBet("parisBet") || 0) * odds);
+    </section>
+    ${profileStatsHtml(publicProfile())}
+    <header class="pf-head"><div><span class="px-kicker">Vitrine</span><strong>Tes ${SHOWCASE_SIZE} plus belles cartes</strong></div><small>Touche une place pour choisir la carte</small></header>
+    <div class="sc-grid">${items.map((item, index) => showcaseSlotHtml(item, index, true)).join("")}</div>
+    ${profileUi.picking >= 0 ? renderShowcasePicker() : ""}`;
 }
 
-function renderParisBets() {
-  const box = document.getElementById("parisBets");
-  if (!box) return;
-  const bets = [...state.parisBets].reverse().slice(0, 30);
-  const statusText = (bet) => {
-    if (bet.status === "won") return `Gagné +${creditMoney(bet.payout)}`;
-    if (bet.status === "lost") return "Perdu";
-    if (bet.status === "void") return "Remboursé";
-    const done = bet.legs.filter((leg) => leg.status !== "open").length;
-    if (bet.legs.length > 1 && done) return `${done}/${bet.legs.length} terminés`;
-    return Date.now() >= bet.kickoff ? "En cours" : `Le ${new Date(bet.kickoff).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${parisTime(bet.kickoff)}`;
-  };
-  box.innerHTML = bets.length ? bets.map((bet) => `
-    <div class="paris-bet is-${bet.status}">
-      <div class="paris-bet-top">
-        <b>${bet.legs.length > 1 ? `Combiné x${bet.legs.length}` : escapeAttr(parisLegLabel(bet.legs[0]))}</b>
-        <span class="paris-bet-num"><b>${creditMoney(bet.stake)} @ ${parisOdd(bet.odds)}</b><small>${statusText(bet)}</small></span>
-      </div>
-      <ul>
-        ${bet.legs.map((leg) => `
-          <li class="leg-${leg.status}">
-            <i>${PARIS_SPORT_ICONS[leg.sport] || "⚽"}</i>
-            <span>${bet.legs.length > 1 ? `<b>${escapeAttr(parisLegLabel(leg))}</b> • ` : ""}${escapeAttr(leg.home)} ${leg.score ? `<em>${leg.score}</em>` : "-"} ${escapeAttr(leg.away)}</span>
-            ${bet.legs.length > 1 ? `<small>${parisOdd(leg.odds)}</small>` : ""}
-          </li>`).join("")}
-      </ul>
-    </div>`).join("") : `<p class="paris-hint">Aucun pari pour l'instant.</p>`;
+function renderShowcasePicker() {
+  const query = normalize(profileUi.query);
+  const used = new Set(state.showcase || []);
+  const items = [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !query || normalize(item.card.name).includes(query))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
+    .slice(0, 90);
+  const current = state.showcase?.[profileUi.picking];
+  return `
+    <div class="sc-picker-backdrop" data-sc-close></div>
+    <section class="sc-picker" role="dialog" aria-label="Choisir une carte">
+      <header><strong>Place #${profileUi.picking + 1}</strong>
+        ${current ? `<button type="button" class="ghost-button" data-sc-clear>Retirer</button>` : ""}
+        <button type="button" class="ghost-button" data-sc-close>Fermer</button></header>
+      <input type="search" class="flip-search" data-sc-search placeholder="Chercher une carte..." value="${escapeAttr(profileUi.query)}" autocomplete="off" />
+      <div class="flip-pick-grid">${items.map((item) => `
+        <button type="button" class="flip-pick ${used.has(item.uid) ? "is-on" : ""}" data-sc-choose="${item.uid}">
+          <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
+          <span>${escapeAttr(item.card.name)}</span>
+          <small>${psaById(item.psa).label} • ${money(itemFinalValue(item))}</small>
+        </button>`).join("") || `<p class="empty">Aucune carte.</p>`}</div>
+    </section>`;
 }
 
-function setupParis() {
-  const view = document.querySelector(".paris-view");
-  if (!view) return;
-  view.addEventListener("click", (event) => {
-    const day = event.target.closest("[data-paris-day]");
-    if (day) {
-      paris.day = Number(day.dataset.parisDay);
-      paris.league = "all";
-      renderParis();
-      return;
-    }
-    const sport = event.target.closest("[data-paris-sport]");
-    if (sport) {
-      paris.sport = sport.dataset.parisSport;
-      paris.league = "all";
-      renderParis();
-      return;
-    }
-    const league = event.target.closest("[data-paris-league]");
-    if (league) {
-      paris.league = league.dataset.parisLeague;
-      renderParis();
-      return;
-    }
-    const odd = event.target.closest("[data-paris-pick]");
-    if (odd) {
-      toggleParisSelection(odd.dataset.parisFixture, odd.dataset.parisPick);
-      renderParis();
-      return;
-    }
-    const remove = event.target.closest("[data-paris-remove]");
-    if (remove) {
-      paris.slip = paris.slip.filter((selection) => selection.fixtureId !== remove.dataset.parisRemove);
-      renderParis();
-      return;
-    }
-    const adjust = event.target.closest("[data-bet-adjust]");
-    if (adjust) {
-      adjustBet(adjust.dataset.betTarget, adjust.dataset.betAdjust);
-      renderParisSlip();
-      return;
-    }
-    if (event.target.closest("[data-paris-clear]")) {
-      paris.slip = [];
-      renderParis();
-      return;
-    }
-    if (event.target.closest("[data-paris-place]")) placeParisBet();
+function setShowcase(index, uid) {
+  const next = Array.from({ length: SHOWCASE_SIZE }, (_, i) => state.showcase?.[i] || "");
+  const already = next.indexOf(uid);
+  if (uid && already >= 0) next[already] = next[index] || "";
+  next[index] = uid || "";
+  state.showcase = next;
+  profileUi.picking = -1;
+  profileUi.query = "";
+  renderProfile();
+  saveGame();
+  scheduleAccountSave(4000);
+}
+
+document.addEventListener("click", (event) => {
+  const view = event.target.closest("#profileBody");
+  if (view) {
+    const pick = event.target.closest("[data-sc-pick]");
+    if (pick) { profileUi.picking = Number(pick.dataset.scPick); return renderProfile(); }
+    const choose = event.target.closest("[data-sc-choose]");
+    if (choose) return setShowcase(profileUi.picking, choose.dataset.scChoose);
+    if (event.target.closest("[data-sc-clear]")) return setShowcase(profileUi.picking, "");
+    if (event.target.closest("[data-sc-close]")) { profileUi.picking = -1; return renderProfile(); }
+  }
+  const row = event.target.closest("[data-board-player]");
+  if (row) openPlayerProfile(row.dataset.boardPlayer);
+  if (event.target.closest("[data-board-close]")) closePlayerProfile();
+  if (event.target.closest("[data-board-refresh]")) loadBoard(true);
+});
+
+document.addEventListener("input", (event) => {
+  if (!event.target.matches("[data-sc-search]")) return;
+  profileUi.query = event.target.value;
+  window.clearTimeout(profileUi.searchTimer);
+  profileUi.searchTimer = window.setTimeout(() => {
+    const grid = document.querySelector(".sc-picker .flip-pick-grid");
+    const fresh = document.createElement("div");
+    fresh.innerHTML = renderShowcasePicker();
+    if (grid) grid.innerHTML = fresh.querySelector(".flip-pick-grid")?.innerHTML || "";
+  }, 160);
+});
+
+async function loadBoard(force = false) {
+  if (profileUi.loading) return;
+  if (!force && profileUi.board && Date.now() - profileUi.boardAt < 30000) return renderBoard();
+  profileUi.loading = true;
+  renderBoard();
+  try {
+    if (state.account) await uploadAccountSave().catch(() => {});
+    profileUi.board = await accountRequest("board");
+    profileUi.boardAt = Date.now();
+    profileUi.error = "";
+  } catch (error) {
+    profileUi.error = error.message || "Classement indisponible.";
+  } finally {
+    profileUi.loading = false;
+    renderBoard();
+  }
+}
+
+function renderBoard() {
+  const body = document.getElementById("boardBody");
+  if (!body) return;
+  const players = profileUi.board?.players || [];
+  const me = (state.account?.name || "").toLowerCase();
+  body.innerHTML = `
+    <header class="pf-head board-head"><div><span class="px-kicker">Classement</span><strong>${players.length} dresseur${players.length > 1 ? "s" : ""} avec un compte</strong></div>
+      <button type="button" class="ghost-button" data-board-refresh ${profileUi.loading ? "disabled" : ""}>${profileUi.loading ? "Chargement..." : "Actualiser"}</button></header>
+    ${state.account ? "" : `<p class="flip-note">Crée un compte pour apparaître dans le classement.</p>`}
+    ${profileUi.error ? `<p class="flip-note">${escapeAttr(profileUi.error)}</p>` : ""}
+    <ol class="board-list">${players.map((player, index) => `
+      <li><button type="button" class="board-row ${player.name.toLowerCase() === me ? "is-me" : ""} ${index < 3 ? `top-${index + 1}` : ""}" data-board-player="${escapeAttr(player.name)}">
+        <span class="board-rank">${index + 1}</span>
+        <span class="pf-avatar sm">${escapeAttr(player.name.slice(0, 1).toUpperCase())}</span>
+        <span class="board-name"><strong>${escapeAttr(player.name)}</strong><small>Niv. ${player.level}${player.prestige ? ` • Prestige ${player.prestige}` : ""} • ${player.achievements} succès</small></span>
+        <span class="board-rate"><b>${Number(player.rate).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %</b><i class="pf-bar"><i style="width:${Math.min(100, player.rate)}%"></i></i><small>${Number(player.owned).toLocaleString("fr-FR")} cartes</small></span>
+      </button></li>`).join("") || (profileUi.loading ? "" : `<p class="empty">Personne pour l'instant.</p>`)}</ol>
+    ${profileUi.viewing ? renderPlayerProfile(profileUi.viewing) : ""}`;
+}
+
+async function openPlayerProfile(name) {
+  profileUi.viewing = { name, loading: true };
+  renderBoard();
+  try {
+    profileUi.viewing = await accountRequest(`profile&name=${encodeURIComponent(name)}`);
+  } catch (error) {
+    profileUi.viewing = { name, error: error.message };
+  }
+  renderBoard();
+}
+
+function closePlayerProfile() {
+  profileUi.viewing = null;
+  renderBoard();
+}
+
+function renderPlayerProfile(player) {
+  const items = Array.from({ length: SHOWCASE_SIZE }, (_, index) => {
+    const entry = player.showcase?.[index];
+    const card = entry && state.cardsById.get(entry.id);
+    return card ? { card, psa: entry.psa, mutation: entry.mutation || "", value: entry.value, uid: `remote-${index}` } : null;
   });
-  view.addEventListener("input", (event) => {
-    if (event.target.id !== "parisBet") return;
-    const legs = parisSlipLegs();
-    const gain = document.getElementById("parisGain");
-    if (gain && legs.length) gain.textContent = creditMoney((readBet("parisBet") || 0) * parisSlipOdds(legs));
-  });
-  // Reglement des paris meme hors de l'onglet: verification au lancement puis toutes les 10 minutes.
-  window.setTimeout(() => {
-    if (state.parisBets.some((bet) => bet.status === "open")) fetchParis();
-  }, 4000);
-  window.setInterval(() => {
-    if (activeView() === "paris" || state.parisBets.some((bet) => bet.status === "open" && Date.now() > bet.kickoff + 2 * 3600000)) fetchParis();
-  }, PARIS_POLL_MS);
+  return `
+    <div class="sc-picker-backdrop" data-board-close></div>
+    <section class="sc-picker board-profile" role="dialog" aria-label="Profil de ${escapeAttr(player.name)}">
+      <header><div class="pf-hero-mini"><span class="pf-avatar">${escapeAttr(player.name.slice(0, 1).toUpperCase())}</span><strong>${escapeAttr(player.name)}</strong></div>
+        <button type="button" class="ghost-button" data-board-close>Fermer</button></header>
+      ${player.loading ? `<p class="flip-note">Chargement...</p>` : player.error ? `<p class="flip-note">${escapeAttr(player.error)}</p>` : `
+        ${profileStatsHtml(player)}
+        <header class="pf-head"><div><span class="px-kicker">Vitrine</span><strong>Ses ${SHOWCASE_SIZE} plus belles cartes</strong></div></header>
+        <div class="sc-grid">${items.map((item, index) => showcaseSlotHtml(item, index, false)).join("")}</div>`}
+    </section>`;
 }
-
 
 /* ===================== Comptes joueurs + sauvegarde cloud ===================== */
 // Le compte stocke la sauvegarde complete (compressee) + l'identite Hotel des ventes,
@@ -9010,7 +9246,7 @@ async function uploadAccountSave({ force = false } = {}) {
   setAccountStatus("saving");
   try {
     const data = await accountPayload();
-    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force } });
+    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force, profile: publicProfile() } });
     state.account.syncedAt = result.savedAt;
     state.account.dirty = false;
     writeAccount();
@@ -9055,7 +9291,99 @@ function setAccountStatus(status, message = "") {
   renderAccountChip();
 }
 
+/* ----- Compte admin: uniquement sur le serveur local (localhost), pour tout tester ----- */
+function isAdminAccount() {
+  return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname) && String(state.account?.name || "").toLowerCase() === "admin";
+}
+
+function adminGiveCards() {
+  const cards = playableCards().filter((card) => cardValue(card) > 0).sort((a, b) => cardValue(b) - cardValue(a));
+  cards.slice(0, 48).forEach((card, index) => addToBinder({ card, psa: "psa10", mutation: index < MUTATIONS.length * 2 ? MUTATIONS[index % MUTATIONS.length].id : undefined }));
+  for (let i = 0; i < 60; i += 1) {
+    const card = cards[48 + Math.floor(Math.random() * Math.max(1, cards.length - 48))];
+    if (card) addToBinder({ card, psa: PSA_GRADES[Math.floor(Math.random() * PSA_GRADES.length)].id });
+  }
+}
+
+function adminSetLevel(level) {
+  state.xp = xpForLevel(Math.max(1, Math.min(MAX_LEVEL_BEFORE_PRESTIGE, level)));
+  syncLevelFromXp();
+  state.rewardedLevel = state.level; // pas de recompenses d'argent pour les niveaux donnes par l'admin
+}
+
+function adminMaxOut() {
+  if (!state.data) return;
+  try {
+    const previous = window.localStorage.getItem(SAVE_KEY);
+    if (previous && !window.localStorage.getItem(`${SAVE_KEY}-backup-before-admin`)) window.localStorage.setItem(`${SAVE_KEY}-backup-before-admin`, previous);
+  } catch {
+    // stockage plein: tant pis pour la copie
+  }
+  state.coins = 100_000_000;
+  state.prestige = PRESTIGE_MAX;
+  adminSetLevel(MAX_LEVEL_BEFORE_PRESTIGE);
+  state.incubatorSlots = MAX_INCUBATORS;
+  state.sleeves = normalizeSleeves(state.sleeves || []);
+  ECONOMY_UPGRADES.forEach((upgrade) => state.economyUpgradeLevels.set(upgrade.id, economyMaxLevel(upgrade.id)));
+  ensureMutationLabs();
+  adminGiveCards();
+  window.localStorage.setItem("tcg-admin-maxed", "1");
+  renderAll();
+  updatePrestigeTabs();
+  flushSave();
+  showToast(`<strong>Compte admin maxé</strong><span>100 M €, niveau ${state.level}, prestige ${state.prestige}, mutations et incubateurs débloqués.</span>`, { kind: "level", duration: 6000 });
+}
+
+function renderAdminPanel() {
+  let panel = document.getElementById("adminPanel");
+  if (!isAdminAccount()) {
+    panel?.remove();
+    return;
+  }
+  if (state.data && !window.localStorage.getItem("tcg-admin-maxed") && !renderAdminPanel.pending) {
+    renderAdminPanel.pending = true;
+    window.setTimeout(adminMaxOut, 0);
+  }
+  if (panel) return;
+  panel = document.createElement("details");
+  panel.id = "adminPanel";
+  panel.className = "admin-panel";
+  panel.innerHTML = `
+    <summary>🛠 Admin</summary>
+    <div class="admin-actions">
+      <button type="button" data-admin="max">Tout maxer</button>
+      <button type="button" data-admin="money">+1 M €</button>
+      <button type="button" data-admin="level">+10 niveaux</button>
+      <button type="button" data-admin="level100">Niveau 100</button>
+      <button type="button" data-admin="prestige-">Prestige −1</button>
+      <button type="button" data-admin="prestige+">Prestige +1</button>
+      <button type="button" data-admin="cards">+108 cartes (mutées)</button>
+      <button type="button" data-admin="labs">Finir les mutations</button>
+      <button type="button" data-admin="crash">Remettre 0 €</button>
+    </div>`;
+  document.body.appendChild(panel);
+  panel.addEventListener("click", (event) => {
+    const action = event.target.closest("[data-admin]")?.dataset.admin;
+    if (!action || !state.data) return;
+    if (action === "max") return adminMaxOut();
+    if (action === "money") addCoins(1_000_000);
+    if (action === "crash") state.coins = 0;
+    if (action === "level") adminSetLevel(state.level + 10);
+    if (action === "level100") adminSetLevel(MAX_LEVEL_BEFORE_PRESTIGE);
+    if (action === "prestige-") state.prestige = Math.max(0, (state.prestige || 0) - 1);
+    if (action === "prestige+") state.prestige = Math.min(PRESTIGE_MAX, (state.prestige || 0) + 1);
+    if (action === "cards") adminGiveCards();
+    if (action === "labs") (state.mutationLabs || []).forEach((lab) => { if (lab.itemUid && lab.endsAt) lab.endsAt = Date.now(); });
+    if (action.startsWith("prestige")) ensureMutationLabs();
+    renderAll();
+    updatePrestigeTabs();
+    saveGame();
+    showToast(`<strong>Admin</strong><span>Fait : ${escapeAttr(event.target.textContent)}</span>`);
+  });
+}
+
 function renderAccountChip() {
+  renderAdminPanel();
   const chip = document.getElementById("accountButton");
   if (!chip) return;
   if (!state.account) {
@@ -9701,9 +10029,9 @@ function renderAhSell() {
     const competitors = ah.listings.filter((listing) => listing.c === selected.card.id && listing.p === psaById(selected.psa).id && listing.bo).map((listing) => listing.bo).sort((a, b) => a - b);
     form = `
       <div class="market-sell-form">
-        <div class="market-sell-preview ${psaVisualClass(selected)}">${thumbImageTag(selected.card)}</div>
+        <div class="market-sell-preview ${psaVisualClass(selected)}${mutationClass(selected)}">${thumbImageTag(selected.card)}${mutationFx(selected)}${selected.mutation ? mutationBadge(selected) : ""}</div>
         <div class="market-sell-fields">
-          <strong>${escapeAttr(selected.card.name)} • ${psaLabel(selected)}</strong>
+          <strong>${escapeAttr(selected.card.name)} • ${psaLabel(selected)}${selected.mutation ? ` • ${escapeAttr(mutationById(selected.mutation)?.label || "")} ×${mutationById(selected.mutation)?.mult || 1}` : ""}</strong>
           <small>Cote ${money(ref)}${market ? ` • prix HDV ${money(market)}` : " • pas encore vendue à l'HDV"}${competitors.length ? ` • moins cher en vente: ${money(competitors[0])}` : ""} • vendeur PNJ: ${money(quickSellValue(selected))}</small>
           <div class="ah-sell-grid">
             <label class="stake-control"><span>Mise à prix</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-ah-start value="${Math.max(0.01, base * 0.8).toFixed(2)}" /><b>€</b></label>
@@ -9726,8 +10054,8 @@ function renderAhSell() {
     <div class="market-toolbar"><input type="search" data-market-filter placeholder="Chercher dans ton inventaire" value="${escapeAttr(ah.filter)}" autocomplete="off" /></div>
     <div class="owned-grid market-pick-grid">
       ${items.length ? items.map((item) => `
-        <button class="owned-card ${psaVisualClass(item)} ${item.uid === ah.sellUid ? "selected" : ""}" type="button" data-market-pick="${escapeAttr(item.uid)}" title="${escapeAttr(item.card.name)} • ${psaLabel(item)} • ${money(itemFinalValue(item))}">
-          ${thumbImageTag(item.card)}
+        <button class="owned-card ${psaVisualClass(item)}${item.mutation ? ` has-tag mutc-${item.mutation}` : ""} ${item.uid === ah.sellUid ? "selected" : ""}" type="button" data-market-pick="${escapeAttr(item.uid)}" title="${escapeAttr(item.card.name)} • ${psaLabel(item)}${item.mutation ? ` • ${escapeAttr(mutationById(item.mutation)?.label || "")}` : ""} • ${money(itemFinalValue(item))}">
+          ${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}
           <b>${money(itemFinalValue(item))}</b>
         </button>
       `).join("") : `<p class="empty">Aucune carte vendable.</p>`}
@@ -9914,11 +10242,11 @@ function coinBurst(amount, anchor = ui.coins) {
   window.setTimeout(() => float.remove(), 1300);
 }
 
-function packBurst(element) {
-  if (!element || isLowPerf()) return;
+function packBurst(element, force = false) {
+  if (!element || (isLowPerf() && !force)) return;
   const rect = element.getBoundingClientRect();
   const layer = document.createElement("div");
-  layer.className = "pack-burst";
+  layer.className = force ? "pack-burst is-forced" : "pack-burst";
   layer.style.left = `${rect.left + rect.width / 2}px`;
   layer.style.top = `${rect.top + rect.height / 2}px`;
   for (let i = 0; i < 18; i += 1) {
@@ -9935,14 +10263,13 @@ function packBurst(element) {
 }
 
 
-/* ===================== Carrousel de boosters 3D (anneaux / spirale) ===================== */
+/* ===================== Carrousel de boosters 3D (anneau vertical sur le cote) ===================== */
 const boosterRing = {
-  pos: 0, target: 0, mode: "rings", list: [], raf: 0, drag: null, nodes: { main: [], top: [], bottom: [] },
+  pos: 0, target: 0, list: [], raf: 0, drag: null, nodes: [],
   built: false, settleTimer: 0, lastSelected: "", gridSize: ""
 };
-const RING_SLOTS = 14; // emplacements sur un tour complet
-const RING_VISIBLE = 6;
-const SPIRAL_VISIBLE = 9;
+const RING_SLOTS = 16; // emplacements sur un tour complet de l'anneau
+const RING_VISIBLE = 4; // boosters visibles de chaque cote du centre
 
 function ringRefreshSoon() {
   try {
@@ -9974,39 +10301,32 @@ function buildBoosterRing() {
   if (!boosterRing.list.length) return false;
   if (!boosterRing.built) {
     const stage = root.querySelector(".ring-stage");
-    const make = (ring, count, cls) => {
-      boosterRing.nodes[ring] = Array.from({ length: count }, (_, slot) => {
-        const node = document.createElement("button");
-        node.type = "button";
-        node.className = `ring-pack ${cls}`;
-        node.dataset.ringSlot = String(slot);
-        node.dataset.ringRow = ring;
-        node.tabIndex = -1;
-        stage.appendChild(node);
-        return node;
-      });
-    };
-    make("top", RING_SLOTS, "is-deco");
-    make("bottom", RING_SLOTS, "is-deco");
-    make("main", SPIRAL_VISIBLE * 2 + 1, "is-main");
+    boosterRing.nodes = Array.from({ length: RING_VISIBLE * 2 + 2 }, (_, slot) => {
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = "ring-pack";
+      node.dataset.ringSlot = String(slot);
+      node.tabIndex = -1;
+      stage.appendChild(node);
+      return node;
+    });
     boosterRing.built = true;
     setupBoosterRingInput(root);
   }
   const current = boosterRing.list.findIndex((set) => set.id === state.selectedSet?.id);
   if (current >= 0 && !boosterRing.drag && Math.abs(boosterRing.target - boosterRing.pos) < 0.01) {
     const base = Math.round(boosterRing.pos);
-    const delta = ((current - ringWrap(base)) + boosterRing.list.length * 1.5) % boosterRing.list.length - boosterRing.list.length / 2;
+    const n = boosterRing.list.length;
+    const delta = ((current - ringWrap(base)) + n * 1.5) % n - n / 2;
     boosterRing.pos = boosterRing.target = base + Math.round(delta);
   }
   boosterRing.lastSelected = state.selectedSet?.id || "";
-  root.classList.toggle("is-spiral", boosterRing.mode === "spiral");
-  root.querySelectorAll("[data-ring-mode]").forEach((button) => button.classList.toggle("active", button.dataset.ringMode === boosterRing.mode));
   drawBoosterRing(true);
   return true;
 }
 
 function renderBoosterRing() {
-  if (!buildBoosterRing()) return;
+  buildBoosterRing();
 }
 
 function ringFill(node, index, force) {
@@ -10017,84 +10337,50 @@ function ringFill(node, index, force) {
     node.dataset.ringIndex = String(index);
     node.innerHTML = ringPackHtml(boosterRing.list[index]);
     node.classList.toggle("is-locked", unlockLevel(boosterRing.list[index]) > state.level);
+    node.classList.toggle("is-selected", id === state.selectedSet?.id);
   }
 }
 
+// Anneau qui tourne autour d'un axe horizontal: on defile a la verticale.
 function drawBoosterRing(force = false) {
   const root = document.getElementById("boosterRing");
   if (!root || !boosterRing.built) return;
   const stage = root.querySelector(".ring-stage");
-  const width = stage.clientWidth || 800;
-  const height = stage.clientHeight || 420;
-  const mobile = width < 560;
+  const width = stage.clientWidth || 300;
+  const height = stage.clientHeight || 560;
   const step = (Math.PI * 2) / RING_SLOTS;
   const pos = boosterRing.pos;
   const base = Math.floor(pos);
-  const spiral = boosterRing.mode === "spiral";
-  const radius = Math.min(width * 0.46, 560);
-  // Anneau principal (ou spirale)
-  boosterRing.nodes.main.forEach((node, slot) => {
-    const k = slot - SPIRAL_VISIBLE;
-    const index = base + k;
+  const radius = Math.min(height * 0.62, 520);
+  const compact = width < 220;
+  boosterRing.nodes.forEach((node, slot) => {
+    const index = base + slot - RING_VISIBLE;
     const d = index - pos;
-    const limit = spiral ? SPIRAL_VISIBLE : RING_VISIBLE;
-    if (Math.abs(d) > limit) {
+    if (Math.abs(d) > RING_VISIBLE + 0.5) {
       node.style.visibility = "hidden";
       return;
     }
     ringFill(node, ringWrap(index), force);
-    const theta = d * step * (spiral ? 0.9 : 1);
-    const x = Math.sin(theta) * radius;
+    const theta = d * step;
+    const y = Math.sin(theta) * radius;
     const z = (Math.cos(theta) - 1) * radius;
-    const y = spiral ? d * (mobile ? 34 : 46) : 0;
+    // l'anneau s'incurve vers l'exterieur (gauche) quand les boosters s'eloignent
+    const x = -(1 - Math.cos(theta)) * radius * 0.42;
     const focus = Math.max(0, 1 - Math.abs(d));
-    const scale = (mobile ? 0.82 : 0.9) * (1 + focus * (mobile ? 0.7 : 0.5));
+    const scale = (compact ? 0.78 : 0.84) * (1 + focus * 0.32);
     node.style.visibility = "visible";
     node.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
-    node.style.opacity = String(Math.max(0, Math.min(1, 1.25 - Math.abs(d) / limit)));
-    node.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(theta * 57.2958).toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    node.style.opacity = String(Math.max(0, Math.min(1, 1.35 - Math.abs(d) / RING_VISIBLE)));
+    node.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateX(${(-theta * 57.2958).toFixed(2)}deg) rotateY(${(-theta * 12).toFixed(2)}deg) scale(${scale.toFixed(3)})`;
     node.classList.toggle("is-center", Math.abs(d) < 0.5);
-  });
-  // Anneaux decoratifs (haut / bas), vus de l'interieur du cylindre, tournent moins vite.
-  ["top", "bottom"].forEach((ring, ringIndex) => {
-    const nodes = boosterRing.nodes[ring];
-    nodes.forEach((node, slot) => {
-      if (spiral) {
-        node.style.visibility = "hidden";
-        return;
-      }
-      const offset = ringIndex ? Math.round(boosterRing.list.length * 0.62) : Math.round(boosterRing.list.length * 0.31);
-      const rot = pos * (ringIndex ? -0.55 : 0.55);
-      const d = slot - (rot % RING_SLOTS);
-      const theta = (((d * step) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-      if (Math.abs(theta) > Math.PI * 0.62) {
-        node.style.visibility = "hidden";
-        return;
-      }
-      ringFill(node, ringWrap(offset + slot), force);
-      const decoRadius = radius * 1.05;
-      const x = Math.sin(theta) * decoRadius;
-      const z = (1 - Math.cos(theta)) * decoRadius * 0.35;
-      const y = (ringIndex ? 1 : -1) * height * (mobile ? 0.4 : 0.4);
-      node.style.visibility = "visible";
-      node.style.opacity = String(0.85 - Math.abs(theta) * 0.25);
-      node.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-theta * 57.2958).toFixed(2)}deg) scale(${mobile ? 0.42 : 0.5})`;
-    });
   });
   drawRingGrid(root, pos * step);
   const index = ringWrap(Math.round(pos));
-  const set = boosterRing.list[index];
   const counter = root.querySelector("[data-ring-count]");
   if (counter) counter.textContent = `${index + 1} / ${boosterRing.list.length}`;
-  const name = root.querySelector("[data-ring-name]");
-  if (name && set && name.dataset.id !== set.id) {
-    name.dataset.id = set.id;
-    const locked = unlockLevel(set) > state.level;
-    name.innerHTML = `<strong>${escapeAttr(set.name)}</strong><small>${locked ? `🔒 Débloqué au niveau ${unlockLevel(set)}` : `${ownedInSet(set.id)}/${(state.pullableCardsBySet.get(set.id) || []).length} cartes • ${boosterPriceLabel(set)}`}</small>`;
-  }
 }
 
-// Grille courbe facon cylindre en fond (canvas), qui tourne avec le carrousel.
+// Grille courbe (cylindre horizontal) en fond, qui tourne avec l'anneau.
 function drawRingGrid(root, angle) {
   const canvas = root.querySelector(".ring-grid");
   if (!canvas) return;
@@ -10113,34 +10399,35 @@ function drawRingGrid(root, angle) {
   ctx.clearRect(0, 0, width, height);
   const cx = width / 2;
   const cy = height / 2;
-  const radius = width * 0.62;
-  const focal = width * 0.9;
+  const radius = height * 0.62;
+  const focal = height * 0.9;
   ctx.strokeStyle = "rgba(255,255,255,.13)";
   ctx.lineWidth = 1;
-  const project = (theta, y) => {
-    const z = radius - Math.cos(theta) * radius; // interieur du cylindre: les bords se rapprochent
+  const project = (theta, x) => {
+    const z = radius - Math.cos(theta) * radius;
     const k = focal / (focal - z * 0.55);
-    return [cx + Math.sin(theta) * radius * k, cy + y * k];
+    return [cx + x * k, cy + Math.sin(theta) * radius * k];
   };
-  const cols = 36;
-  for (let i = 0; i < cols; i += 1) {
-    const theta = ((i / cols) * Math.PI * 2 + angle) % (Math.PI * 2) - Math.PI;
-    if (Math.abs(theta) > Math.PI / 2) continue;
-    const [x1, y1] = project(theta, -height * 0.6);
-    const [x2, y2] = project(theta, height * 0.6);
+  const rows = 30;
+  for (let i = 0; i < rows; i += 1) {
+    const theta = ((i / rows) * Math.PI * 2 - angle) % (Math.PI * 2);
+    const t = ((theta + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    if (Math.abs(t) > Math.PI / 2) continue;
+    const [x1, y1] = project(t, -width * 0.7);
+    const [x2, y2] = project(t, width * 0.7);
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
   }
-  for (let row = -6; row <= 6; row += 1) {
-    const y = row * height * 0.09;
+  for (let col = -4; col <= 4; col += 1) {
+    const x = col * width * 0.16;
     ctx.beginPath();
     for (let s = 0; s <= 40; s += 1) {
       const theta = -Math.PI / 2 + (s / 40) * Math.PI;
-      const [x, py] = project(theta, y);
-      if (s === 0) ctx.moveTo(x, py);
-      else ctx.lineTo(x, py);
+      const [px, py] = project(theta, x);
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     }
     ctx.stroke();
   }
@@ -10169,7 +10456,14 @@ function ringGo(target) {
   ringAnimate();
 }
 
-// Quand le carrousel s'arrete sur un booster debloque, il devient le booster selectionne.
+function ringGoToIndex(index) {
+  const base = Math.round(boosterRing.target);
+  const n = boosterRing.list.length;
+  const delta = ((index - ringWrap(base)) + n * 1.5) % n - n / 2;
+  ringGo(base + Math.round(delta));
+}
+
+// Quand l'anneau s'arrete sur un booster debloque, il devient le booster selectionne.
 function ringScheduleSelect() {
   window.clearTimeout(boosterRing.settleTimer);
   boosterRing.settleTimer = window.setTimeout(() => {
@@ -10178,11 +10472,13 @@ function ringScheduleSelect() {
     if (!set || set.id === state.selectedSet?.id || unlockLevel(set) > state.level) return;
     if (state.packOpeningBusy || state.awaitingPackOpen || state.revealPack?.length) return;
     selectBoosterSet(set, { stay: true });
+    boosterRing.nodes.forEach((node) => node.classList.toggle("is-selected", node.dataset.ringIndex === String(ringWrap(Math.round(boosterRing.pos)))));
   }, 260);
 }
 
 function setupBoosterRingInput(root) {
   const stage = root.querySelector(".ring-stage");
+  const unit = () => Math.max(70, stage.clientHeight / 6);
   stage.addEventListener("wheel", (event) => {
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
     if (!delta) return;
@@ -10194,19 +10490,18 @@ function setupBoosterRingInput(root) {
   }, { passive: false });
   stage.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
-    boosterRing.drag = { x: event.clientX, start: boosterRing.target, moved: false, id: event.pointerId, lastX: event.clientX, lastT: performance.now(), v: 0 };
+    boosterRing.drag = { y: event.clientY, start: boosterRing.target, moved: false, id: event.pointerId, lastY: event.clientY, lastT: performance.now(), v: 0 };
   });
   window.addEventListener("pointermove", (event) => {
     const drag = boosterRing.drag;
     if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x;
-    if (Math.abs(dx) > 6) drag.moved = true;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dy) > 6) drag.moved = true;
     const now = performance.now();
-    drag.v = (event.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
-    drag.lastX = event.clientX;
+    drag.v = (event.clientY - drag.lastY) / Math.max(1, now - drag.lastT);
+    drag.lastY = event.clientY;
     drag.lastT = now;
-    const unit = Math.max(90, stage.clientWidth / 6);
-    boosterRing.target = drag.start - dx / unit;
+    boosterRing.target = drag.start - dy / unit();
     ringAnimate();
   });
   const end = (event) => {
@@ -10214,48 +10509,35 @@ function setupBoosterRingInput(root) {
     if (!drag || drag.id !== event.pointerId) return;
     boosterRing.drag = null;
     if (drag.moved) {
-      const unit = Math.max(90, stage.clientWidth / 6);
       boosterRing.justDragged = Date.now();
-      ringGo(Math.round(boosterRing.target - drag.v * 220 / unit));
+      ringGo(Math.round(boosterRing.target - drag.v * 220 / unit()));
+    } else {
+      ringAnimate();
     }
   };
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
   root.addEventListener("click", (event) => {
-    const mode = event.target.closest("[data-ring-mode]");
-    if (mode) {
-      boosterRing.mode = mode.dataset.ringMode;
-      buildBoosterRing();
-      return;
-    }
+    if (event.target.closest("[data-open-sets]")) return switchView("sets");
     const nav = event.target.closest("[data-ring-nav]");
     if (nav) return ringGo(Math.round(boosterRing.target) + Number(nav.dataset.ringNav));
     const pack = event.target.closest(".ring-pack");
     if (!pack || Date.now() - (boosterRing.justDragged || 0) < 250) return;
     const slotIndex = Number(pack.dataset.ringIndex);
     const set = boosterRing.list[slotIndex];
-    if (pack.dataset.ringRow !== "main") {
-      // un booster des anneaux du haut/bas: on tourne jusqu'a lui
-      const base = Math.round(boosterRing.target);
-      const n = boosterRing.list.length;
-      const delta = ((slotIndex - ringWrap(base)) + n * 1.5) % n - n / 2;
-      return ringGo(base + Math.round(delta));
-    }
-    if (!pack.classList.contains("is-center")) {
-      const base = Math.round(boosterRing.target);
-      const n = boosterRing.list.length;
-      const delta = ((slotIndex - ringWrap(base)) + n * 1.5) % n - n / 2;
-      return ringGo(base + Math.round(delta));
-    }
+    if (!pack.classList.contains("is-center")) return ringGoToIndex(slotIndex);
     if (set && unlockLevel(set) > state.level) return showToast(`<strong>${escapeAttr(set.name)}</strong><span>Débloqué au niveau ${unlockLevel(set)}.</span>`);
-    if (set) {
-      selectBoosterSet(set, { stay: true });
-      document.getElementById("openPack")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    if (set && set.id !== state.selectedSet?.id) selectBoosterSet(set, { stay: true });
   });
   root.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowRight") ringGo(Math.round(boosterRing.target) + 1);
-    if (event.key === "ArrowLeft") ringGo(Math.round(boosterRing.target) - 1);
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      event.preventDefault();
+      ringGo(Math.round(boosterRing.target) + 1);
+    }
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      ringGo(Math.round(boosterRing.target) - 1);
+    }
   });
   window.addEventListener("resize", () => {
     if (activeView() === "opener") drawBoosterRing(true);
@@ -10313,12 +10595,14 @@ function setupSnow() {
 setupSnow();
 
 function switchView(view) {
-  ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === view));
+  const tabView = view === "sets" ? "opener" : view; // "Toutes les series" fait partie de l'onglet Booster
+  ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === tabView));
   ui.panels.forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
   nextFrame(() => renderActiveView(view));
 }
 
 ui.tabs.forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
+document.querySelectorAll("[data-view-back]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.viewBack)));
 
 ui.collectionList?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-set]");
@@ -10469,6 +10753,12 @@ ui.sleeveGrid?.addEventListener("click", (event) => {
   if (ds.incCollect !== undefined) {
     const index = Number(ds.incCollect);
     const box = target.closest(".incubator");
+    const slotNow = state.sleeves[index];
+    if (slotNow?.cardId && (Number(slotNow.stored) || 0) >= 0.01 && !incubatorReady(slotNow)) {
+      const left = Math.max(0, (incubatorCollectMin(slotNow) - slotNow.stored) / Math.max(1e-9, sleeveHourlyGain(slotNow)) * 60);
+      showToast(`<strong>Pas encore prêt</strong><span>Récolte possible dans ${Math.ceil(left)} min.</span>`);
+      return;
+    }
     const got = collectIncubator(index, target);
     if (got > 0) {
       box?.classList.remove("is-collected");
@@ -10759,7 +11049,6 @@ ui.clearSession?.addEventListener("click", () => {
 setupAhEvents();
 setupTilt();
 setupPerfMode();
-setupParis();
 setupTop();
 setupPrestigeMutations();
 setupFavorites();

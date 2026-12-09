@@ -6,8 +6,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import handler from "../api/ah.js";
 import accountHandler from "../api/account.js";
-import footballHandler from "../api/football.js";
 import flipHandler from "../api/flip.js";
+import { createStore } from "../lib/store.js";
+import { createAccounts } from "../lib/accounts.js";
+
+// Compte admin de test, cree au demarrage dans la base memoire locale (jamais sur Upstash / en ligne).
+// Une fois connecte avec ce compte sur localhost, la partie est maxee et un panneau "Admin" apparait.
+const DEV_ADMIN = { name: "admin", password: "noel-admin-2026" };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.argv[2]) || 4181;
@@ -15,14 +20,13 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  if (url.pathname === "/api/ah" || url.pathname === "/api/account" || url.pathname === "/api/football" || url.pathname === "/api/flip") {
+  if (url.pathname === "/api/ah" || url.pathname === "/api/account" || url.pathname === "/api/flip") {
     let body = "";
     for await (const chunk of req) body += chunk;
     req.query = Object.fromEntries(url.searchParams);
     req.body = body ? JSON.parse(body) : {};
     res.status = (code) => { res.statusCode = code; return res; };
     res.json = (data) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(data)); };
-    if (url.pathname === "/api/football") return footballHandler(req, res);
     if (url.pathname === "/api/flip") return flipHandler(req, res);
     return (url.pathname === "/api/account" ? accountHandler : handler)(req, res);
   }
@@ -33,4 +37,14 @@ http.createServer(async (req, res) => {
   }
   res.setHeader("Content-Type", types[path.extname(file)] || "application/octet-stream");
   fs.createReadStream(file).pipe(res);
-}).listen(port, "127.0.0.1", () => console.log(`http://localhost:${port}`));
+}).listen(port, "127.0.0.1", async () => {
+  console.log(`http://localhost:${port}`);
+  const store = createStore();
+  if (store.kind === "upstash") return;
+  try {
+    await createAccounts(store).register(DEV_ADMIN, "dev-seed");
+    console.log(`Compte admin local pret: ${DEV_ADMIN.name} (mot de passe dans tools/dev_server.mjs)`);
+  } catch (error) {
+    console.log(`Compte admin: ${error.message}`);
+  }
+});

@@ -3104,9 +3104,10 @@ html body .perf-options button.is-current { border-color: #0a84ff !important; ba
 .perf-options b { font-size: 1rem; }
 .perf-options span { font-size: .8rem; line-height: 1.4; color: var(--lg-muted); font-weight: 550; }
 
-html.low-perf:not(#lp) *,
-html.low-perf:not(#lp) *::before,
-html.low-perf:not(#lp) *::after {
+/* La grosse animation d'ouverture (walkout) reste complete meme en mode basse performance. */
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *),
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::before,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::after {
   animation-duration: 1ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
@@ -3125,14 +3126,14 @@ html.low-perf:not(#lp) body::before {
 }
 html.low-perf:not(#lp) body::after,
 html.low-perf:not(#lp) .holo-glare,
-html.low-perf:not(#lp) .pack-burst,
+html.low-perf:not(#lp) .pack-burst:not(.is-forced),
 html.low-perf:not(#lp) .coin-float { display: none !important; }
 html.low-perf:not(#lp) .sidebar,
 html.low-perf:not(#lp) .modal-card,
 html.low-perf:not(#lp) .toast { background: #17152e !important; }
-html.low-perf:not(#lp) *::before,
-html.low-perf:not(#lp) *::after,
-html.low-perf:not(#lp) img { filter: none !important; }
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::before,
+html.low-perf:not(#lp) *:not(.walkout, .walkout *, .pack-burst.is-forced, .pack-burst.is-forced *)::after,
+html.low-perf:not(#lp) img:not(.walkout img) { filter: none !important; }
 html.low-perf:not(#lp) .dex-card.missing img { filter: grayscale(1) brightness(.6) opacity(.45) !important; }
 
 /* =====================================================================
@@ -3202,267 +3203,6 @@ html body .sleeve-view.view-panel.active {
 html body .pack-recap.is-session { width: min(94vw, 980px) !important; max-width: 980px !important; }
 html body .pack-recap.is-session .ps-grid.is-top { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)) !important; }
 
-/* =====================================================================
-   Paris sportifs
-   ===================================================================== */
-html body .paris-view {
-  --pv-accent: #2ee08a;
-  --pv-accent-2: #00b4ff;
-  display: none;
-  gap: 14px;
-  align-content: start;
-  padding: 18px !important;
-  border-radius: 30px !important;
-  background: var(--lg-glass) !important;
-  border: 1px solid var(--lg-edge) !important;
-  box-shadow: var(--lg-shadow) !important;
-  color: var(--lg-ink) !important;
-  overflow-y: auto;
-  min-height: 0;
-}
-html body .paris-view.active { display: grid !important; }
-
-.paris-hero {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 24px;
-  overflow: hidden;
-  border-radius: 24px;
-  border: 1px solid rgba(46, 224, 138, .25);
-  background:
-    radial-gradient(70% 140% at 100% 0%, rgba(0, 180, 255, .28), transparent 60%),
-    radial-gradient(60% 120% at 0% 100%, rgba(46, 224, 138, .25), transparent 60%),
-    linear-gradient(135deg, #0f2a22, #0c1530 70%);
-}
-.paris-hero::after {
-  content: "";
-  position: absolute;
-  right: 140px;
-  top: 50%;
-  width: 220px;
-  height: 220px;
-  border: 2px solid rgba(255, 255, 255, .07);
-  border-radius: 50%;
-  transform: translateY(-50%);
-  box-shadow: 0 0 0 60px rgba(255, 255, 255, .015);
-  pointer-events: none;
-}
-.paris-hero-text { position: relative; z-index: 1; display: grid; gap: 4px; }
-.paris-kicker { font-size: .7rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; color: var(--pv-accent); }
-.paris-hero h2 { margin: 0; font-size: clamp(1.3rem, 2.4vw, 1.8rem); letter-spacing: -.02em; }
-.paris-status { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-size: .78rem; font-weight: 600; color: rgba(245, 245, 247, .7); }
-.paris-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pv-accent); box-shadow: 0 0 10px var(--pv-accent); flex: none; }
-.paris-wallet {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 2px;
-  padding: 12px 18px;
-  border-radius: 18px;
-  text-align: right;
-  background: rgba(0, 0, 0, .3);
-  border: 1px solid rgba(255, 255, 255, .08);
-}
-.paris-wallet span { font-size: .7rem; font-weight: 700; color: var(--lg-muted); text-transform: uppercase; letter-spacing: .08em; }
-.paris-wallet strong { font-size: 1.3rem; color: var(--pv-accent); }
-
-.paris-days { display: flex; gap: 6px; padding: 5px; border-radius: 16px; background: rgba(0, 0, 0, .3); width: max-content; max-width: 100%; }
-html body .paris-days button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 12px;
-  color: var(--lg-muted);
-  font: inherit;
-  font-weight: 750;
-  cursor: pointer;
-  background: transparent;
-}
-html body .paris-days button small { padding: 2px 7px; border-radius: 999px; font-size: .7rem; background: rgba(255, 255, 255, .08); }
-html body .paris-days button.active { color: #05140d; background: linear-gradient(135deg, var(--pv-accent), #9cf5c8); }
-html body .paris-days button.active small { background: rgba(0, 0, 0, .18); }
-
-.paris-leagues { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.paris-leagues:empty { display: none; }
-html body .paris-leagues button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  padding: 7px 12px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: 999px;
-  color: var(--lg-ink);
-  font: inherit;
-  font-size: .78rem;
-  font-weight: 700;
-  cursor: pointer;
-  background: rgba(255, 255, 255, .04);
-}
-html body .paris-leagues button img { width: 18px; height: 18px; object-fit: contain; }
-html body .paris-leagues button.active { border-color: var(--pv-accent); background: rgba(46, 224, 138, .14); }
-
-.paris-columns { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
-.paris-list { display: grid; gap: 12px; }
-.paris-side { position: sticky; top: 0; display: grid; gap: 12px; }
-
-.paris-league { overflow: hidden; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .03); }
-.paris-league > header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 222px;
-  grid-template-areas: "logo name cols" "logo meta cols";
-  align-items: center;
-  column-gap: 10px;
-  padding: 12px 14px;
-  background: linear-gradient(90deg, rgba(46, 224, 138, .1), transparent 60%);
-  border-bottom: 1px solid rgba(255, 255, 255, .06);
-}
-.paris-league > header img { grid-area: logo; width: 30px; height: 30px; object-fit: contain; padding: 3px; border-radius: 9px; background: #fff; }
-.paris-league > header strong { grid-area: name; font-size: .92rem; }
-.paris-league > header small { grid-area: meta; font-size: .7rem; color: var(--lg-muted); font-weight: 650; }
-.paris-cols { grid-area: cols; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; font-size: .7rem; font-weight: 800; color: var(--lg-muted); }
-.paris-cols i { font-style: normal; }
-
-.paris-match {
-  position: relative;
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 222px;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, .05);
-}
-.paris-match:last-child { border-bottom: 0; }
-.paris-match:hover { background: rgba(255, 255, 255, .025); }
-.paris-match.has-bet { box-shadow: inset 3px 0 0 var(--pv-accent-2); }
-.paris-when { display: grid; justify-items: start; }
-.paris-state { font-size: .84rem; font-weight: 800; }
-.paris-state.is-live { padding: 3px 8px; border-radius: 8px; color: #fff; background: #ff3b30; font-size: .72rem; }
-.paris-state.is-done { font-size: .7rem; color: var(--lg-muted); }
-.paris-state.is-void { font-size: .7rem; color: #ff9f0a; }
-.paris-teams { display: grid; gap: 6px; min-width: 0; }
-.paris-team { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.paris-team b { font-size: .86rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-team em { min-width: 22px; padding: 1px 6px; border-radius: 6px; font-style: normal; font-weight: 850; text-align: center; background: rgba(255, 255, 255, .08); }
-.paris-crest {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  overflow: hidden;
-  border-radius: 7px;
-  font-size: .55rem;
-  font-weight: 850;
-  color: #fff;
-  background: rgba(255, 255, 255, .1);
-}
-.paris-crest img { width: 20px; height: 20px; object-fit: contain; }
-.paris-odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-html body .paris-odd {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  min-height: 48px;
-  padding: 6px 4px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: 12px;
-  color: var(--lg-ink);
-  font: inherit;
-  cursor: pointer;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
-}
-html body .paris-odd span { font-size: .6rem; font-weight: 800; color: var(--lg-muted); }
-html body .paris-odd b { font-size: .95rem; font-weight: 850; color: var(--pv-accent); }
-html body .paris-odd:not(:disabled):hover { border-color: rgba(46, 224, 138, .5); background: rgba(46, 224, 138, .12); }
-html body .paris-odd.is-picked { border-color: var(--pv-accent); background: linear-gradient(135deg, var(--pv-accent), #1fb874); }
-html body .paris-odd.is-picked span,
-html body .paris-odd.is-picked b { color: #05140d; }
-html body .paris-odd:disabled { cursor: default; opacity: .45; }
-html body .paris-odd.is-winner { opacity: 1; border-color: rgba(46, 224, 138, .6); background: rgba(46, 224, 138, .16); }
-.paris-mine {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  font-size: .6rem;
-  font-weight: 850;
-  color: var(--pv-accent-2);
-}
-.paris-mine .ui-icon { width: 11px; height: 11px; }
-
-.paris-empty {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 40px 20px;
-  border-radius: 20px;
-  text-align: center;
-  border: 1px dashed rgba(255, 255, 255, .14);
-  background: rgba(255, 255, 255, .02);
-}
-.paris-empty .ui-icon { width: 30px; height: 30px; color: #ff9f0a; }
-.paris-empty span { max-width: 420px; font-size: .82rem; line-height: 1.5; color: var(--lg-muted); font-weight: 550; }
-
-.paris-card { padding: 16px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .035); }
-.paris-card h3 { margin: 0 0 12px; font-size: .95rem; }
-.paris-slip-card { border-color: rgba(46, 224, 138, .25); background: linear-gradient(180deg, rgba(46, 224, 138, .08), rgba(255, 255, 255, .02)); }
-.paris-hint { margin: 0; font-size: .8rem; line-height: 1.5; color: var(--lg-muted); font-weight: 550; }
-.paris-hint b { color: var(--pv-accent); }
-.paris-slip { display: grid; gap: 12px; }
-.paris-ticket { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(0, 0, 0, .3); border: 1px dashed rgba(255, 255, 255, .14); }
-.paris-ticket-league { font-size: .7rem; font-weight: 700; color: var(--lg-muted); text-transform: capitalize; }
-.paris-ticket-match { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .8rem; }
-.paris-ticket-match b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-ticket-match i { font-style: normal; color: var(--lg-muted); font-size: .7rem; }
-.paris-ticket-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.paris-ticket-pick strong { font-size: 1rem; }
-.paris-ticket-pick b { padding: 4px 10px; border-radius: 10px; color: #05140d; background: var(--pv-accent); }
-.paris-gain { display: flex; justify-content: space-between; margin: 0; font-size: .84rem; font-weight: 650; color: var(--lg-muted); }
-.paris-gain b { color: var(--pv-accent); font-size: 1rem; }
-.paris-slip-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
-.paris-slip-actions button { min-height: 46px !important; }
-html body .paris-slip-actions .primary-button { background: linear-gradient(135deg, var(--pv-accent), #1fb874) !important; color: #05140d !important; }
-
-.paris-bets { display: grid; gap: 6px; }
-.paris-bet { display: flex; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 12px; background: rgba(0, 0, 0, .22); border-left: 3px solid #8e8e93; }
-.paris-bet.is-open { border-left-color: var(--pv-accent-2); }
-.paris-bet.is-won { border-left-color: var(--pv-accent); }
-.paris-bet.is-lost { border-left-color: #ff453a; opacity: .7; }
-.paris-bet.is-void { border-left-color: #ff9f0a; }
-.paris-bet span { display: grid; min-width: 0; }
-.paris-bet b { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-bet small { font-size: .68rem; color: var(--lg-muted); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-bet small em { font-style: normal; font-weight: 850; color: var(--lg-ink); }
-.paris-bet-num { text-align: right; flex: none; }
-.paris-bet.is-won .paris-bet-num small { color: var(--pv-accent); }
-
-@media (max-width: 1100px) {
-  .paris-columns { grid-template-columns: 1fr; }
-  .paris-side { position: static; }
-}
-@media (max-width: 640px) {
-  .paris-hero { flex-direction: column; align-items: stretch; }
-  .paris-wallet { text-align: left; }
-  .paris-league > header { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "logo name" "logo meta"; }
-  .paris-cols { display: none; }
-  .paris-match { grid-template-columns: 52px minmax(0, 1fr); }
-  .paris-odds { grid-column: 1 / -1; }
-}
-html body .paris-view { grid-template-rows: none !important; grid-auto-rows: max-content !important; }
-.paris-hero, .paris-leagues, .paris-days { flex: none; min-height: max-content; }
-.paris-columns > *, .paris-list, .paris-league, .paris-match > * { min-width: 0; }
-html body .paris-view > * { min-width: 0; max-width: 100%; }
-html body .paris-view { grid-template-columns: minmax(0, 1fr) !important; }
-.paris-status { flex-wrap: wrap; }
-
 .wo-skip-hint {
   position: absolute;
   left: 50%;
@@ -3480,93 +3220,6 @@ html body .paris-view { grid-template-columns: minmax(0, 1fr) !important; }
 .walkout.skip .wo-skip-hint,
 .walkout.landed .wo-skip-hint { display: none; }
 
-/* ---------- Paris: sports, combines, defilement ---------- */
-.paris-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.paris-sports { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-html body .paris-sports button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  min-height: 40px;
-  padding: 0 13px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: 14px;
-  color: var(--lg-ink);
-  font: inherit;
-  font-size: .82rem;
-  font-weight: 750;
-  cursor: pointer;
-  background: rgba(255, 255, 255, .04);
-}
-html body .paris-sports button i { font-style: normal; font-size: 1rem; }
-html body .paris-sports button small { padding: 1px 7px; border-radius: 999px; font-size: .68rem; color: var(--lg-muted); background: rgba(255, 255, 255, .08); }
-html body .paris-sports button.is-empty { opacity: .45; }
-html body .paris-sports button.active { border-color: var(--pv-accent); background: rgba(46, 224, 138, .16); opacity: 1; }
-html body .paris-leagues button i { font-style: normal; }
-.paris-league-icon { grid-area: logo; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; font-size: 1rem; background: rgba(255, 255, 255, .08); }
-.paris-odd-gap { display: block; }
-.paris-notice { margin: 0; padding: 10px 14px; border-radius: 14px; font-size: .78rem; line-height: 1.5; font-weight: 600; color: #ffd60a; background: rgba(255, 214, 10, .08); border: 1px solid rgba(255, 214, 10, .2); }
-
-.paris-ticket-legs { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
-.paris-leg {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto 28px;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 8px 9px 10px;
-  border-radius: 13px;
-  background: rgba(0, 0, 0, .3);
-  border: 1px dashed rgba(255, 255, 255, .12);
-}
-.paris-leg-sport { font-size: .95rem; }
-.paris-leg-main { display: grid; min-width: 0; }
-.paris-leg-main strong { font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-leg-main small { font-size: .68rem; color: var(--lg-muted); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-leg > b { padding: 3px 8px; border-radius: 9px; font-size: .82rem; color: #05140d; background: var(--pv-accent); }
-html body .paris-leg-remove {
-  position: static !important;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  color: var(--lg-muted);
-  cursor: pointer;
-  background: rgba(255, 255, 255, .06);
-}
-html body .paris-leg-remove .ui-icon { width: 14px; height: 14px; }
-html body .paris-leg-remove:hover { color: #ff453a; background: rgba(255, 69, 58, .14); }
-.paris-total-odds { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 13px; background: linear-gradient(135deg, rgba(46, 224, 138, .16), rgba(0, 180, 255, .12)); }
-.paris-total-odds span { font-size: .8rem; font-weight: 700; color: var(--lg-muted); }
-.paris-total-odds b { font-size: 1.2rem; color: var(--pv-accent); }
-
-html body .paris-bet { display: grid; gap: 6px; }
-.paris-bet-top { display: flex; justify-content: space-between; gap: 8px; }
-.paris-bet-top > b { font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-bet ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.paris-bet li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: .7rem; color: var(--lg-muted); font-weight: 600; }
-.paris-bet li i { font-style: normal; font-size: .75rem; }
-.paris-bet li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paris-bet li b { color: var(--lg-ink); }
-.paris-bet li em { font-style: normal; font-weight: 850; color: var(--lg-ink); }
-.paris-bet li.leg-won span { color: #7dffa0; }
-.paris-bet li.leg-lost span { color: #ff8a80; text-decoration: line-through; }
-.paris-bet li.leg-void span { color: #ffb340; }
-
-/* La liste des paris et la colonne de droite defilent toujours, meme avec beaucoup de paris. */
-html body .paris-view.view-panel.active { overflow-y: auto !important; overscroll-behavior: contain; min-height: 0 !important; }
-.paris-bets { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
-@media (min-width: 1101px) {
-  .paris-side { max-height: calc(100vh - 60px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-}
-.paris-bet li span { display: block !important; }
-.paris-bet li span b, .paris-bet li span em { display: inline; }
-.paris-state.is-date { display: grid; line-height: 1.15; }
-.paris-state.is-date small { font-size: .66rem; font-weight: 700; color: var(--lg-muted); text-transform: capitalize; }
-html body .paris-days { flex-wrap: wrap; }
 
 /* ---------- Upgrade: cibles libres (recherche + fourchette de prix) ---------- */
 .upgrade-target-filters { display: grid; gap: 8px; margin: 0 0 10px; }

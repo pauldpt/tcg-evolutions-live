@@ -21,13 +21,14 @@ const element = new Proxy(function stub() {}, {
 const context = {
   console: { ...console, error: noop, warn: noop },
   Map, Set, WeakMap, Math, JSON, Number, String, Array, Object, Promise, Date, Uint8Array,
-  document: { getElementById: () => element, querySelectorAll: () => [], querySelector: () => null, addEventListener: noop, body: element, createElement: () => element },
+  document: { documentElement: element, getElementById: () => element, querySelectorAll: () => [], querySelector: () => null, addEventListener: noop, body: element, createElement: () => element },
   localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
   fetch: () => Promise.reject(new Error("offline")),
   setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop,
   requestAnimationFrame: noop, requestIdleCallback: noop,
   addEventListener: noop, matchMedia: () => ({ matches: false }),
-  navigator: {}, performance: { now: () => 0 }
+  navigator: {}, performance: { now: () => 0 },
+  location: { hostname: "simulation", protocol: "http:", search: "", hash: "", href: "http://simulation/", pathname: "/" }, history: { replaceState: noop }, CSS: { escape: (value) => value }, AbortSignal
 };
 context.window = context;
 vm.createContext(context);

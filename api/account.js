@@ -33,6 +33,8 @@ export default async function handler(req, res) {
     if (req.method === "GET" && action === "me") return send(res, 200, await accounts.me(bearer(req)));
     if (req.method === "GET" && action === "load") return send(res, 200, await accounts.load(bearer(req)));
     if (req.method === "POST" && action === "save") return send(res, 200, await accounts.save(bearer(req), input));
+    if (req.method === "GET" && action === "board") return send(res, 200, await accounts.board());
+    if (req.method === "GET" && action === "profile") return send(res, 200, await accounts.profile(req.query?.name));
     if (req.method === "POST" && action === "logout") return send(res, 200, await accounts.logout(bearer(req)));
     throw new AccountError("Action inconnue.", 404);
   } catch (error) {

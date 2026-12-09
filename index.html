@@ -6,11 +6,12 @@
     <title>TCG Evolutions</title>
     <meta name="theme-color" content="#0a14c8" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
-    <link rel="preload" href="app_data/booster-lite.json?v=20261118" as="fetch" crossorigin />
+    <link rel="preload" href="app_data/booster-lite.json?v=20261209c" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261208v" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261208v" />
-    <link rel="stylesheet" href="noel.css?v=noel-2" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261209f" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261209f" />
+    <link rel="stylesheet" href="noel.css?v=noel-11" />
+    <link rel="stylesheet" href="mutations.css?v=mut-1" />
   </head>
   <body>
     <main class="app-shell">
@@ -35,45 +36,24 @@
 
         <nav class="app-tabs" aria-label="Navigation">
           <button class="tab-button active" type="button" data-view="opener">Booster</button>
-          <button class="tab-button" type="button" data-view="sets">Séries</button>
           <button class="tab-button" type="button" data-view="inventory">Inventaire</button>
           <button class="tab-button" type="button" data-view="collection">Cartes</button>
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
           <button class="tab-button" type="button" data-view="rarityLab">Bonus</button>
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
+          <button class="tab-button" type="button" data-view="profile">Profil</button>
+          <button class="tab-button" type="button" data-view="leaderboard">Classement</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
           <button class="tab-button prestige-tab-button" type="button" data-view="prestige">Prestige</button>
-          <button class="tab-button mutation-tab-button" type="button" data-view="mutation" hidden>Mutations</button>
-          <button class="tab-button top-tab-button" type="button" data-view="top">Top 50</button>
+          <button class="tab-button top-tab-button" type="button" data-view="top">Meilleures cartes</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
           <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
           <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
-          <button class="tab-button paris-tab-button" type="button" data-view="paris">Paris</button>
           <button class="tab-button" type="button" data-view="history">Historique</button>
         </nav>
       </aside>
 
       <section class="arena view-panel active" data-panel="opener">
-        <section id="boosterRing" class="booster-ring" tabindex="0" aria-label="Choix du booster">
-          <canvas class="ring-grid" aria-hidden="true"></canvas>
-          <div class="ring-head">
-            <span class="ring-kicker">🎄 Édition de Noël</span>
-            <strong>Choisis ton booster</strong>
-          </div>
-          <div class="ring-stage"></div>
-          <div class="ring-ui">
-            <div class="ring-modes" role="tablist">
-              <button type="button" class="active" data-ring-mode="rings">Anneaux</button>
-              <button type="button" data-ring-mode="spiral">Spirale</button>
-            </div>
-            <div class="ring-name" data-ring-name></div>
-            <div class="ring-nav">
-              <button type="button" data-ring-nav="-1" aria-label="Booster précédent">‹</button>
-              <span><b data-ring-count>1 / 1</b><small> boosters</small></span>
-              <button type="button" data-ring-nav="1" aria-label="Booster suivant">›</button>
-            </div>
-          </div>
-        </section>
         <header class="arena-header">
           <div>
             <span id="setMeta" class="kicker">Chargement</span>
@@ -95,6 +75,23 @@
           </div>
         </header>
 
+        <div class="opener-layout">
+          <section id="boosterRing" class="booster-ring" tabindex="0" aria-label="Choix du booster">
+            <canvas class="ring-grid" aria-hidden="true"></canvas>
+            <div class="ring-head">
+              <span class="ring-kicker">🎄 Noël</span>
+              <strong>Boosters</strong>
+            </div>
+            <div class="ring-stage"></div>
+            <div class="ring-ui">
+              <div class="ring-nav">
+                <button type="button" data-ring-nav="-1" aria-label="Booster précédent">▲</button>
+                <span><b data-ring-count>1 / 1</b></span>
+                <button type="button" data-ring-nav="1" aria-label="Booster suivant">▼</button>
+              </div>
+              <button type="button" class="ring-all" data-open-sets>Toutes les séries</button>
+            </div>
+          </section>
         <section class="booster-stage">
           <div class="pack-zone">
             <div class="pack-card" id="packArt">
@@ -129,11 +126,13 @@
             <div id="rarityRates" class="rate-grid possible-grid"></div>
           </div>
         </section>
+        </div>
       </section>
 
       <section class="sets-view view-panel" data-panel="sets">
+        <button type="button" class="ghost-button sets-back" data-view-back="opener">‹ Retour aux boosters</button>
         <header class="view-header">
-          <span>Séries</span>
+          <span>Toutes les séries</span>
           <strong id="setCount">0</strong>
         </header>
         <div class="toolbar sets-toolbar">
@@ -283,6 +282,11 @@
           <span>Incubateurs</span>
           <strong id="sleeveStatus">0/4 occupés</strong>
         </header>
+        <div class="casino-switch inc-switch" role="tablist" aria-label="Incubateurs">
+          <button type="button" class="active" data-inc-tab="inc">Incubateurs</button>
+          <button type="button" data-inc-tab="mut">Mutations <b id="mutTabLock">🔒</b></button>
+        </div>
+        <div class="inc-pane active" data-inc-pane="inc">
         <div class="incubator-hero">
           <div class="incubator-stats">
             <article>
@@ -305,6 +309,17 @@
         </div>
         <p id="sleeveOffline" class="sleeve-note">Pose une carte dans un incubateur : elle produit de l'argent en continu, même quand le jeu est fermé. Plus la carte vaut cher, plus elle produit. L'argent reste dans l'incubateur jusqu'à ce que tu le récupères (un incubateur se remplit en 24 h). Une carte posée est protégée.</p>
         <div id="sleeveGrid" class="incubator-grid"></div>
+        </div>
+        <section class="top-view mutation-view mutation-in-incubator inc-pane" data-inc-pane="mut" id="mutationSection">
+          <header class="top-hero mutation-hero">
+            <div>
+              <span class="top-kicker">Laboratoire • après prestige</span>
+              <strong>Mutations</strong>
+              <p>Fais muter tes cartes pour multiplier leur valeur. Chaque prestige débloque 2 nouvelles mutations.</p>
+            </div>
+          </header>
+          <div id="mutationBody" class="mutation-body"></div>
+        </section>
       </section>
 
       <section class="casino-view view-panel" data-panel="casino">
@@ -312,10 +327,11 @@
           <span>Casino</span>
           <strong id="casinoBalance">0,00 €</strong>
         </header>
-        <div class="casino-switch" role="tablist" aria-label="Jeux">
-          <button type="button" class="active" data-casino-game="blackjack">Blackjack</button>
-          <button type="button" data-casino-game="crash">Crash</button>
-          <button type="button" data-casino-game="slots">Machine à sous</button>
+        <div class="casino-switch casino-games" role="tablist" aria-label="Jeux">
+          <button type="button" class="active" data-casino-game="blackjack"><i aria-hidden="true">🃏</i><span>Blackjack</span></button>
+          <button type="button" data-casino-game="crash"><i aria-hidden="true">🚀</i><span>Crash</span></button>
+          <button type="button" data-casino-game="slots"><i aria-hidden="true">🎰</i><span>Machine à sous</span></button>
+          <button type="button" data-casino-game="capture"><i aria-hidden="true"><span class="cap-ball cap-ball-poke is-mini"><i></i></span></i><span>Capture</span></button>
         </div>
 
         <div class="casino-panel active" data-casino-panel="blackjack">
@@ -415,6 +431,31 @@
             <aside id="slotPaytable" class="slot-paytable"></aside>
           </div>
         </div>
+        <div class="casino-panel" data-casino-panel="capture">
+          <div id="captureGame" class="capture-game">
+            <div id="captureScene" class="capture-scene">
+              <div class="capture-sky" aria-hidden="true"></div>
+              <div id="captureWild" class="capture-wild"></div>
+              <div id="captureBall" class="capture-ball-slot"></div>
+              <p id="captureMessage" class="capture-msg">Choisis ta mise et capture un max de Pokémon</p>
+            </div>
+            <aside class="capture-side">
+              <ol id="captureLadder" class="capture-ladder"></ol>
+              <div id="captureBetBox" class="bet-box">
+                <label>Mise<input id="captureBet" type="text" inputmode="decimal" value="1" autocomplete="off" /></label>
+                <div class="bet-chips">
+                  <button type="button" data-bet-target="captureBet" data-bet-adjust="half">½</button>
+                  <button type="button" data-bet-target="captureBet" data-bet-adjust="double">x2</button>
+                  <button type="button" data-bet-target="captureBet" data-bet-adjust="10">+10</button>
+                  <button type="button" data-bet-target="captureBet" data-bet-adjust="max">Max</button>
+                </div>
+              </div>
+              <button id="captureThrow" class="primary-button casino-go" type="button">Miser et lancer</button>
+              <button id="captureCash" class="ghost-button capture-cash" type="button" hidden>Encaisser</button>
+              <small class="capture-rules">Chaque capture fait monter le gain. Si le Pokémon s'échappe, tu perds ta mise. Encaisse quand tu veux.</small>
+            </aside>
+          </div>
+        </div>
         <p class="casino-note">Jeu avec la monnaie du jeu uniquement, sans argent réel.</p>
       </section>
 
@@ -422,14 +463,15 @@
         <header class="top-hero">
           <div>
             <span class="top-kicker">Marché</span>
-            <strong>Les 50 cartes les plus chères</strong>
-            <p>Les cartes à avoir absolument. Appuie sur une carte pour la voir, sur le cœur pour l'ajouter à ta wishlist.</p>
+            <strong>Meilleures cartes</strong>
+            <p>Toutes les cartes du jeu, de la plus chère à la moins chère. Appuie sur une carte pour la voir, sur le cœur pour l'ajouter à ta wishlist.</p>
           </div>
           <div class="top-tabs" role="tablist">
-            <button type="button" class="active" data-top-mode="top">Top 50</button>
+            <button type="button" class="active" data-top-mode="top">Toutes <b id="topCount"></b></button>
             <button type="button" data-top-mode="wish">Wishlist <b id="topWishCount">0</b></button>
           </div>
         </header>
+        <div class="toolbar top-toolbar"><input id="topSearch" type="search" placeholder="Chercher une carte ou une série" autocomplete="off" /></div>
         <div id="topBody" class="top-grid"></div>
       </section>
 
@@ -444,52 +486,16 @@
         <div id="flipBody" class="flip-body"></div>
       </section>
 
-      <section class="paris-view view-panel" data-panel="paris">
-        <header class="paris-hero">
-          <div class="paris-hero-text">
-            <span class="paris-kicker">Paris sportifs</span>
-            <h2>Foot, NBA, NHL, NFL, MLB...</h2>
-            <p id="parisStatus" class="paris-status"></p>
-          </div>
-          <div class="paris-wallet">
-            <span>Solde</span>
-            <strong id="parisBalance">0,00 €</strong>
-          </div>
-        </header>
-        <div class="paris-filters">
-          <nav id="parisDays" class="paris-days" aria-label="Jour"></nav>
-          <div id="parisSports" class="paris-sports" aria-label="Sport"></div>
-        </div>
-        <div id="parisLeagues" class="paris-leagues"></div>
-        <div class="paris-columns">
-          <div id="parisList" class="paris-list"></div>
-          <aside class="paris-side">
-            <section class="paris-card paris-slip-card">
-              <h3 id="parisSlipTitle">Ton ticket</h3>
-              <div id="parisSlip" class="paris-slip"></div>
-            </section>
-            <section class="paris-card">
-              <h3>Mes paris</h3>
-              <div id="parisBets" class="paris-bets"></div>
-            </section>
-            <p class="casino-note">Matchs et cotes réels, mis à jour toutes les 15 minutes. Une cote précédée de ≈ est estimée (pas de cote bookmaker pour ce match). Paris avant le début du match uniquement, avec la monnaie du jeu (sans argent réel). Foot : résultat à 90 min. Basket, hockey, foot US, baseball : prolongations comprises.</p>
-          </aside>
-        </div>
-      </section>
-
       <section class="top-view prestige2-view view-panel" data-panel="prestige">
         <div id="prestigeBody" class="prestige-body"></div>
       </section>
 
-      <section class="top-view mutation-view view-panel" data-panel="mutation">
-        <header class="top-hero mutation-hero">
-          <div>
-            <span class="top-kicker">Après prestige</span>
-            <strong>Mutations</strong>
-            <p>Fais muter tes cartes pour multiplier leur valeur. Chaque prestige débloque 2 nouvelles mutations.</p>
-          </div>
-        </header>
-        <div id="mutationBody" class="mutation-body"></div>
+      <section class="top-view profile-view view-panel" data-panel="profile">
+        <div id="profileBody" class="prestige-body"></div>
+      </section>
+
+      <section class="top-view board-view view-panel" data-panel="leaderboard">
+        <div id="boardBody" class="prestige-body"></div>
       </section>
 
       <section class="achievements-view view-panel" data-panel="achievements">
@@ -618,6 +624,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261208v" defer></script>
+    <script src="game.js?v=glass-20261209f" defer></script>
   </body>
 </html>
