@@ -64,7 +64,9 @@ const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
 const INCUBATOR_UNLOCK_GROWTH = 1.6;
-const SLEEVE_LEVEL_STEP = 0.25; // v116: +0,25 par niveau (avant +0,5)
+const SLEEVE_LEVEL_STEP = 0.5; // +0,5 par niveau jusqu'au niveau 10 (x5,5)
+const SLEEVE_LATE_LEVEL = 10;
+const SLEEVE_LATE_STEP = 0.25; // v117: +0,25 par niveau apres le niveau 10
 const SLEEVE_UPGRADE_BASE_COST = 20;
 const OFFLINE_CAP_HOURS = 24;
 const INCOME_TICK_MS = 1000;
@@ -5320,7 +5322,12 @@ function sleeveItem(slot) {
 
 function sleeveLevelMultiplier(slot) {
   const level = Math.max(1, Math.min(MAX_SLEEVE_LEVEL, Number(slot?.level) || 1));
-  return 1 + (level - 1) * SLEEVE_LEVEL_STEP;
+  return sleeveMultiplierAt(level);
+}
+function sleeveMultiplierAt(level) {
+  const early = Math.min(level, SLEEVE_LATE_LEVEL) - 1;
+  const late = Math.max(0, level - SLEEVE_LATE_LEVEL);
+  return 1 + early * SLEEVE_LEVEL_STEP + late * SLEEVE_LATE_STEP;
 }
 
 function sleeveHourlyGain(slot) {
@@ -5754,7 +5761,7 @@ function renderSleeves() {
           ${card ? `<button type="button" class="ghost-button inc-remove" data-inc-remove="${index}" aria-label="Retirer la carte" title="Retirer">${icon("cross")}</button>` : ""}
         </div>
         ${card ? `<button type="button" class="inc-level-button" data-inc-upgrade="${index}" ${!canUpgrade || state.coins < sleeveUpgradeCost(slot) ? "disabled" : ""}>
-          ${icon("bolt")}<span>${slot.level >= MAX_SLEEVE_LEVEL ? "Niveau max" : `Niv. ${slot.level + 1} (x${(1 + slot.level * SLEEVE_LEVEL_STEP).toLocaleString("fr-FR")})`}</span>${slot.level >= MAX_SLEEVE_LEVEL ? "" : `<b>${money(sleeveUpgradeCost(slot))}</b>`}
+          ${icon("bolt")}<span>${slot.level >= MAX_SLEEVE_LEVEL ? "Niveau max" : `Niv. ${slot.level + 1} (x${sleeveMultiplierAt(slot.level + 1).toLocaleString("fr-FR")})`}</span>${slot.level >= MAX_SLEEVE_LEVEL ? "" : `<b>${money(sleeveUpgradeCost(slot))}</b>`}
         </button>` : ""}
         <div hidden>
         </div>
