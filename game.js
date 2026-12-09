@@ -8937,8 +8937,12 @@ const MUTATION_PRICES = {
   gold: 10, diamond: 20, bloodrot: 40, candy: 100, lava: 500, galaxy: 800, yinyang: 1000, radioactive: 1300,
   cursed: 1600, rainbow: 2500, divine: 3000, cyber: 4000, phantom: 5000, crystal: 6500, eclipse: 8000, hacker: 10000
 };
+// Prix divises par 3 (trop chers): arrondis a l'euro.
+const MUTATION_PRICE_DIVISOR = 3;
 function mutationCost(mutation) {
-  return mutation ? MUTATION_PRICES[mutation.id] || 0 : 0;
+  if (!mutation) return 0;
+  const base = MUTATION_PRICES[mutation.id] || 0;
+  return base ? Math.max(1, Math.round(base / MUTATION_PRICE_DIVISOR)) : 0;
 }
 
 function startMutation(labIndex, uid) {
@@ -9062,7 +9066,7 @@ function renderMutations() {
   const labs = state.mutationLabs.map((lab, index) => {
     const item = lab.itemUid ? findInventoryItem(lab.itemUid) : null;
     if (!item) {
-      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button><small class="mut-price-hint">Payant : de ${money(MUTATION_PRICES.gold)} à ${money(MUTATION_PRICES.hacker)} selon la mutation visée</small></article>`;
+      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button><small class="mut-price-hint">Payant : de ${money(mutationCost({ id: "gold" }))} à ${money(mutationCost({ id: "hacker" }))} selon la mutation visée</small></article>`;
     }
     const target = mutationById(lab.target);
     if (lab.result) {
