@@ -5621,9 +5621,9 @@ function showOfflineReport() {
 
 function sleeveUpgradeCost(slot) {
   // Prix fixe: ne depend que du niveau de l'incubateur, jamais de la carte posee dedans.
-  // v116: meme prix qu'avant jusqu'au niveau 20, puis +10 % de plus par niveau pour freiner l'inflation.
+  // v119: meme prix qu'avant jusqu'au niveau 20, puis +15 % de plus par niveau pour freiner l'inflation.
   const level = slot.level || 1;
-  const late = level >= 20 ? 1.1 ** (level - 19) : 1;
+  const late = level >= 20 ? 1.15 ** (level - 19) : 1;
   return Math.round(SLEEVE_UPGRADE_BASE_COST * (level ** 1.6) * late * 100) / 100;
 }
 
