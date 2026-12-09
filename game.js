@@ -6468,11 +6468,11 @@ function randomCrashPointFair() {
   return Math.max(1, Math.min(1000, Math.floor(97 / (1 - r)) / 100));
 }
 
-/* Crash multijoueur: meme courbe pour tout le monde (calculee depuis startAt du serveur). */
-const crashMp = { data: null, offset: null, raf: 0, busy: false, lastFetch: 0, myRound: "" };
+/* Crash solo (v56): la fusee part des qu'on mise, point de crash tire au lancement (3 % d'avantage maison). */
+const crashMp = { data: { round: null, history: [] }, offset: 0, raf: 0, busy: false, lastFetch: Date.now(), myRound: "" };
 
 function crashServerNow() {
-  return Date.now() + (crashMp.offset ?? 0);
+  return Date.now();
 }
 
 function crashPaidSet() {
@@ -6484,81 +6484,76 @@ function crashMarkPaid(roundId) {
   state.crashPaid = [...crashPaidSet(), roundId].slice(-60);
 }
 
-async function refreshCrash() {
-  if (state.dormant || crashMp.fetching) return;
-  crashMp.fetching = true;
-  try {
-    const sent = Date.now();
-    const data = await flipRequest("crash");
-    // Reponses en cache CDN = "now" plus ancien: on garde l'estimation la plus haute (la plus fraiche).
-    const sample = Number(data.now) - (sent + Date.now()) / 2;
-    crashMp.offset = crashMp.offset === null || sample > crashMp.offset || Math.abs(sample - crashMp.offset) > 30000 ? sample : crashMp.offset;
-    crashMp.data = data;
-    crashMp.lastFetch = Date.now();
-    crashCreditAuto();
-  } catch (error) {
-    crashMp.error = error.message;
-  }
-  crashMp.fetching = false;
+function refreshCrash() {
+  crashSettle();
   if (activeView() === "casino" && state.casinoGame === "crash") renderCrash();
 }
 
-// Gain auto-encaisse par le serveur: on le credite une seule fois.
-function crashCreditAuto() {
-  const round = crashMp.data?.round;
-  if (!round?.id) return;
-  const mine = round.bets?.find((bet) => bet.pid === flipMe());
-  if (!mine?.cashedAt || crashPaidSet().has(round.id)) return;
-  const win = Math.round(mine.bet * mine.cashedAt * 100) / 100;
-  crashMarkPaid(round.id);
-  payCasino(win);
-  casinoXp(mine.cashedAt, mine.bet, document.getElementById("crashButton"));
-  renderCasinoBalance();
-  showToast(`<strong>Crash</strong><span>Encaissé à ${mine.cashedAt.toFixed(2).replace(".", ",")}x • +${creditMoney(win)}</span>`, { kind: "income" });
-}
+function crashCreditAuto() {}
 
-async function crashStart() {
-  const round = crashMp.data?.round;
-  if (crashMp.busy || round?.phase === "running") return;
-  if (round?.bets?.some((bet) => bet.pid === flipMe()) && round.phase === "betting") return;
+function crashStart() {
+  const round = crashMp.data.round;
+  if (round?.phase === "running") return;
   const bet = takeBet("crashBet");
   if (!bet) return;
   const auto = readBet("crashAuto");
-  crashMp.busy = true;
-  renderCrash();
-  try {
-    const result = await flipRequest("crash_bet", { bet, auto: auto >= 1.01 ? auto : 0, name: state.player.name || playerName() });
-    crashMp.data = { ...(crashMp.data || {}), round: result.round };
-    crashMp.myRound = result.roundId;
-  } catch (error) {
-    payCasino(bet);
-    showToast(`<strong>Crash</strong><span>${escapeAttr(error.message)}</span>`);
-  }
-  crashMp.busy = false;
+  crashMp.data.round = {
+    id: `solo-${Date.now()}`, phase: "running", startAt: Date.now(), point: randomCrashPointFair(),
+    bets: [{ pid: flipMe(), name: playerName(), bet, auto: auto >= 1.01 ? auto : 0, cashedAt: 0 }]
+  };
   renderCasinoBalance();
   renderCrash();
 }
 
-async function crashCashOut() {
-  if (crashMp.busy) return;
-  crashMp.busy = true;
-  try {
-    const result = await flipRequest("crash_cashout", {});
-    crashMp.data = { ...(crashMp.data || {}), round: result.round };
-    if (!crashPaidSet().has(result.roundId)) {
-      crashMarkPaid(result.roundId);
-      payCasino(result.win);
-      coinBurst(result.win, document.getElementById("crashButton"));
-      const mine = result.round?.bets?.find((entry) => entry.pid === flipMe());
-      if (mine?.bet) casinoXp(mine.cashedAt || result.win / mine.bet, mine.bet, document.getElementById("crashButton"));
-    }
-  } catch (error) {
-    showToast(`<strong>Crash</strong><span>${escapeAttr(error.message)}</span>`);
-    refreshCrash();
-  }
-  crashMp.busy = false;
+function crashPay(round, mine, multiplier) {
+  if (crashPaidSet().has(round.id)) return;
+  crashMarkPaid(round.id);
+  mine.cashedAt = multiplier;
+  const win = Math.round(mine.bet * multiplier * 100) / 100;
+  const anchor = document.getElementById("crashButton");
+  payCasino(win);
+  coinBurst(win, anchor);
+  casinoXp(multiplier, mine.bet, anchor);
   renderCasinoBalance();
-  renderCrash();
+  if (activeView() !== "casino" || state.casinoGame !== "crash") {
+    showToast(`<strong>Crash</strong><span>Encaissé à ${multiplier.toFixed(2).replace(".", ",")}x • +${creditMoney(win)}</span>`, { kind: "income" });
+  }
+}
+
+function crashEnd(round, crashed, final) {
+  round.phase = "ended";
+  round.crashed = crashed;
+  round.final = final;
+  crashMp.data.history = [round.point, ...(crashMp.data.history || [])].slice(0, 20);
+  if (activeView() === "casino" && state.casinoGame === "crash") renderCrash();
+}
+
+// Verifie la manche en cours (encaissement auto / crash), meme si on a quitte l'onglet.
+function crashSettle() {
+  const round = crashMp.data.round;
+  if (!round || round.phase !== "running") return false;
+  const mine = round.bets[0];
+  const multiplier = crashMultiplierAt(Date.now() - round.startAt);
+  if (mine.auto && !mine.cashedAt && multiplier >= mine.auto && mine.auto < round.point) {
+    crashPay(round, mine, mine.auto);
+    crashEnd(round, false, mine.auto);
+    return true;
+  }
+  if (multiplier >= round.point) {
+    crashEnd(round, true, round.point);
+    return true;
+  }
+  return false;
+}
+
+function crashCashOut() {
+  const round = crashMp.data.round;
+  const mine = round?.bets?.[0];
+  if (!round || round.phase !== "running" || !mine || mine.cashedAt) return;
+  if (crashSettle()) return;
+  const multiplier = crashMultiplierAt(Date.now() - round.startAt);
+  crashPay(round, mine, multiplier);
+  crashEnd(round, false, multiplier);
 }
 
 function crashLoop() {
@@ -6566,6 +6561,10 @@ function crashLoop() {
   const frame = () => {
     crashMp.raf = 0;
     if (activeView() !== "casino" || state.casinoGame !== "crash") return;
+    if (crashSettle()) {
+      crashMp.raf = window.requestAnimationFrame(frame);
+      return;
+    }
     const round = crashMp.data?.round;
     if (round?.phase === "running") {
       const elapsed = Math.max(0, crashServerNow() - round.startAt);
@@ -6693,8 +6692,8 @@ function renderCrash() {
     value.textContent = `${round.point.toFixed(2).replace(".", ",")}x`;
     info.textContent = round.crashed
       ? (mine ? (mine.cashedAt ? `Crash à ${round.point.toFixed(2).replace(".", ",")}x • tu avais encaissé +${creditMoney(mine.bet * mine.cashedAt)}` : `Crash ! Mise perdue (${creditMoney(mine.bet)})`) : `Crash à ${round.point.toFixed(2).replace(".", ",")}x`)
-      : `Tout le monde a encaissé • ça aurait crashé à ${round.point.toFixed(2).replace(".", ",")}x`;
-    button.textContent = `Miser pour la prochaine manche`;
+      : `Encaissé à ${(round.final || 1).toFixed(2).replace(".", ",")}x • ça aurait crashé à ${round.point.toFixed(2).replace(".", ",")}x`;
+    button.textContent = "Rejouer";
   } else if (round.phase === "betting") {
     drawCrash(0, 1, false);
     value.textContent = "1,00x";
@@ -6705,7 +6704,7 @@ function renderCrash() {
   } else {
     drawCrash(0, 1, false);
     value.textContent = "1,00x";
-    info.textContent = crashMp.error && !crashMp.data ? crashMp.error : "En attente de mises. La première mise lance un compte à rebours de 30 s.";
+    info.textContent = "Mise, puis encaisse avant que ça crash.";
     button.textContent = "Miser";
   }
   document.getElementById("crashBetBox")?.classList.toggle("is-locked", Boolean(mine) && round.phase !== "ended");
@@ -6714,7 +6713,8 @@ function renderCrash() {
     history.innerHTML = (crashMp.data?.history || []).slice(0, 14).map((point) => `<span class="${point >= 10 ? "is-huge" : point >= 2 ? "is-good" : "is-low"}">${point.toFixed(2).replace(".", ",")}x</span>`).join("");
   }
   const players = document.getElementById("crashPlayers");
-  if (players) {
+  if (players) players.hidden = true;
+  if (players && false) {
     const bets = round.bets || [];
     players.innerHTML = bets.length ? `<header><b>${bets.length} joueur${bets.length > 1 ? "s" : ""}</b><span>${creditMoney(bets.reduce((sum, bet) => sum + bet.bet, 0))} misés</span></header><ul>${bets.map((bet) => {
       const out = bet.cashedAt;
@@ -7112,8 +7112,7 @@ function setupCasino() {
     const onCrash = activeView() === "casino" && state.casinoGame === "crash";
     const round = crashMp.data?.round;
     const waiting = round?.bets?.some((bet) => bet.pid === flipMe() && !bet.cashedAt) && round.phase !== "ended";
-    const every = onCrash ? (round?.phase === "running" ? 700 : 1500) : waiting ? 8000 : 0;
-    if (every && Date.now() - crashMp.lastFetch >= every) refreshCrash();
+    if ((onCrash || waiting) && round?.phase === "running") crashSettle();
   }, 350);
 }
 
@@ -11007,10 +11006,7 @@ document.addEventListener("keyup", (event) => {
 });
 
 
-ui.crashButton?.addEventListener("click", () => {
-  if (state.crashRunning) finishCrash(true);
-  else startCrashRound();
-});
+// (Ancien crash solo debranche: il prenait une 2e mise cachee a chaque clic sur le bouton du Crash.)
 
 ui.miniGameTabs.forEach((tab) => tab.addEventListener("click", () => switchMiniGame(tab.dataset.game)));
 
