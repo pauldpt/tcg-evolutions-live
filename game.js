@@ -9226,8 +9226,10 @@ function renderPrestigeView() {
   const kept = state.prestigeKeep.map(findInventoryItem).filter(Boolean);
   const nextMutations = MUTATIONS.slice(p * MUTATIONS_PER_PRESTIGE, p * MUTATIONS_PER_PRESTIGE + MUTATIONS_PER_PRESTIGE);
   const query = normalize(state.prestigeQuery || "");
+  const placedUids = lockedItemUids(); // deja gardees d'office (incubateurs, labos)
   const candidates = [...state.binder.values()]
     .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !placedUids.has(item.uid))
     .filter((item) => !query || normalize(item.card.name).includes(query))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 120);
@@ -9269,8 +9271,8 @@ function renderPrestigeView() {
     </section>
     ${gains}
     ${maxed ? "" : moneyMode ? `<div class="px-loses px-keeps"><b>Tu gardes tout :</b><span>Niveau et XP</span><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
-    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span><span>Cartes posées dans les incubateurs et labos</span></div>
-    <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Nombre d'incubateurs</span><span>Améliorations des incubateurs</span><span>Nombre de labos</span></div>`}
+    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span></div>
+    <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Incubateurs, leurs améliorations et leurs cartes</span><span>Labos de mutation et leurs cartes (en cours compris)</span><span>Améliorations des labos</span></div>`}
     <ol class="px-path">${path}</ol>
     ${maxed || moneyMode ? "" : `
     <section class="prestige-keep">
@@ -9309,7 +9311,7 @@ function doPrestige() {
   if (!canPrestige()) return;
   const keep = state.prestigeKeep.map(findInventoryItem).filter(Boolean).slice(0, prestigeKeepCount());
   const names = keep.map((item) => item.card.name).join(", ") || "aucune carte";
-  if (!window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}.\nContinuer ?`)) return;
+  if (!window.confirm(`Prestige ${state.prestige + 1} : retour niveau 1, collection vidée.\nTu gardes : ${names}, plus les cartes dans tes incubateurs et tes labos de mutation (en cours compris).\nContinuer ?`)) return;
   // Prestige = tout l'argent est perdu (portefeuille + argent stocke dans les incubateurs).
   state.coins = STARTING_CREDITS;
   state.prestige = (state.prestige || 0) + 1;
@@ -9317,20 +9319,20 @@ function doPrestige() {
   state.rewardedLevel = 1;
   state.xp = 0;
   state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+  // Les cartes posees dans les incubateurs et les labos de mutation restent (mutations en cours comprises).
+  const placed = [...lockedItemUids()].map(findInventoryItem).filter(Boolean);
+  const keepAll = [...new Map([...keep, ...placed].map((item) => [item.uid, item])).values()];
   const binder = new Map();
-  keep.forEach((item) => {
+  keepAll.forEach((item) => {
     const entry = binder.get(item.card.id) || { card: item.card, count: 0, items: [] };
     entry.items.push(item);
     entry.count = entry.items.length;
     binder.set(item.card.id, entry);
   });
   state.binder = binder;
-  // On garde le nombre d'incubateurs et leurs ameliorations (niveaux). Une carte gardee reste dans son incubateur.
-  const keptUids = new Set(keep.map((item) => item.uid));
-  state.sleeves = normalizeSleeves(state.sleeves || []).map((slot) => (keptUids.has(slot.itemUid)
-    ? { ...slot, stored: 0 }
-    : { ...slot, cardId: "", itemUid: "", stored: 0 }));
-  state.mutationLabs = [];
+  // On garde le nombre d'incubateurs, leurs ameliorations et les cartes dedans (seul l'argent stocke part).
+  state.sleeves = normalizeSleeves(state.sleeves || []).map((slot) => ({ ...slot, stored: 0 }));
+  // Les labos de mutation ne sont pas vides: une mutation en cours continue.
   state.prestigeKeep = [];
   state.tradeSelected = [];
   state.upgradeSourceUids = [];
