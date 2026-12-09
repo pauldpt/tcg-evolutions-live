@@ -6177,6 +6177,7 @@ function flushSave() {
     mutationLabCount: state.mutationLabCount,
     mutationLabLevels: state.mutationLabLevels,
     dungeons: state.dungeons || [],
+    dungeonSlots: dungeonSlotCount(),
     loginStreak: state.loginStreak,
     lastLoginDate: state.lastLoginDate,
     tradesCompleted: state.tradesCompleted,
@@ -6354,7 +6355,8 @@ function loadSave() {
     state.prestige = Math.max(0, Math.min(PRESTIGE_MAX, Number(save.prestige) || 0));
     state.mutationLabCount = Number(save.mutationLabCount) || 1;
     state.mutationLabs = Array.isArray(save.mutationLabs) ? save.mutationLabs.filter((lab) => lab && typeof lab === "object").slice(0, MUTATION_LAB_MAX) : [];
-    state.dungeons = Array.isArray(save.dungeons) ? save.dungeons.slice(0, DUNGEON_SLOTS).map((run) => (run && typeof run === "object" && Array.isArray(run.team) && run.setId ? run : null)) : [];
+    state.dungeonSlots = clamp(Math.round(Number(save.dungeonSlots) || DUNGEON_SLOTS), DUNGEON_SLOTS, DUNGEON_SLOTS_MAX);
+    state.dungeons = Array.isArray(save.dungeons) ? save.dungeons.slice(0, DUNGEON_SLOTS_MAX).map((run) => (run && typeof run === "object" && Array.isArray(run.team) && run.setId ? run : null)) : [];
     if (Array.isArray(save.mutationLabLevels)) {
       state.mutationLabLevels = save.mutationLabLevels.slice(0, MUTATION_LAB_MAX).map((level) => clamp(Math.round(Number(level) || 1), 1, LAB_LEVEL_MAX));
     } else {
@@ -6469,6 +6471,7 @@ function clearSession() {
   state.mutationLabCount = 1;
   state.mutationLabLevels = [];
   state.dungeons = [];
+  state.dungeonSlots = DUNGEON_SLOTS;
   state.prestigeKeep = [];
   state.tradesCompleted = 0;
   state.battleWins = 0;
@@ -9988,27 +9991,49 @@ function setupGameEvents() {
   window.setInterval(tickGameEvents, 1000);
 }
 
-/* ----- Expéditions (Prestige 4) -----
-   On envoie une equipe de cartes en expédition (une serie deja debloquee) pour ramener N boosters gratuits.
-   Duree = N x temps par booster. Plus l'equipe vaut cher par rapport au prix du booster de la serie, plus c'est rapide. */
-const DUNGEON_PRESTIGE = 4;
-const DUNGEON_SLOTS = 3;
+/* ----- Expéditions (ouvertes a tous) -----
+   On paie N boosters d'une serie debloquee et on envoie une equipe de cartes les chercher.
+   Duree fixe (72 s par booster). L'equipe ramene des boosters bonus: +5 % de base, +5 % par point d'equipe (max +30 %). */
+const DUNGEON_SLOTS = 3; // emplacements gratuits
+const DUNGEON_SLOTS_MAX = 10;
 const DUNGEON_TEAM_MAX = 5;
 const DUNGEON_BOOSTER_CHOICES = [1, 5, 10, 20, 50];
-const DUNGEON_BASE_MS = 4 * 60 * 1000; // equipe "a niveau" = 4 min par booster
-const DUNGEON_MIN_MS = 18 * 1000;
-const DUNGEON_CARD_FULL = 100; // une carte "pleine" vaut 100 boosters de la serie
-const DUNGEON_MAX_MS = 8 * 60 * 1000;
-const dungeonUi = { slot: null, setId: "", boosters: 10, team: [], query: "" };
+const DUNGEON_PER_BOOSTER_MS = 72 * 1000; // 50 boosters = 1 h
+const DUNGEON_CARD_FULL = 30; // une carte "pleine" vaut 30 boosters de la serie
+const DUNGEON_SLOT_BASE_COST = 25000; // 4e emplacement, puis x2 a chaque fois
+const dungeonUi = { slot: null, setId: "", boosters: 10, team: [], query: "", setQuery: "" };
 
 function dungeonUnlocked() {
-  return (state.prestige || 0) >= DUNGEON_PRESTIGE;
+  return true;
+}
+function dungeonSlotCount() {
+  return clamp(Math.round(Number(state.dungeonSlots) || DUNGEON_SLOTS), DUNGEON_SLOTS, DUNGEON_SLOTS_MAX);
+}
+function dungeonSlotCost() {
+  return DUNGEON_SLOT_BASE_COST * 2 ** (dungeonSlotCount() - DUNGEON_SLOTS);
 }
 function ensureDungeons() {
   if (!Array.isArray(state.dungeons)) state.dungeons = [];
-  while (state.dungeons.length < DUNGEON_SLOTS) state.dungeons.push(null);
-  state.dungeons.length = DUNGEON_SLOTS;
+  const count = dungeonSlotCount();
+  while (state.dungeons.length < count) state.dungeons.push(null);
+  state.dungeons.length = count;
   return state.dungeons;
+}
+function buyDungeonSlot() {
+  if (dungeonSlotCount() >= DUNGEON_SLOTS_MAX) return;
+  const cost = dungeonSlotCost();
+  if (state.coins < cost) {
+    pulseNoMoney();
+    return showToast(`<strong>Pas assez d'argent</strong><span>Une expédition en plus coûte ${money(cost)}.</span>`);
+  }
+  state.coins = Math.round((state.coins - cost) * 100) / 100;
+  queueCoinBurst(-cost);
+  state.dungeonSlots = dungeonSlotCount() + 1;
+  ensureDungeons();
+  renderPlayer();
+  saveGame();
+  renderDungeons();
+  showToast(`<strong>Nouvelle expédition</strong><span>Tu as maintenant ${dungeonSlotCount()} emplacements.</span>`);
 }
 function dungeonTeamPower(items) {
   return items.reduce((sum, item) => sum + (item ? itemFinalValue(item) : 0), 0);
@@ -10024,16 +10049,15 @@ function dungeonCardScore(item, set) {
 function dungeonTeamScore(items, set) {
   return items.slice(0, DUNGEON_TEAM_MAX).reduce((sum, item) => sum + (item ? dungeonCardScore(item, set) : 0), 0);
 }
-function dungeonPerBoosterMs(items, set) {
-  // 0 point = 8 min par booster, 5 points = 18 s (chaque point divise le temps par ~1,93).
-  const ratio = dungeonTeamScore(items, set) / DUNGEON_TEAM_MAX;
-  return Math.round(DUNGEON_MAX_MS * (DUNGEON_MIN_MS / DUNGEON_MAX_MS) ** ratio);
+// Bonus: +5 % de base, +5 % par point d'equipe (5 points = +30 %).
+function dungeonBonusRate(items, set) {
+  return items.length ? 0.05 + 0.05 * dungeonTeamScore(items, set) : 0;
 }
-function dungeonSpeed(items, set) {
-  return DUNGEON_MAX_MS / dungeonPerBoosterMs(items, set);
+function dungeonBonus(items, set, boosters) {
+  return Math.round(Math.max(1, boosters) * dungeonBonusRate(items, set));
 }
-function dungeonDurationMs(items, set, boosters) {
-  return Math.round(dungeonPerBoosterMs(items, set) * Math.max(1, boosters));
+function dungeonDurationMs(boosters) {
+  return Math.round(DUNGEON_PER_BOOSTER_MS * Math.max(1, boosters));
 }
 function dungeonCost(set, boosters) {
   return Math.round((boosterCost(set) || 0) * Math.max(1, boosters) * 100) / 100;
@@ -10092,52 +10116,65 @@ function startDungeon() {
   state.coins = Math.round((state.coins - cost) * 100) / 100;
   if (cost > 0) queueCoinBurst(-cost);
   renderPlayer();
-  const ms = dungeonDurationMs(team, set, boosters);
-  runs[slot] = { setId: set.id, boosters, paid: cost, team: team.map((item) => item.uid), power: Math.round(dungeonTeamPower(team) * 100) / 100, startedAt: Date.now(), endsAt: Date.now() + ms };
+  const ms = dungeonDurationMs(boosters);
+  const bonus = dungeonBonus(team, set, boosters);
+  runs[slot] = { setId: set.id, boosters, bonus, paid: cost, team: team.map((item) => item.uid), power: Math.round(dungeonTeamPower(team) * 100) / 100, startedAt: Date.now(), endsAt: Date.now() + ms };
   state.tradeSelected = state.tradeSelected.filter((uid) => !runs[slot].team.includes(uid));
   dungeonUi.slot = null;
   dungeonUi.team = [];
   touchBinder();
   saveGame();
   renderDungeons();
-  showToast(`<strong>Expédition lancée</strong><span>${escapeAttr(set.name)} • ${boosters} booster${boosters > 1 ? "s" : ""} • retour dans ${formatDungeonTime(ms)}.</span>`);
+  showToast(`<strong>Expédition lancée</strong><span>${escapeAttr(set.name)} • ${boosters} booster${boosters > 1 ? "s" : ""}${bonus ? ` + ${bonus} bonus` : ""} • retour dans ${formatDungeonTime(ms)}.</span>`);
 }
 
 function collectDungeon(slot) {
+  collectDungeons([slot]);
+}
+function collectAllDungeons() {
+  collectDungeons(ensureDungeons().map((run, index) => (run && Date.now() >= run.endsAt ? index : -1)).filter((index) => index >= 0));
+}
+// Recupere une ou plusieurs expeditions finies: tous les boosters sont ouverts d'un coup, avec un seul resume.
+function collectDungeons(slots) {
   const runs = ensureDungeons();
-  const run = runs[slot];
-  if (!run || Date.now() < run.endsAt) return;
+  const ready = slots.filter((slot) => runs[slot] && Date.now() >= runs[slot].endsAt);
+  if (!ready.length) return;
   if (state.revealPack.length || state.summaryMode || state.packOpeningBusy) {
     return showToast("<strong>Expédition</strong><span>Finis d'abord l'ouverture en cours.</span>");
   }
-  const set = collectionById(run.setId);
-  runs[slot] = null; // l'equipe revient (les cartes ne sont plus bloquees)
-  touchBinder();
-  if (!set) {
-    saveGame();
-    renderDungeons();
-    return;
-  }
-  openFreePacks(set, run.boosters, Number(run.paid) || 0);
-  renderDungeons();
-}
-
-// Boosters des expéditions: tout est ouvert d'un coup, puis un resume trie de la plus rare a la moins rare (puis par prix).
-function openFreePacks(set, count, paid = 0) {
   const items = [];
-  for (let i = 0; i < count; i += 1) {
-    const pack = generatePack(set.id);
-    settlePack(pack, pack);
-    items.push(...pack);
-    state.opened += 1;
-  }
+  const sets = [];
+  let packs = 0;
+  let bonus = 0;
+  let paid = 0;
+  ready.forEach((slot) => {
+    const run = runs[slot];
+    runs[slot] = null; // l'equipe revient (les cartes ne sont plus bloquees)
+    const set = collectionById(run.setId);
+    if (!set) return;
+    const extra = Math.max(0, Math.round(Number(run.bonus) || 0));
+    const count = Math.max(1, Math.round(Number(run.boosters) || 1)) + extra;
+    for (let i = 0; i < count; i += 1) {
+      const pack = generatePack(set.id);
+      settlePack(pack, pack);
+      items.push(...pack);
+      state.opened += 1;
+    }
+    if (!sets.includes(set)) sets.push(set);
+    packs += count;
+    bonus += extra;
+    paid += Number(run.paid) || 0;
+  });
   touchBinder();
   renderPlayer();
   flushSave();
-  renderDungeonRecap(items, set, count, paid);
+  if (items.length) renderDungeonRecap(items, sets, packs, paid, bonus);
+  renderDungeons();
 }
 
-function renderDungeonRecap(items, set, packs, paid = 0) {
+function renderDungeonRecap(items, sets, packs, paid = 0, bonus = 0) {
+  const set = sets[0];
+  const setLabel = sets.length > 1 ? `${sets.length} séries` : escapeAttr(set.displayName || set.name);
   const sorted = [...items].sort((a, b) => effectiveRarityScore(b.card) - effectiveRarityScore(a.card) || itemFinalValue(b) - itemFinalValue(a));
   const value = items.reduce((sum, item) => sum + itemFinalValue(item), 0);
   const newCount = items.filter((item) => item.isNew).length;
@@ -10160,8 +10197,9 @@ function renderDungeonRecap(items, set, packs, paid = 0) {
     <div class="pack-recap is-session is-dungeon">
       <header class="ps-head">
         <div>
-          <span class="ps-kicker">${escapeAttr(set.displayName || set.name)} • ${packs} booster${packs > 1 ? "s" : ""} • ${items.length} cartes</span>
+          <span class="ps-kicker">${setLabel} • ${packs} booster${packs > 1 ? "s" : ""}${bonus ? ` (dont ${bonus} bonus)` : ""} • ${items.length} cartes</span>
           <strong>Butin de l'expédition</strong>
+          ${bonus ? `<small class="dg-bonus-line">+${bonus} booster${bonus > 1 ? "s" : ""} trouvé${bonus > 1 ? "s" : ""} par l'équipe</small>` : ""}
         </div>
         <div class="ps-total"><b>${creditMoney(value)}</b>${paid ? `<small class="${value >= paid ? "is-up" : "is-down"}">${value >= paid ? "+" : "−"}${creditMoney(Math.abs(value - paid))} vs ${creditMoney(paid)} payés</small>` : ""}</div>
       </header>
@@ -10195,10 +10233,6 @@ function dungeonTeamThumbs(uids) {
 function renderDungeons() {
   const body = document.getElementById("dungeonBody");
   if (!body || !state.data) return;
-  if (!dungeonUnlocked()) {
-    body.innerHTML = `<section class="dg-hero"><span class="px-kicker">Expéditions</span><h2>Débloqué au Prestige ${DUNGEON_PRESTIGE}</h2><p>Envoie tes meilleures cartes en expédition pour ramener des boosters.</p></section>`;
-    return;
-  }
   const runs = ensureDungeons();
   const now = Date.now();
   const slots = runs.map((run, index) => {
@@ -10210,21 +10244,27 @@ function renderDungeons() {
     const pct = done ? 100 : clamp((now - run.startedAt) / Math.max(1, run.endsAt - run.startedAt) * 100, 0, 100);
     return `<article class="dg-slot ${done ? "is-done" : "is-running"}">
       <span class="dg-num">Expédition ${index + 1}</span>
-      <div class="dg-set">${set?.logo ? `<img src="${escapeAttr(set.logo)}" alt="" loading="lazy" />` : ""}<strong>${escapeAttr(set?.name || run.setId)}</strong><small>${run.boosters} booster${run.boosters > 1 ? "s" : ""} • équipe ${money(run.power)}</small></div>
+      <div class="dg-set">${set?.logo ? `<img src="${escapeAttr(set.logo)}" alt="" loading="lazy" />` : ""}<strong>${escapeAttr(set?.name || run.setId)}</strong><small>${run.boosters} booster${run.boosters > 1 ? "s" : ""}${run.bonus ? ` + ${run.bonus} bonus` : ""} • équipe ${money(run.power)}</small></div>
       <div class="dg-team">${dungeonTeamThumbs(run.team)}</div>
       <div class="mut-progress"><i data-dg-bar="${index}" style="width:${pct.toFixed(1)}%"></i></div>
       ${done
-        ? `<button type="button" class="flip-cta dg-collect" data-dg-collect="${index}">Récupérer ${run.boosters} booster${run.boosters > 1 ? "s" : ""}</button>`
+        ? `<button type="button" class="flip-cta dg-collect" data-dg-collect="${index}">Récupérer ${run.boosters + (run.bonus || 0)} booster${run.boosters + (run.bonus || 0) > 1 ? "s" : ""}</button>`
         : `<span class="dg-timer" data-dg-timer="${index}">${formatDungeonTime(run.endsAt - now)}</span>`}
     </article>`;
   }).join("");
+  const count = dungeonSlotCount();
+  const buySlot = count < DUNGEON_SLOTS_MAX
+    ? `<article class="dg-slot is-empty is-buy"><span class="dg-num">Expédition ${count + 1}</span><p>${count}/${DUNGEON_SLOTS_MAX} emplacements</p><button type="button" class="ghost-button" data-dg-buy ${state.coins >= dungeonSlotCost() ? "" : "disabled"}>Débloquer • ${money(dungeonSlotCost())}</button></article>`
+    : "";
+  const readyCount = runs.filter((run) => run && now >= run.endsAt).length;
   body.innerHTML = `
     <section class="dg-hero">
-      <span class="px-kicker">Prestige ${DUNGEON_PRESTIGE} • Expéditions</span>
+      <span class="px-kicker">Expéditions</span>
       <h2>Expéditions</h2>
-      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures sont mises d'office). Tu paies les boosters au départ. Au retour, ils sont tous ouverts d'un coup, avec le résumé des cartes de la plus rare à la moins rare. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide : chaque carte compte pour 1/5 de la force (une carte qui vaut 100 boosters de la série est au max). De 8 min à 18 s par booster (50 boosters en 15 min avec une équipe au max). Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
+      <p>Choisis une série débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures cartes libres sont mises d'office). Tu paies les boosters au départ, et l'équipe en ramène <b>en plus</b> : +5 % de base, puis +5 % par point de force, jusqu'à <b>+30 %</b>. Une carte vaut 1 point si elle vaut au moins 30 boosters de la série. Durée : 72 s par booster (50 boosters = 1 h). Au retour, tout est ouvert d'un coup. Les cartes parties sont bloquées jusqu'au retour. Tu peux débloquer jusqu'à ${DUNGEON_SLOTS_MAX} expéditions.</p>
     </section>
-    <div class="dg-slots">${slots}</div>
+    ${readyCount > 1 ? `<button type="button" class="flip-cta dg-collect-all" data-dg-collect-all>Tout récupérer • ${readyCount} expéditions</button>` : ""}
+    <div class="dg-slots">${slots}${buySlot}</div>
     ${dungeonUi.slot !== null && !runs[dungeonUi.slot] ? renderDungeonSetup() : ""}`;
 }
 
@@ -10236,17 +10276,27 @@ function renderDungeonSetup() {
   const team = dungeonUi.team.map(findInventoryItem).filter(Boolean);
   const power = dungeonTeamPower(team);
   const difficulty = set ? dungeonDifficulty(set) : 1;
-  const speed = set ? dungeonSpeed(team, set) : 1;
-  const ms = set ? dungeonDurationMs(team, set, dungeonUi.boosters) : 0;
-  const per = set ? dungeonPerBoosterMs(team, set) : 0;
+  const ms = dungeonDurationMs(dungeonUi.boosters);
+  const bonus = set ? dungeonBonus(team, set, dungeonUi.boosters) : 0;
+  const rate = set ? dungeonBonusRate(team, set) : 0;
   const cost = set ? dungeonCost(set, dungeonUi.boosters) : 0;
   const candidates = dungeonCandidates();
+  const setQ = normalize(dungeonUi.setQuery || "");
+  const setTiles = sets.filter((item) => !setQ || normalize(item.displayName || item.name).includes(setQ)).map((item) => {
+    const logo = item.logo || item.symbol || "";
+    return `<button class="collection-card ${item.id === set?.id ? "active" : ""}" type="button" data-dg-set="${escapeAttr(item.id)}">
+        <span class="set-mark">${logo ? `<img src="${logo}" alt="" loading="lazy" />` : item.id.slice(0, 3).toUpperCase()}</span>
+        <span class="set-copy"><strong>${escapeAttr(item.displayName || item.name)}</strong><small>${ownedInSet(item.id)}/${item.cards} obtenues</small></span>
+        <em>${boosterPriceLabel(item)}</em>
+      </button>`;
+  }).join("");
   return `
     <section class="dg-setup">
       <header class="flip-section-head"><div><span class="flip-kicker">Expédition ${dungeonUi.slot + 1}</span><strong>Préparer l'expédition</strong></div><button type="button" class="ghost-button" data-dg-cancel>Annuler</button></header>
-      <label class="dg-field"><span>Série (booster ramené)</span>
-        <select data-dg-set>${sets.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === set?.id ? "selected" : ""}>${escapeAttr(item.name)} • ${boosterPriceLabel(item)}</option>`).join("")}</select>
-      </label>
+      <div class="dg-field"><span>Série : <b>${escapeAttr(set?.displayName || set?.name || "—")}</b></span>
+        <input type="search" class="flip-search" data-dg-set-search placeholder="Chercher une série..." value="${escapeAttr(dungeonUi.setQuery)}" autocomplete="off" />
+        <div class="dg-set-list">${setTiles || `<p class="flip-empty">Aucune série.</p>`}</div>
+      </div>
       <div class="dg-field"><span>Nombre de boosters</span>
         <div class="dg-chips">${DUNGEON_BOOSTER_CHOICES.map((n) => `<button type="button" class="${n === dungeonUi.boosters ? "active" : ""}" data-dg-boosters="${n}">${n}</button>`).join("")}</div>
       </div>
@@ -10254,11 +10304,11 @@ function renderDungeonSetup() {
         <article><b>${money(power)}</b><span>Puissance de l'équipe</span></article>
         <article><b>${money(difficulty)}</b><span>Carte au max</span></article>
         <article><b>${dungeonTeamScore(team, set).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / ${DUNGEON_TEAM_MAX}</b><span>Force de l'équipe</span></article>
-        <article><b>${formatDungeonTime(per)}</b><span>Par booster${per <= DUNGEON_MIN_MS + 500 ? " (minimum)" : ""}</span></article>
+        <article class="dg-stat-bonus"><b>+${bonus} booster${bonus > 1 ? "s" : ""}</b><span>Trouvés par l'équipe (+${Math.round(rate * 100)} %)</span></article>
         <article><b>${formatDungeonTime(ms)}</b><span>Durée totale</span></article>
         <article><b>${money(cost)}</b><span>Prix des boosters</span></article>
       </div>
-      <button type="button" class="flip-cta dg-go" data-dg-go ${team.length && state.coins >= cost ? "" : "disabled"}>${state.coins >= cost ? `Lancer • ${money(cost)} • ${formatDungeonTime(ms)}` : `Il te faut ${money(cost)}`}</button>
+      <button type="button" class="flip-cta dg-go" data-dg-go ${team.length && state.coins >= cost ? "" : "disabled"}>${state.coins >= cost ? `Lancer • ${money(cost)} • ${dungeonUi.boosters + bonus} boosters • ${formatDungeonTime(ms)}` : `Il te faut ${money(cost)}`}</button>
       <div class="dg-field"><span>Équipe (${team.length}/${DUNGEON_TEAM_MAX}) • touche une carte pour l'ajouter ou la retirer</span>
         <div class="dg-team dg-team-pick">${dungeonTeamThumbs(dungeonUi.team) || `<small>Aucune carte</small>`}</div>
       </div>
@@ -10327,17 +10377,32 @@ function setupDungeons() {
       return;
     }
     if (t.closest("[data-dg-go]")) return startDungeon();
+    if (t.closest("[data-dg-buy]")) return buyDungeonSlot();
+    if (t.closest("[data-dg-collect-all]")) return collectAllDungeons();
+    const pickSet = t.closest("[data-dg-set]");
+    if (pickSet) {
+      dungeonUi.setId = pickSet.dataset.dgSet;
+      const scroll = window.scrollY;
+      renderDungeons();
+      window.scrollTo(0, scroll);
+      return;
+    }
     const collect = t.closest("[data-dg-collect]");
     if (collect) return collectDungeon(Number(collect.dataset.dgCollect));
   });
-  body.addEventListener("change", (event) => {
-    if (event.target.matches("[data-dg-set]")) {
-      dungeonUi.setId = event.target.value;
-      renderDungeons();
-    }
-  });
   let searchTimer = 0;
   body.addEventListener("input", (event) => {
+    if (event.target.matches("[data-dg-set-search]")) {
+      dungeonUi.setQuery = event.target.value;
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => {
+        const list = body.querySelector(".dg-set-list");
+        const fresh = document.createElement("div");
+        fresh.innerHTML = renderDungeonSetup();
+        if (list) list.innerHTML = fresh.querySelector(".dg-set-list")?.innerHTML || "";
+      }, 180);
+      return;
+    }
     if (!event.target.matches("[data-dg-search]")) return;
     dungeonUi.query = event.target.value;
     window.clearTimeout(searchTimer);
@@ -10440,7 +10505,6 @@ function renderPrestigeView() {
       <ul>
         <li><b>Mutations</b> : chaque prestige débloque 2 nouvelles mutations (onglet Mutations).</li>
         <li><b>Séries</b> : à partir du Prestige 3, chaque prestige débloque 8 séries plus chères.</li>
-        <li><b>Expéditions</b> : débloquées au Prestige 4. Envoie tes meilleures cartes ramener des boosters.</li>
         <li><b>Bonus permanents</b> : revenus des incubateurs, XP gagnée et niveau max du Bonus XP augmentent.</li>
       </ul>
       <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} ${money(c).replace(",00", "")}</span>`).join("")}</p>
@@ -11196,7 +11260,7 @@ function isCodeAdmin() {
   return isAdminAccount() || String(state.account?.name || "").toLowerCase() === "paul";
 }
 const ADMIN_CODES = {
-  PRESTIGE4: "Passer au Prestige 4 (expéditions débloquées)",
+  PRESTIGE4: "Passer au Prestige 4",
   "PRESTIGE+": "Prestige +1",
   "PRESTIGE-": "Prestige −1",
   ARGENT: "+10 000 000 €",

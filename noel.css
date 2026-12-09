@@ -1247,6 +1247,14 @@ html body .upgrade-dupes.active { color: #04351d; background: linear-gradient(18
 .dg-stats span { font-size: 11px; opacity: .7; }
 .dg-grid { max-height: none !important; }
 .dg-go { min-height: 52px; font-size: 16px; }
+.dg-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; max-height: 330px; overflow-y: auto; padding: 2px; overscroll-behavior: contain; }
+.dg-set-list .collection-card { width: 100%; font: inherit; color: inherit; cursor: pointer; }
+.dg-field > span b { opacity: 1; }
+.dg-collect-all { width: 100%; min-height: 52px; font-size: 16px; }
+.dg-slot.is-buy { border-style: dashed; }
+.dg-stat-bonus { background: rgba(70, 220, 140, .14) !important; }
+.dg-stat-bonus b { color: #7dffb5; }
+.dg-bonus-line { display: block; color: #7dffb5; font-weight: 800; font-size: 13px; }
 @media (max-width: 760px) {
   .dg-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dg-slots { grid-template-columns: minmax(0, 1fr); }
