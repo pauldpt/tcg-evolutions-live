@@ -10001,7 +10001,7 @@ const DUNGEON_BOOSTER_CHOICES = [1, 5, 10, 20, 50];
 const DUNGEON_PER_BOOSTER_MS = 72 * 1000; // 50 boosters = 1 h
 const DUNGEON_CARD_FULL = 30; // une carte "pleine" vaut 30 boosters de la serie
 const DUNGEON_SLOT_BASE_COST = 25000; // 4e emplacement, puis x2 a chaque fois
-const dungeonUi = { slot: null, setId: "", boosters: 10, team: [], query: "", setQuery: "" };
+const dungeonUi = { slot: null, setId: "", boosters: 10, team: [], query: "", setQuery: "", picker: false, auto: true };
 
 function dungeonUnlocked() {
   return true;
@@ -10084,16 +10084,34 @@ function dungeonCandidates() {
     .flatMap((entry) => sortedInventoryItems(entry))
     .filter((item) => !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
     .filter((item) => !q || normalize(item.card.name).includes(q))
-    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
+    .sort((a, b) => (dungeonUi.team.includes(b.uid) - dungeonUi.team.includes(a.uid)) || itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 60);
+}
+
+// Remplissage intelligent: des cartes de force 1 (le max), les moins cheres d'abord, pour ne pas
+// bloquer les grosses cartes. S'il en manque, on complete avec les plus fortes restantes.
+function dungeonSmartTeam(set) {
+  if (!set) return [];
+  const locked = lockedItemUids();
+  const free = [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !locked.has(item.uid) && !state.tradeSelected.includes(item.uid));
+  const full = free.filter((item) => dungeonCardScore(item, set) >= 1).sort((a, b) => itemFinalValue(a) - itemFinalValue(b));
+  const team = full.slice(0, DUNGEON_TEAM_MAX);
+  if (team.length < DUNGEON_TEAM_MAX) {
+    const rest = free.filter((item) => dungeonCardScore(item, set) < 1).sort((a, b) => itemFinalValue(b) - itemFinalValue(a));
+    team.push(...rest.slice(0, DUNGEON_TEAM_MAX - team.length));
+  }
+  return team.map((item) => item.uid);
 }
 
 function openDungeonSetup(slot) {
   const sets = dungeonSets();
   if (!sets.find((set) => set.id === dungeonUi.setId)) dungeonUi.setId = (state.selectedSet && isSetUnlocked(state.selectedSet) ? state.selectedSet.id : sets[0]?.id) || "";
   dungeonUi.slot = slot;
-  // Equipe proposee: les meilleures cartes libres.
-  dungeonUi.team = dungeonCandidates().slice(0, DUNGEON_TEAM_MAX).map((item) => item.uid);
+  dungeonUi.picker = false;
+  dungeonUi.auto = true;
+  dungeonUi.team = dungeonSmartTeam(collectionById(dungeonUi.setId));
   renderDungeons();
   document.querySelector(".dg-setup")?.scrollIntoView({ block: "start", behavior: "smooth" });
 }
@@ -10254,14 +10272,14 @@ function renderDungeons() {
   }).join("");
   const count = dungeonSlotCount();
   const buySlot = count < DUNGEON_SLOTS_MAX
-    ? `<article class="dg-slot is-empty is-buy"><span class="dg-num">Expédition ${count + 1}</span><p>${count}/${DUNGEON_SLOTS_MAX} emplacements</p><button type="button" class="ghost-button" data-dg-buy ${state.coins >= dungeonSlotCost() ? "" : "disabled"}>Débloquer • ${money(dungeonSlotCost())}</button></article>`
+    ? `<article class="dg-slot is-empty is-buy"><span class="dg-num">Expédition ${count + 1}</span><p>${count}/${DUNGEON_SLOTS_MAX} emplacements</p><button type="button" class="ghost-button dg-buy ${state.coins >= dungeonSlotCost() ? "" : "is-poor"}" data-dg-buy>Débloquer • ${money(dungeonSlotCost())}</button></article>`
     : "";
   const readyCount = runs.filter((run) => run && now >= run.endsAt).length;
   body.innerHTML = `
     <section class="dg-hero">
       <span class="px-kicker">Expéditions</span>
       <h2>Expéditions</h2>
-      <p>Choisis une série débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures cartes libres sont mises d'office). Tu paies les boosters au départ, et l'équipe en ramène <b>en plus</b> : +5 % de base, puis +5 % par point de force, jusqu'à <b>+30 %</b>. Une carte vaut 1 point si elle vaut au moins 30 boosters de la série. Durée : 72 s par booster (50 boosters = 1 h). Au retour, tout est ouvert d'un coup. Les cartes parties sont bloquées jusqu'au retour. Tu peux débloquer jusqu'à ${DUNGEON_SLOTS_MAX} expéditions.</p>
+      <p>Choisis une série débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (le remplissage intelligent met des cartes de force 1, les moins chères d'abord). Tu paies les boosters au départ, et l'équipe en ramène <b>en plus</b> : +5 % de base, puis +5 % par point de force, jusqu'à <b>+30 %</b>. Une carte vaut 1 point si elle vaut au moins 30 boosters de la série. Durée : 72 s par booster (50 boosters = 1 h). Au retour, tout est ouvert d'un coup. Les cartes parties sont bloquées jusqu'au retour. Tu peux débloquer jusqu'à ${DUNGEON_SLOTS_MAX} expéditions.</p>
     </section>
     ${readyCount > 1 ? `<button type="button" class="flip-cta dg-collect-all" data-dg-collect-all>Tout récupérer • ${readyCount} expéditions</button>` : ""}
     <div class="dg-slots">${slots}${buySlot}</div>
@@ -10293,10 +10311,20 @@ function renderDungeonSetup() {
   return `
     <section class="dg-setup">
       <header class="flip-section-head"><div><span class="flip-kicker">Expédition ${dungeonUi.slot + 1}</span><strong>Préparer l'expédition</strong></div><button type="button" class="ghost-button" data-dg-cancel>Annuler</button></header>
-      <div class="dg-field"><span>Série : <b>${escapeAttr(set?.displayName || set?.name || "—")}</b></span>
-        <input type="search" class="flip-search" data-dg-set-search placeholder="Chercher une série..." value="${escapeAttr(dungeonUi.setQuery)}" autocomplete="off" />
-        <div class="dg-set-list">${setTiles || `<p class="flip-empty">Aucune série.</p>`}</div>
+      <div class="dg-field"><span>Série</span>
+        <button type="button" class="dg-set-current" data-dg-open-sets>
+          <span class="set-mark">${set?.logo || set?.symbol ? `<img src="${escapeAttr(set.logo || set.symbol)}" alt="" />` : escapeAttr((set?.id || "").slice(0, 3).toUpperCase())}</span>
+          <span class="set-copy"><strong>${escapeAttr(set?.displayName || set?.name || "Choisir une série")}</strong><small>${set ? `${ownedInSet(set.id)}/${set.cards} obtenues • ${boosterPriceLabel(set)} le booster` : ""}</small></span>
+          <em>Changer</em>
+        </button>
       </div>
+      ${dungeonUi.picker ? `<div class="dg-set-modal" data-dg-close-sets>
+        <div class="dg-set-sheet">
+          <header><strong>Choisir une série</strong><button type="button" class="ghost-button" data-dg-close-sets>Fermer</button></header>
+          <input type="search" class="flip-search" data-dg-set-search placeholder="Chercher une série..." value="${escapeAttr(dungeonUi.setQuery)}" autocomplete="off" />
+          <div class="dg-set-list">${setTiles || `<p class="flip-empty">Aucune série.</p>`}</div>
+        </div>
+      </div>` : ""}
       <div class="dg-field"><span>Nombre de boosters</span>
         <div class="dg-chips">${DUNGEON_BOOSTER_CHOICES.map((n) => `<button type="button" class="${n === dungeonUi.boosters ? "active" : ""}" data-dg-boosters="${n}">${n}</button>`).join("")}</div>
       </div>
@@ -10310,6 +10338,7 @@ function renderDungeonSetup() {
       </div>
       <button type="button" class="flip-cta dg-go" data-dg-go ${team.length && state.coins >= cost ? "" : "disabled"}>${state.coins >= cost ? `Lancer • ${money(cost)} • ${dungeonUi.boosters + bonus} boosters • ${formatDungeonTime(ms)}` : `Il te faut ${money(cost)}`}</button>
       <div class="dg-field"><span>Équipe (${team.length}/${DUNGEON_TEAM_MAX}) • touche une carte pour l'ajouter ou la retirer</span>
+        <div class="dg-chips dg-team-tools"><button type="button" data-dg-smart>Remplissage intelligent</button><button type="button" data-dg-clear>Vider</button></div>
         <div class="dg-team dg-team-pick">${dungeonTeamThumbs(dungeonUi.team) || `<small>Aucune carte</small>`}</div>
       </div>
       <input type="search" class="flip-search" data-dg-search placeholder="Chercher une carte..." value="${escapeAttr(dungeonUi.query)}" autocomplete="off" />
@@ -10349,6 +10378,12 @@ function tickDungeons() {
   }
 }
 
+function renderDungeonsKeepScroll() {
+  const scroll = window.scrollY;
+  renderDungeons();
+  window.scrollTo(0, scroll);
+}
+
 function setupDungeons() {
   const body = document.getElementById("dungeonBody");
   if (!body) return;
@@ -10368,6 +10403,7 @@ function setupDungeons() {
     const pick = t.closest("[data-dg-pick]");
     if (pick) {
       const uid = pick.dataset.dgPick;
+      dungeonUi.auto = false;
       if (dungeonUi.team.includes(uid)) dungeonUi.team = dungeonUi.team.filter((entry) => entry !== uid);
       else if (dungeonUi.team.length < DUNGEON_TEAM_MAX) dungeonUi.team.push(uid);
       else showToast(`<strong>Équipe complète</strong><span>${DUNGEON_TEAM_MAX} cartes maximum.</span>`);
@@ -10376,16 +10412,36 @@ function setupDungeons() {
       window.scrollTo(0, scroll);
       return;
     }
+    if (t.closest("[data-dg-open-sets]")) {
+      dungeonUi.picker = true;
+      renderDungeonsKeepScroll();
+      body.querySelector(".dg-set-list .active")?.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (t.closest("[data-dg-close-sets]") && !t.closest(".dg-set-sheet") || t.closest(".dg-set-sheet [data-dg-close-sets]")) {
+      dungeonUi.picker = false;
+      return renderDungeonsKeepScroll();
+    }
+    if (t.closest("[data-dg-smart]")) {
+      dungeonUi.auto = true;
+      dungeonUi.team = dungeonSmartTeam(collectionById(dungeonUi.setId));
+      return renderDungeonsKeepScroll();
+    }
+    if (t.closest("[data-dg-clear]")) {
+      dungeonUi.auto = false;
+      dungeonUi.team = [];
+      return renderDungeonsKeepScroll();
+    }
     if (t.closest("[data-dg-go]")) return startDungeon();
     if (t.closest("[data-dg-buy]")) return buyDungeonSlot();
     if (t.closest("[data-dg-collect-all]")) return collectAllDungeons();
     const pickSet = t.closest("[data-dg-set]");
     if (pickSet) {
       dungeonUi.setId = pickSet.dataset.dgSet;
-      const scroll = window.scrollY;
-      renderDungeons();
-      window.scrollTo(0, scroll);
-      return;
+      dungeonUi.picker = false;
+      dungeonUi.setQuery = "";
+      if (dungeonUi.auto) dungeonUi.team = dungeonSmartTeam(collectionById(dungeonUi.setId));
+      return renderDungeonsKeepScroll();
     }
     const collect = t.closest("[data-dg-collect]");
     if (collect) return collectDungeon(Number(collect.dataset.dgCollect));
@@ -10412,6 +10468,12 @@ function setupDungeons() {
       fresh.innerHTML = renderDungeonSetup();
       if (grid) grid.innerHTML = fresh.querySelector(".dg-grid")?.innerHTML || "";
     }, 180);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && dungeonUi.picker) {
+      dungeonUi.picker = false;
+      renderDungeonsKeepScroll();
+    }
   });
   window.setInterval(tickDungeons, 1000);
 }
