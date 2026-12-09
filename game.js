@@ -5043,6 +5043,7 @@ function packXp(pack) {
 const CASINO_XP_MIN_BET = 10;
 function casinoXp(mult, bet, anchor = null) {
   if (!(mult > 0) || !(bet >= CASINO_XP_MIN_BET)) return 0;
+  logCasinoEffect("xp", mult, bet);
   const xp = Math.max(1, Math.round(6 * Math.log2(1 + Math.min(mult, 1000)) * xpMultipliers() / XP_GAIN_MULTIPLIER));
   addXp(xp);
   xpBurst(xp, anchor);
@@ -6469,7 +6470,23 @@ state.casinoGame = "blackjack";
 state.bj = { shoe: [], player: [], dealer: [], bet: 0, phase: "idle", result: "", payout: 0 };
 state.crash = { running: false, start: 0, point: 1, bet: 0, auto: 0, cashedAt: 0, history: [], raf: 0, current: 1 };
 
+// Pendant une action du serveur, les mises viennent de la demande (pas du champ a l'ecran).
+let forcedBets = null;
+// Mouvements d'argent du casino, notes cote serveur pour que le client les rejoue (jeux a info cachee).
+let casinoEffects = null;
+function logCasinoEffect(...effect) {
+  if (casinoEffects) casinoEffects.push(effect);
+}
+
+function casinoDebit(amount) {
+  state.coins = Math.round((state.coins - amount) * 100) / 100;
+  queueCoinBurst(-amount);
+  logCasinoEffect("debit", amount);
+  flushSave();
+}
+
 function readBet(inputId) {
+  if (forcedBets && Object.prototype.hasOwnProperty.call(forcedBets, inputId)) return forcedBets[inputId];
   const input = document.getElementById(inputId);
   const value = Math.round((Number(String(input?.value || "").replace(",", ".")) || 0) * 100) / 100;
   return value;
@@ -6499,14 +6516,13 @@ function takeBet(inputId) {
     showToast("<strong>Pas assez d'argent</strong><span>Baisse ta mise.</span>");
     return 0;
   }
-  state.coins = Math.round((state.coins - bet) * 100) / 100;
-  queueCoinBurst(-bet);
-  flushSave();
+  casinoDebit(bet);
   return bet;
 }
 
 function payCasino(amount) {
   if (amount <= 0) return;
+  logCasinoEffect("pay", amount);
   addCoins(amount);
   renderPlayer();
   saveGame();
@@ -6639,10 +6655,8 @@ function bjHit() {
 function bjDouble() {
   const bj = state.bj;
   if (bj.phase !== "player" || bj.player.length !== 2 || state.coins < bj.bet) return;
-  state.coins = Math.round((state.coins - bj.bet) * 100) / 100;
-  queueCoinBurst(-bj.bet);
+  casinoDebit(bj.bet);
   bj.bet *= 2;
-  flushSave();
   bj.player.push({ ...bjDraw(), fresh: true });
   const total = bjTotal(bj.player).total;
   if (total > 21) return bjFinish("lose", 0, `Tu dépasses 21 (${total})`);
@@ -6717,7 +6731,7 @@ function randomCrashPointFair() {
 const crashMp = { data: { round: null, history: [] }, offset: 0, raf: 0, busy: false, lastFetch: Date.now(), myRound: "" };
 
 function crashServerNow() {
-  return Date.now();
+  return Date.now() + (SIM ? 0 : server.clockOffset || 0);
 }
 
 function crashPaidSet() {
@@ -6737,6 +6751,7 @@ function refreshCrash() {
 function crashCreditAuto() {}
 
 function crashStart() {
+  if (SIM) crashSettle();
   const round = crashMp.data.round;
   if (round?.phase === "running") return;
   const bet = takeBet("crashBet");
@@ -6777,6 +6792,15 @@ function crashEnd(round, crashed, final) {
 function crashSettle() {
   const round = crashMp.data.round;
   if (!round || round.phase !== "running") return false;
+  // Navigateur: le point de crash est un secret du serveur. Encaissement auto = on demande au serveur;
+  // le crash lui-meme est annonce par crashPeek.
+  if (!SIM) {
+    const mine = round.bets[0];
+    const multiplier = crashMultiplierAt(crashServerNow() - round.startAt);
+    if (mine?.auto && !mine.cashedAt && multiplier >= mine.auto && !crashMp.busy) crashCashOut();
+    crashPeekSoon();
+    return false;
+  }
   const mine = round.bets[0];
   const multiplier = crashMultiplierAt(Date.now() - round.startAt);
   if (mine.auto && !mine.cashedAt && multiplier >= mine.auto && mine.auto < round.point) {
@@ -6791,10 +6815,23 @@ function crashSettle() {
   return false;
 }
 
+function refreshCrashView() {
+  if (activeView() === "casino" && state.casinoGame === "crash") {
+    renderCrash();
+    crashLoop();
+  }
+}
+
 function crashCashOut() {
   const round = crashMp.data.round;
   const mine = round?.bets?.[0];
   if (!round || round.phase !== "running" || !mine || mine.cashedAt) return;
+  if (!SIM) {
+    if (crashMp.busy) return;
+    crashMp.busy = true;
+    serverCall("crashCashOut").finally(() => { crashMp.busy = false; refreshCrashView(); });
+    return;
+  }
   if (crashSettle()) return;
   const multiplier = crashMultiplierAt(Date.now() - round.startAt);
   crashPay(round, mine, multiplier);
@@ -7123,7 +7160,7 @@ async function slotSpin() {
     slotUi.auto -= 1;
     if (slotUi.auto > 0 && activeView() === "casino" && state.casinoGame === "slots") {
       renderSlots();
-      window.setTimeout(slotSpin, result.win > 0 ? 700 : 250);
+      window.setTimeout(() => (SIM ? null : serverSlotSpin()), result.win > 0 ? 700 : 250);
       return;
     }
     slotUi.auto = 0;
@@ -7322,31 +7359,38 @@ function setupCasino() {
     const adjust = event.target.closest("[data-bet-adjust]");
     if (adjust) return adjustBet(adjust.dataset.betTarget, adjust.dataset.betAdjust);
     const id = event.target.closest("button")?.id;
-    if (id === "bjDeal") bjDeal();
-    if (id === "bjHit") bjHit();
-    if (id === "bjStand") bjStand();
-    if (id === "bjDouble") bjDouble();
+    if (id === "bjDeal" && casinoBetOk("bjBet")) serverCall("bjDeal", [readBet("bjBet")]);
+    if (id === "bjHit" && state.bj.phase === "player") serverCall("bjHit");
+    if (id === "bjStand" && state.bj.phase === "player") serverCall("bjStand");
+    if (id === "bjDouble" && state.bj.phase === "player" && state.bj.player.length === 2 && state.coins >= state.bj.bet) serverCall("bjDouble");
     if (id === "slotSpin" || id === "slotLever") {
       const lever = document.getElementById("slotLever");
       lever?.classList.remove("is-pulled");
       void lever?.offsetWidth;
       lever?.classList.add("is-pulled");
-      slotSpin();
+      serverSlotSpin();
     }
     if (id === "slotAuto") {
       if (slotUi.auto) slotUi.auto = 0;
       else {
         slotUi.auto = 10;
-        if (!slotUi.spinning) slotSpin();
+        if (!slotUi.spinning) serverSlotSpin();
       }
       renderSlots();
     }
-    if (id === "captureThrow") captureThrow();
-    if (id === "captureCash") captureCashOut();
+    if (id === "captureThrow" && !captureUi.busy && !server.pending && (captureUi.state === "playing" || casinoBetOk("captureBet"))) {
+      serverCall("captureThrow", [captureUi.state === "playing" ? captureUi.bet : readBet("captureBet")]);
+    }
+    if (id === "captureCash" && !captureUi.busy && !server.pending && captureUi.state === "playing" && captureUi.step >= 1) serverCall("captureCashOut");
     if (id === "crashButton") {
       const round = crashMp.data?.round;
       if (round?.phase === "running") crashCashOut();
-      else crashStart();
+      else if (!crashMp.busy && casinoBetOk("crashBet")) {
+        crashMp.busy = true;
+        const auto = readBet("crashAuto");
+        renderCrash();
+        serverCall("crashStart", [readBet("crashBet"), auto >= 1.01 ? auto : 0]).finally(() => { crashMp.busy = false; refreshCrashView(); });
+      }
     }
   });
   window.addEventListener("resize", () => {
@@ -11690,7 +11734,7 @@ setupDuels();
 const GAME_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
   ? "https://tcg-evolutions.vercel.app/api/game"
   : "/api/game";
-const server = { queue: Promise.resolve(), pending: 0, expectedDigest: "", checkTimer: null, gate: null, resyncs: [] };
+const server = { queue: Promise.resolve(), pending: 0, expectedDigest: "", checkTimer: null, gate: null, resyncs: [], clockOffset: 0, casinoAnimating: false };
 
 async function gameRequest(action, body) {
   const headers = {};
@@ -11753,6 +11797,8 @@ function storeServerSave(data) {
   else window.localStorage.removeItem(SAVE_KEY);
   if (data.player?.id) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(data.player));
   server.expectedDigest = data.digest || "";
+  if (Number(data.now)) server.clockOffset = Number(data.now) - Date.now();
+  if (data.casino) casinoStateImport(data.casino);
 }
 
 // Lance une action sur le serveur puis la rejoue localement avec les memes tirages et la meme heure.
@@ -11772,6 +11818,13 @@ function serverCall(name, args = []) {
     if (!response.ok) {
       showToast(`<strong>Refusé par le serveur</strong><span>${escapeAttr(response.reason || "Action refusée.")}</span>`);
       requestResync();
+      return response;
+    }
+    if (Number(response.now)) server.clockOffset = Number(response.now) - Date.now();
+    if (response.hidden) {
+      server.expectedDigest = response.digest || server.expectedDigest;
+      await applyHiddenCasino(name, response);
+      scheduleDigestCheck();
       return response;
     }
     const go = prepareServerCall(name, args, ui);
@@ -11802,7 +11855,7 @@ function serverCall(name, args = []) {
 }
 
 function clientBusy() {
-  return server.pending > 0 || state.revealPack.length > 0 || state.summaryMode || state.walkoutPlaying || state.upgradeAnimating || state.packOpeningBusy;
+  return server.pending > 0 || server.casinoAnimating || captureUi.busy || slotUi.spinning || state.revealPack.length > 0 || state.summaryMode || state.walkoutPlaying || state.upgradeAnimating || state.packOpeningBusy;
 }
 
 // Quand tout est calme: l'empreinte locale doit etre celle du serveur, sinon on recharge l'etat du serveur.
@@ -11866,8 +11919,19 @@ const SERVER_ARG = {
   bool: (value) => (typeof value === "boolean" ? value : undefined),
   times: (value) => (value === 1 || value === 10 ? value : undefined),
   countOrAll: (value) => (value === "all" || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 1e5) ? value : undefined),
-  uids: (value) => (Array.isArray(value) && value.length <= 400 && value.every((uid) => typeof uid === "string" && uid.length <= 80) ? value : undefined)
+  uids: (value) => (Array.isArray(value) && value.length <= 400 && value.every((uid) => typeof uid === "string" && uid.length <= 80) ? value : undefined),
+  bet: (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e9 ? Math.round(value * 100) / 100 : undefined)
 };
+
+// Execute une fonction du casino avec des mises imposees.
+async function withBets(bets, fn) {
+  forcedBets = bets;
+  try {
+    return await fn();
+  } finally {
+    forcedBets = null;
+  }
+}
 
 const SERVER_CALLS = {
   openBooster: {
@@ -11892,8 +11956,154 @@ const SERVER_CALLS = {
     args: [],
     ui: { upgradeSourceUids: "uids", upgradeTargetId: "str", upgradeRange: "str", upgradeFilter: "str", upgradeDupesOnly: "bool" },
     run: () => runUpgrade()
-  }
+  },
+  // Casino. Machine a sous et Capture: tirage au moment du coup, le client rejoue les tirages.
+  slotSpin: { args: ["bet"], run: (bet) => withBets({ slotBet: bet }, () => slotSpin()) },
+  captureThrow: { args: ["bet"], run: (bet) => withBets({ captureBet: bet }, () => captureThrow()) },
+  captureCashOut: { args: [], run: () => captureCashOut() },
+  // Blackjack et Crash: infos cachees (sabot, point de crash) -> le client ne recoit que ce qui est visible.
+  bjDeal: { args: ["bet"], hidden: true, run: (bet) => withBets({ bjBet: bet }, () => bjDeal()) },
+  bjHit: { args: [], hidden: true, run: () => bjHit() },
+  bjStand: { args: [], hidden: true, run: () => bjUntilSettled(bjStand) },
+  bjDouble: { args: [], hidden: true, run: () => bjUntilSettled(bjDouble) },
+  crashStart: { args: ["bet", "bet"], hidden: true, run: (bet, auto) => withBets({ crashBet: bet, crashAuto: auto }, () => crashStart()) },
+  crashCashOut: { args: [], hidden: true, run: () => crashCashOut() }
 };
+
+// Le croupier joue avec des minuteurs: on attend la fin de sa main.
+async function bjUntilSettled(action) {
+  action();
+  for (let guard = 0; state.bj.phase === "dealer" && guard < 100; guard += 1) await new Promise((resolve) => window.setTimeout(resolve, 200));
+}
+
+// Etat des parties de casino en cours (garde par le serveur entre deux actions).
+function casinoStateExport() {
+  return JSON.parse(JSON.stringify({
+    bj: state.bj,
+    crash: crashMp.data.round || null,
+    capture: { bet: captureUi.bet, step: captureUi.step, state: captureUi.state, lost: captureUi.lost }
+  }));
+}
+
+function casinoStateImport(saved) {
+  if (!saved || typeof saved !== "object") return;
+  if (saved.bj && Array.isArray(saved.bj.player)) state.bj = { shoe: [], ...saved.bj };
+  crashMp.data.round = saved.crash && typeof saved.crash === "object" ? saved.crash : null;
+  if (saved.capture) Object.assign(captureUi, saved.capture, { busy: false });
+}
+
+// Ce que le joueur a le droit de voir: pas le sabot, pas la carte cachee, pas le point de crash avant la fin.
+function casinoPublicView() {
+  const full = casinoStateExport();
+  const bj = full.bj ? { ...full.bj, shoe: [], dealer: (full.bj.dealer || []).map((card) => (card.hidden ? { hidden: true } : card)) } : null;
+  const crash = full.crash ? { ...full.crash } : null;
+  if (crash && crash.phase === "running") delete crash.point;
+  return { bj, crash, capture: full.capture };
+}
+
+// Client: verifie la mise avant de deranger le serveur (memes messages que le jeu).
+function casinoBetOk(inputId) {
+  const bet = readBet(inputId);
+  if (bet >= 0.1 && bet <= state.coins) return true;
+  takeBet(inputId);
+  return false;
+}
+
+function serverSlotSpin() {
+  if (slotUi.spinning || server.pending) return;
+  if (!casinoBetOk("slotBet")) {
+    slotUi.auto = 0;
+    renderSlots();
+    return;
+  }
+  serverCall("slotSpin", [readBet("slotBet")]);
+}
+
+// Client: rejoue les mouvements d'argent annonces par le serveur, puis affiche la partie.
+function applyCasinoEffects(effects, anchor) {
+  (Array.isArray(effects) ? effects : []).forEach(([kind, a, b]) => {
+    if (kind === "debit") {
+      state.coins = Math.round((state.coins - a) * 100) / 100;
+      queueCoinBurst(-a);
+    } else if (kind === "pay") {
+      payCasino(a);
+      coinBurst(a, anchor);
+    } else if (kind === "xp") {
+      casinoXp(a, b, anchor);
+    }
+  });
+  renderPlayer();
+  renderCasinoBalance();
+  saveGame();
+}
+
+async function applyHiddenCasino(name, response) {
+  const view = response.view || {};
+  if (name.startsWith("bj")) {
+    const anchor = document.querySelector(".bj-table");
+    const next = { shoe: [], ...view.bj };
+    if (name === "bjStand" || (name === "bjDouble" && next.phase === "done" && next.dealer.length > 2)) {
+      // Le croupier tire ses cartes une par une.
+      const dealer = next.dealer;
+      state.bj = { ...next, phase: "dealer", dealer: dealer.slice(0, 2).map((card) => ({ ...card, hidden: false })) };
+      server.casinoAnimating = true;
+      renderBlackjack();
+      for (let index = 2; index < dealer.length; index += 1) {
+        await wait(isLowPerf() ? 150 : 650);
+        state.bj.dealer.push({ ...dealer[index], fresh: true });
+        renderBlackjack();
+      }
+      await wait(isLowPerf() ? 150 : 500);
+      server.casinoAnimating = false;
+    }
+    state.bj = next;
+    applyCasinoEffects(response.effects, anchor);
+    renderBlackjack();
+    if (next.phase === "done" && (next.result === "blackjack" || next.result === "win")) {
+      anchor?.classList.remove("is-win");
+      void anchor?.offsetWidth;
+      anchor?.classList.add("is-win");
+    }
+    return;
+  }
+  if (name.startsWith("crash")) {
+    const round = view.crash;
+    const anchor = document.getElementById("crashButton");
+    applyCasinoEffects(response.effects, anchor);
+    if (name === "crashStart") {
+      crashMp.data.round = round;
+    } else if (round) {
+      const mine = round.bets?.[0];
+      if (round.phase === "ended") {
+        if (mine?.cashedAt) crashMarkPaid(round.id);
+        crashEnd(round, Boolean(round.crashed), round.final || round.point);
+        if (mine?.cashedAt && (activeView() !== "casino" || state.casinoGame !== "crash")) {
+          showToast(`<strong>Crash</strong><span>Encaissé à ${mine.cashedAt.toFixed(2).replace(".", ",")}x • +${creditMoney(Math.round(mine.bet * mine.cashedAt * 100) / 100)}</span>`, { kind: "income" });
+        }
+      }
+      crashMp.data.round = round;
+    }
+    if (activeView() === "casino" && state.casinoGame === "crash") renderCrash();
+  }
+}
+
+// Crash: le client demande regulierement au serveur si la fusee a explose (sans connaitre le point a l'avance).
+function crashPeekSoon() {
+  if (SIM || crashMp.peeking || Date.now() - (crashMp.lastPeek || 0) < 600) return;
+  const round = crashMp.data.round;
+  if (!round || round.phase !== "running" || round.point) return;
+  crashMp.peeking = true;
+  crashMp.lastPeek = Date.now();
+  gameRequest("crashPeek").then((data) => {
+    const current = crashMp.data.round;
+    if (!data?.crashed || !current || current.id !== data.id || current.phase !== "running") return;
+    current.point = data.point;
+    crashEnd(current, true, data.point);
+    if (activeView() === "casino" && state.casinoGame === "crash") renderCrash();
+  }).catch(() => {}).finally(() => {
+    crashMp.peeking = false;
+  });
+}
 
 // Verifie et applique une demande; renvoie false si elle est invalide.
 function prepareServerCall(name, args, ui) {
@@ -11961,6 +12171,12 @@ if (SIM) {
     digest: (raw) => economyDigest(JSON.parse(raw)),
     currentDigest: () => economyDigest(JSON.parse(JSON.stringify(buildSaveObject()))),
     prepareCall: (name, args, ui) => prepareServerCall(name, args, ui),
+    isHidden: (name) => Boolean(Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) && SERVER_CALLS[name].hidden),
+    casinoExport: () => JSON.stringify(casinoStateExport()),
+    casinoImport: (raw) => casinoStateImport(raw ? JSON.parse(raw) : null),
+    casinoView: () => JSON.stringify(casinoPublicView()),
+    startEffects: () => { casinoEffects = []; },
+    takeEffects: () => { const out = JSON.stringify(casinoEffects || []); casinoEffects = null; return out; },
     profile: () => publicProfile(),
     player: () => ({ ...state.player }),
     freeze: (time) => { frozenNow = time; uidCounter = 0; },

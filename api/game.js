@@ -28,6 +28,7 @@ export default async function handler(req, res) {
     if (store.kind === "memory" && process.env.VERCEL_ENV === "production") throw new GameError("Base de données non configurée.", 503);
     const action = String(req.query?.action || "");
     if (req.method === "GET" && action === "state") return send(res, 200, await game.getState(bearer(req)));
+    if (req.method === "GET" && action === "crashPeek") return send(res, 200, await game.crashPeek(bearer(req)));
     if (req.method === "POST") {
       const input = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
       return send(res, 200, await game.act(bearer(req), action, input));
