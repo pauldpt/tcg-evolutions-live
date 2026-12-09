@@ -11307,7 +11307,8 @@ function accountExpired() {
   state.account = null;
   writeAccount();
   renderAccountChip();
-  showToast("<strong>Session expirée</strong><span>Reconnecte-toi pour continuer à sauvegarder en ligne.</span>");
+  showToast("<strong>Session expirée</strong><span>Reconnecte-toi pour continuer à jouer.</span>");
+  openAccountGate("login");
 }
 
 function openAccountModal(mode = "login") {
@@ -11319,8 +11320,19 @@ function openAccountModal(mode = "login") {
   window.setTimeout(() => modal.querySelector("input")?.focus(), 60);
 }
 
+// Compte obligatoire: sans compte connecte, la fenetre reste ouverte et bloque le jeu.
 function closeAccountModal() {
-  document.getElementById("accountModal")?.classList.add("hidden");
+  if (!state.account) return openAccountGate();
+  const modal = document.getElementById("accountModal");
+  modal?.classList.add("hidden");
+  modal?.classList.remove("is-gate");
+}
+
+function openAccountGate(mode) {
+  const modal = document.getElementById("accountModal");
+  if (!modal) return;
+  modal.classList.add("is-gate");
+  if (modal.classList.contains("hidden")) openAccountModal(mode || state.accountMode || "register");
 }
 
 function renderAccountModal(message = "") {
@@ -11345,6 +11357,7 @@ function renderAccountModal(message = "") {
   }
   const register = state.accountMode === "register";
   body.innerHTML = `
+    <p class="account-gate-note">Un compte est obligatoire pour jouer. Crée-le en 10 secondes : ta partie actuelle est gardée dessus.</p>
     <div class="account-switch" role="tablist">
       <button type="button" class="${register ? "" : "active"}" data-account-mode="login">Connexion</button>
       <button type="button" class="${register ? "active" : ""}" data-account-mode="register">Créer un compte</button>
@@ -11443,9 +11456,10 @@ async function initAccount() {
         state.account = null;
         writeAccount();
         renderAccountChip();
+        state.accountMode = "login";
         renderAccountModal();
         closeAccountModal();
-        showToast("<strong>Déconnecté</strong><span>Ta partie reste sur cet appareil.</span>");
+        showToast("<strong>Déconnecté</strong><span>Reconnecte-toi pour rejouer.</span>");
       }
     } catch (error) {
       renderAccountModal(error.message);
@@ -11461,7 +11475,7 @@ async function initAccount() {
       uploadAccountSave().catch(() => {});
     }
   });
-  if (!state.account) return;
+  if (!state.account) return openAccountGate("register");
   // Une partie plus recente existe sur le compte (autre appareil) ?
   try {
     const me = await accountRequest("me");
