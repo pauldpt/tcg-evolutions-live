@@ -8833,7 +8833,16 @@ function renderLoto() {
     ${history ? `<section class="loto-history"><span class="flip-kicker">Derniers gagnants</span><ul>${history}</ul></section>` : ""}`;
 }
 
+function updateLotoTab() {
+  const tab = document.querySelector('.tab-button[data-view="loto"]');
+  if (!tab) return;
+  const endsAt = loto.data?.loto?.endsAt;
+  const text = endsAt ? `Loto • ${formatEventClock(Math.max(0, endsAt - lotoNow()))}` : "Loto";
+  if (tab.textContent !== text) tab.textContent = text;
+}
+
 function tickLoto() {
+  updateLotoTab();
   if (activeView() !== "loto" || !loto.data || loto.spin) return;
   const node = document.querySelector("[data-loto-countdown]");
   const left = loto.data.loto.endsAt - lotoNow();
@@ -8858,6 +8867,11 @@ function setupLoto() {
   window.setInterval(() => {
     if (activeView() !== "loto" && !document.hidden) refreshLoto();
   }, 15000);
+  // Manche finie hors de l'onglet: on recupere vite la suivante pour que le minuteur de l'onglet reparte.
+  window.setInterval(() => {
+    const endsAt = loto.data?.loto?.endsAt;
+    if (activeView() !== "loto" && !document.hidden && endsAt && endsAt < lotoNow() - 1500 && !loto.busy) refreshLoto();
+  }, 3000);
   window.setTimeout(() => refreshLoto(), 4000);
   window.setInterval(tickLoto, 500);
 }
