@@ -64,7 +64,7 @@ const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
 const INCUBATOR_UNLOCK_GROWTH = 1.6;
-const SLEEVE_LEVEL_STEP = 0.5;
+const SLEEVE_LEVEL_STEP = 0.25; // v116: +0,25 par niveau (avant +0,5)
 const SLEEVE_UPGRADE_BASE_COST = 20;
 const OFFLINE_CAP_HOURS = 24;
 const INCOME_TICK_MS = 1000;
@@ -92,7 +92,7 @@ const ECONOMY_UPGRADES = [];
 // Labos de mutation: chacun s'ameliore separement, 10 min au niveau 1 -> 1 min au niveau 10.
 const LAB_LEVEL_MAX = 8; // niveau 1 = 10 min ... niveau 8 = 3 min (minimum)
 const BASE_SLEEVE_SLOTS = 20;
-const MAX_SLEEVE_LEVEL = 10;
+const MAX_SLEEVE_LEVEL = 50; // v116: max 50 (avant 10)
 // Toutes les series sont debloquees au niveau 75: le Prestige s'ouvre la (v61).
 const SETS_UNLOCK_MAX_LEVEL = 75;
 const MAX_LEVEL_BEFORE_PRESTIGE = SETS_UNLOCK_MAX_LEVEL;
@@ -5614,7 +5614,10 @@ function showOfflineReport() {
 
 function sleeveUpgradeCost(slot) {
   // Prix fixe: ne depend que du niveau de l'incubateur, jamais de la carte posee dedans.
-  return Math.round(SLEEVE_UPGRADE_BASE_COST * ((slot.level || 1) ** 1.6) * 100) / 100;
+  // v116: meme prix qu'avant jusqu'au niveau 20, puis +10 % de plus par niveau pour freiner l'inflation.
+  const level = slot.level || 1;
+  const late = level >= 20 ? 1.1 ** (level - 19) : 1;
+  return Math.round(SLEEVE_UPGRADE_BASE_COST * (level ** 1.6) * late * 100) / 100;
 }
 
 function levelGateCost() {
@@ -9439,9 +9442,9 @@ function mutationLabLevel(index) {
 function mutationDurationMs(index = 0, level = mutationLabLevel(index)) {
   return Math.round((11 - clamp(level, 1, LAB_LEVEL_MAX)) * 60 * 1000);
 }
-// 50x le prix de l'amelioration d'un incubateur au meme niveau (1 000 € -> ~33 600 €).
+// v116: 300 € -> ~6 750 € (avant 1 000 € -> ~22 500 €), independant des incubateurs.
 function mutationLabUpgradeCost(index) {
-  return Math.round(sleeveUpgradeCost({ level: mutationLabLevel(index) }) * 50);
+  return Math.round(SLEEVE_UPGRADE_BASE_COST * (mutationLabLevel(index) ** 1.6) * 15);
 }
 function upgradeMutationLab(index) {
   ensureMutationLabs();
@@ -9531,9 +9534,9 @@ function ensureMutationLabs() {
 }
 
 function mutationLabCost() {
-  // 2e labo ~3 300 €, puis courbe plus douce: 10e ~100 k€, 20e ~320 k€.
+  // v116: 2e labo 1 000 €, 10e ~30 k€, 20e ~96 k€ (avant 3 300 € / 100 k€ / 320 k€).
   const next = mutationLabCount() + 1;
-  return Math.round(10000 * (next - 1) ** 1.55 / 3 / 100) * 100;
+  return Math.round(10000 * (next - 1) ** 1.55 / 10 / 100) * 100;
 }
 
 function buyMutationLab() {
