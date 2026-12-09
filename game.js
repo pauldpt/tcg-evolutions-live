@@ -9894,9 +9894,9 @@ function renderEvents() {
         <div class="ev-clock" data-ev-clock>${formatEventClock(ev.end - now)}</div>
         <div class="ev-progress"><i data-ev-bar style="width:${((ev.end - now) / ev.type.ms * 100).toFixed(1)}%"></i></div>
       </section>`
-    : `<section class="ev-live" style="--ev-color:${next.type.color}">
+    : `<section class="ev-live" style="--ev-color:#9fb4ff">
         <span class="ev-kicker">Prochain événement</span>
-        <div class="ev-live-main"><span class="ev-icon">${next.type.icon}</span><div><h2>${next.type.label}</h2><p>Commence à ${formatEventHour(next.start)} pour ${Math.round(next.type.ms / 60000)} min.</p></div></div>
+        <div class="ev-live-main"><span class="ev-icon">❓</span><div><h2>Événement mystère</h2><p>Commence à ${formatEventHour(next.start)}. Surprise : tu sauras lequel au lancement !</p></div></div>
         <div class="ev-clock" data-ev-clock>${formatEventClock(next.start - now)}</div>
         <div class="ev-progress"><i data-ev-bar style="width:${((1 - (next.start - now) / EVENT_PERIOD_MS) * 100).toFixed(1)}%"></i></div>
       </section>`;
@@ -9904,12 +9904,12 @@ function renderEvents() {
     <section class="dg-hero">
       <span class="px-kicker">Événements</span>
       <h2>Événements aléatoires</h2>
-      <p>Toutes les 25 min, un événement se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
+      <p>Toutes les 25 min, un événement tiré au hasard se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
     </section>
     ${live}
     <section class="ev-block">
       <h3>À venir</h3>
-      <div class="ev-upcoming">${upcoming.map((e, i) => `<article style="--ev-color:${e.type.color}"><span class="ev-icon">${e.type.icon}</span><div><strong>${e.type.label}</strong><small>${formatEventHour(e.start)} • ${Math.round(e.type.ms / 60000)} min</small></div>${i === 0 ? `<b>dans <span data-ev-next>${formatEventClock(e.start - now)}</span></b>` : ""}</article>`).join("")}</div>
+      <div class="ev-upcoming">${upcoming.map((e, i) => `<article style="--ev-color:#9fb4ff"><span class="ev-icon">❓</span><div><strong>Événement mystère</strong><small>${formatEventHour(e.start)}</small></div>${i === 0 ? `<b>dans <span data-ev-next>${formatEventClock(e.start - now)}</span></b>` : ""}</article>`).join("")}</div>
     </section>
     <section class="ev-block">
       <h3>Les 5 événements</h3>
