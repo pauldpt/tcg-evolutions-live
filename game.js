@@ -1,4 +1,4 @@
-const DATA_URL = "app_data/booster-lite.json?v=20261209d";
+const DATA_URL = "app_data/booster-lite.json?v=20261209e";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
 const CLOUD_CONFIG_KEY = "tcg-evolutions-cloud-config";
@@ -8,6 +8,8 @@ const P2P_IMPORT_URL = "https://esm.run/@trystero-p2p/torrent@0.27.0";
 const P2P_APP_ID = "tcg-evolutions-live-trade-2026";
 const P2P_ROOM_ID = "public-trade-lobby-v1";
 const SAVE_VERSION = 5;
+// Saison 2 (v61): remise a zero de tous les joueurs. Une sauvegarde d'une saison precedente est mise de cote puis ignoree.
+const SAVE_SEASON = 2;
 const STARTING_CREDITS = 250;
 // Economie: un booster coute un peu moins que sa valeur marche moyenne,
 // mais la revente instantanee au shop ne rend que QUICK_SELL_RATE de la valeur.
@@ -57,10 +59,12 @@ const ECONOMY_UPGRADES = [
 const LAB_SPEED_MAX_LEVEL = 20;
 const BASE_SLEEVE_SLOTS = 20;
 const MAX_SLEEVE_LEVEL = 10;
-const MAX_LEVEL_BEFORE_PRESTIGE = 100;
+// Toutes les series sont debloquees au niveau 75: le Prestige s'ouvre la (v61).
+const SETS_UNLOCK_MAX_LEVEL = 75;
+const MAX_LEVEL_BEFORE_PRESTIGE = SETS_UNLOCK_MAX_LEVEL;
 const MAX_PRESTIGE = 100;
 const SLEEVE_GAIN_DIVISOR = 24;
-const PRESTIGE_REQUIRED_LEVEL = 100;
+const PRESTIGE_REQUIRED_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const ACHIEVEMENT_DEFINITIONS = [
   { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "500€" },
   { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "Booster x10" },
@@ -110,7 +114,7 @@ const ACHIEVEMENT_DEFINITIONS = [
   { id: "level_10", tier: "Niveaux", medal: "bronze", title: "Dresseur confirmé", description: "Atteindre le niveau 10", reward: "1 000€" },
   { id: "level_25", tier: "Niveaux", medal: "silver", title: "Champion d'arène", description: "Atteindre le niveau 25", reward: "5 000€" },
   { id: "level_50", tier: "Niveaux", medal: "gold", title: "Membre du Conseil 4", description: "Atteindre le niveau 50", reward: "25 000€" },
-  { id: "level_100", tier: "Niveaux", medal: "trophy", title: "Maître Pokémon", description: "Atteindre le niveau 100", reward: "100 000€" },
+  { id: "level_100", tier: "Niveaux", medal: "trophy", title: "Maître Pokémon", description: "Atteindre le niveau 75 (toutes les séries)", reward: "100 000€" },
   { id: "prestige_1", tier: "Prestige", medal: "silver", title: "Renaissance", description: "Faire un premier Prestige", reward: "10 000€" },
   { id: "prestige_3", tier: "Prestige", medal: "gold", title: "Phénix", description: "Atteindre le Prestige 3", reward: "50 000€" },
   { id: "prestige_5", tier: "Prestige", medal: "trophy", title: "Immortel", description: "Atteindre le Prestige 5", reward: "200 000€" },
@@ -132,7 +136,7 @@ const ACHIEVEMENT_DEFINITIONS = [
 // - < 1 => plus rare (hard mode)
 // - > 1 => plus généreux
 // Note: n'affecte pas l'ordre des raretés, uniquement la pondération dans chaque pool.
-const DROP_RATE_MULTIPLIER = 3;
+const DROP_RATE_MULTIPLIER = 1.5;
 const MIN_COLLECTION_IMAGE_COVERAGE = 0.5;
 const THUMB_IMAGE_SIZE = "low";
 const DETAIL_IMAGE_SIZE = "high";
@@ -4800,8 +4804,9 @@ function computeAdjustedDropWeight(card) {
   const score = effectiveRarityScore(card);
   const value = Math.max(0, cardValue(card));
   const rarityPenalty = Math.pow(0.94, score);
-  const pricePenalty = 1 / Math.pow(1 + value / 30, 0.18);
-  const trophyPenalty = value >= 1000 ? 0.65 : value >= 500 ? 0.8 : value >= 200 ? 0.9 : 1;
+  // v61: plus une carte vaut cher, plus elle est dure a sortir (les ☆ et vieilles holos etaient beaucoup trop faciles).
+  const pricePenalty = 1 / Math.pow(1 + value / 15, 0.5);
+  const trophyPenalty = value >= 1000 ? 0.35 : value >= 500 ? 0.5 : value >= 200 ? 0.7 : value >= 100 ? 0.85 : 1;
   const hitBoost = score >= 4 ? multiplier : 1;
   return base * hitBoost * rarityPenalty * pricePenalty * trophyPenalty;
 }
@@ -4868,7 +4873,7 @@ function unlockLevel(collection) {
   const index = indexes.get(collection?.id) ?? 0;
   // Series etalees du niveau 1 au niveau 75.
   const total = Math.max(2, state.data?.collections?.length || 2);
-  return Math.max(1, Math.min(75, 1 + Math.round(index / (total - 1) * 74)));
+  return Math.max(1, Math.min(SETS_UNLOCK_MAX_LEVEL, 1 + Math.round(index / (total - 1) * (SETS_UNLOCK_MAX_LEVEL - 1))));
 }
 
 function collectionById(setId) {
@@ -5583,7 +5588,7 @@ function achievementUnlocked(id, stats = achievementStats()) {
     case "level_10": return state.level >= 10;
     case "level_25": return state.level >= 25;
     case "level_50": return state.level >= 50;
-    case "level_100": return state.level >= 100;
+    case "level_100": return state.level >= SETS_UNLOCK_MAX_LEVEL;
     case "prestige_3": return state.prestige >= 3;
     case "prestige_5": return state.prestige >= 5;
     case "prestige_max": return state.prestige >= PRESTIGE_MAX;
@@ -5785,6 +5790,7 @@ function flushSave() {
   if (state.dormant || !state.data) return;
   const save = {
     version: SAVE_VERSION,
+    season: SAVE_SEASON,
     opened: state.opened,
     level: state.level,
     xp: state.xp,
@@ -5859,6 +5865,14 @@ function loadSave() {
     const raw = window.localStorage.getItem(SAVE_KEY) || window.localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return;
     const save = JSON.parse(raw);
+    if ((Number(save.season) || 1) < SAVE_SEASON) {
+      try { window.localStorage.setItem(`${SAVE_KEY}-season${Number(save.season) || 1}`, raw); } catch { /* stockage plein */ }
+      window.localStorage.removeItem(SAVE_KEY);
+      window.localStorage.removeItem(LEGACY_SAVE_KEY);
+      state.seasonReset = true;
+      window.setTimeout(() => showToast("<strong>Nouvelle saison</strong><span>Tout le monde repart de zéro : nouveaux taux de drop, Prestige au niveau 75.</span>", { kind: "income" }), 2500);
+      return;
+    }
     state.opened = save.opened || 0;
     state.level = Math.max(1, save.level || 1);
     state.xp = save.xp || 0;
@@ -8297,7 +8311,7 @@ function setupFavorites() {
   }, true);
 }
 
-/* ===================== Prestige (niv. 100) + Mutations ===================== */
+/* ===================== Prestige (niv. 75) + Mutations ===================== */
 // Chaque prestige remet le niveau a 1 et vide la collection, sauf N cartes choisies (N = numero du prestige),
 // et debloque 2 mutations. Quand toutes les mutations sont debloquees, plus de prestige possible.
 const MUTATIONS = [
@@ -8320,7 +8334,7 @@ const MUTATIONS = [
 ];
 const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, index]));
 const MUTATIONS_PER_PRESTIGE = 2;
-const PRESTIGE_LEVEL = 100;
+const PRESTIGE_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const PRESTIGE_MAX = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
 const MUTATION_LAB_MAX = 20;
 
@@ -8676,7 +8690,7 @@ function renderPrestigeView() {
         <p>${maxed ? "Toutes les mutations sont débloquées. Tu es au sommet." : "Recommence de zéro et deviens plus fort pour toujours."}</p>
         ${maxed ? "" : `<div class="px-level">
           <div class="px-level-bar"><i style="width:${levelPct}%"></i></div>
-          <span>${ready ? "Niveau 100 atteint" : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
+          <span>${ready ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
         </div>`}
       </div>
     </section>
@@ -9272,7 +9286,7 @@ async function uploadAccountSave({ force = false } = {}) {
   setAccountStatus("saving");
   try {
     const data = await accountPayload();
-    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force, profile: publicProfile() } });
+    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force, season: SAVE_SEASON, profile: publicProfile() } });
     state.account.syncedAt = result.savedAt;
     state.account.dirty = false;
     writeAccount();
@@ -9380,7 +9394,7 @@ function renderAdminPanel() {
       <button type="button" data-admin="max">Tout maxer</button>
       <button type="button" data-admin="money">+1 M €</button>
       <button type="button" data-admin="level">+10 niveaux</button>
-      <button type="button" data-admin="level100">Niveau 100</button>
+      <button type="button" data-admin="level100">Niveau ${MAX_LEVEL_BEFORE_PRESTIGE}</button>
       <button type="button" data-admin="prestige-">Prestige −1</button>
       <button type="button" data-admin="prestige+">Prestige +1</button>
       <button type="button" data-admin="cards">+108 cartes (mutées)</button>
