@@ -1,6 +1,16 @@
 // Code du jeu enferme dans une fonction: rien n'est accessible depuis la console du navigateur
 // (state, cooldown, ouverture des boosters...). Sur localhost seulement, un acces de debug pour les tests.
 (() => {
+// Anti-triche: le hasard et l'horloge du jeu sont copies des le chargement. Remplacer Math.random ou
+// Date.now depuis la console / une extension (pour forcer les drops ou sauter les cooldowns) n'a plus d'effet.
+const Math = Object.create(globalThis.Math);
+Math.random = globalThis.Math.random.bind(globalThis.Math);
+const nativeNow = globalThis.Date.now.bind(globalThis.Date);
+const Date = class extends globalThis.Date {
+  static now() {
+    return nativeNow();
+  }
+};
 const DATA_URL = "app_data/booster-lite.json?v=20261209f";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
@@ -5959,7 +5969,7 @@ function flushSave() {
     }))
   };
   try {
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    writeSignedSave(JSON.stringify({ ...save, signed: 1 }));
   } catch (error) {
     console.warn("Sauvegarde impossible", error);
   }
@@ -5975,11 +5985,50 @@ function queueCloudSync() {
   }, 450);
 }
 
+// Signature de la sauvegarde locale: modifier la sauvegarde a la main (argent, cartes...) la rend invalide.
+const SAVE_SIG_KEY = `${SAVE_KEY}-sig`;
+const SAVE_SIG_SALT = "tcg-ev:5f9c2e71:pika:b7d4";
+function saveSignature(raw) {
+  const text = SAVE_SIG_SALT + raw + SAVE_SIG_SALT.length;
+  let h1 = 0xdeadbeef ^ raw.length;
+  let h2 = 0x41c6ce57 ^ raw.length;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text.charCodeAt(i);
+    h1 = globalThis.Math.imul(h1 ^ ch, 2654435761);
+    h2 = globalThis.Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = globalThis.Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ globalThis.Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = globalThis.Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ globalThis.Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+}
+function writeSignedSave(raw) {
+  window.localStorage.setItem(SAVE_KEY, raw);
+  window.localStorage.setItem(SAVE_SIG_KEY, saveSignature(raw));
+}
+function saveLooksTampered(raw, save) {
+  const sig = window.localStorage.getItem(SAVE_SIG_KEY);
+  // Les sauvegardes d'avant la signature (sans "signed") sont acceptees une fois, puis signees.
+  if (!sig && !save.signed) return false;
+  return sig !== saveSignature(raw);
+}
+
 function loadSave() {
   try {
     const raw = window.localStorage.getItem(SAVE_KEY) || window.localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return;
     const save = JSON.parse(raw);
+    if (saveLooksTampered(raw, save)) {
+      try { window.localStorage.setItem(`${SAVE_KEY}-tampered-${Date.now()}`, raw); } catch { /* stockage plein */ }
+      window.localStorage.removeItem(SAVE_KEY);
+      window.localStorage.removeItem(SAVE_SIG_KEY);
+      state.saveTampered = true;
+      // Compte connecte: on recharge sa vraie partie depuis le serveur (jamais l'inverse).
+      window.setTimeout(() => {
+        if (state.account) downloadAccountSave().catch(() => {});
+      }, 1500);
+      window.setTimeout(() => showToast("<strong>Sauvegarde modifiée</strong><span>La sauvegarde de cet appareil a été modifiée à la main : elle est ignorée. Connecte-toi à ton compte pour récupérer ta vraie partie.</span>", { duration: 9000 }), 2500);
+      return;
+    }
     if ((Number(save.season) || 1) < requiredSeason()) {
       try { window.localStorage.setItem(`${SAVE_KEY}-season${Number(save.season) || 1}`, raw); } catch { /* stockage plein */ }
       window.localStorage.removeItem(SAVE_KEY);
@@ -9688,6 +9737,8 @@ function scheduleAccountSave(delay = ACCOUNT_SAVE_DELAY_MS) {
 
 async function uploadAccountSave({ force = false } = {}) {
   if (!state.account || state.dormant || state.accountUploading) return;
+  // Sauvegarde locale trafiquee: on n'ecrase pas la vraie partie du compte avec une partie vide.
+  if (state.saveTampered && !force) return;
   window.clearTimeout(state.accountSaveTimer);
   state.accountSaveTimer = null;
   state.accountUploading = true;
@@ -9729,7 +9780,7 @@ async function downloadAccountSave() {
       // ignore
     }
   }
-  if (decoded.save) window.localStorage.setItem(SAVE_KEY, decoded.save);
+  if (decoded.save) writeSignedSave(decoded.save);
   if (decoded.player?.id && decoded.player?.key) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(decoded.player));
   state.account.syncedAt = result.save.savedAt;
   state.account.dirty = false;
