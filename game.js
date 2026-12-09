@@ -714,8 +714,15 @@ function itemFinalValue(itemOrCard) {
   return Math.round(cardValue(card) * psa.multiplier * mutation * 100) / 100;
 }
 
+// Pendant une action du serveur (heure figee), les identifiants sont deterministes: heure + compteur,
+// identiques cote serveur et cote client. Sinon: heure + hasard visuel.
+let uidCounter = 0;
 function generateItemUid() {
-  return `item-${Date.now().toString(36)}-${gameRandom().toString(36).slice(2, 10)}`;
+  if (frozenNow != null) {
+    uidCounter += 1;
+    return `item-${Date.now().toString(36)}-s${uidCounter.toString(36)}`;
+  }
+  return `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function ensureInventoryItem(item, fallbackCard = null) {
@@ -771,9 +778,11 @@ function removeInventoryItem(entry, itemToRemove) {
 }
 
 function enrichPullItem(item) {
+  const psa = item.psa || rollPsaGrade().id;
   return {
     ...item,
-    psa: item.psa || rollPsaGrade().id
+    psa,
+    uid: item.uid || generateItemUid()
   };
 }
 
@@ -928,6 +937,7 @@ async function init() {
     return;
   }
   await setupTabGuard();
+  await connectServerGame();
   loadSave();
   state.selectedSet = pickDefaultCollection();
   renderInitialView();
@@ -5961,7 +5971,18 @@ function flushSave() {
   state.saveTimer = null;
   state.saveDelay = 0;
   if (state.dormant || !state.data) return;
-  const save = {
+  const save = buildSaveObject();
+  try {
+    writeSignedSave(JSON.stringify({ ...save, signed: 1 }));
+  } catch (error) {
+    console.warn("Sauvegarde impossible", error);
+  }
+  queueCloudSync();
+  scheduleAccountSave();
+}
+
+function buildSaveObject() {
+  return {
     version: SAVE_VERSION,
     season: requiredSeason(),
     boosterCooldownUntil: state.boosterCooldownUntil || 0,
@@ -6017,13 +6038,6 @@ function flushSave() {
       pack: record.pack.map((item) => ({ id: item.card.id, count: item.count }))
     }))
   };
-  try {
-    writeSignedSave(JSON.stringify({ ...save, signed: 1 }));
-  } catch (error) {
-    console.warn("Sauvegarde impossible", error);
-  }
-  queueCloudSync();
-  scheduleAccountSave();
 }
 
 function queueCloudSync() {
@@ -9775,6 +9789,8 @@ async function accountPayload() {
 }
 
 function scheduleAccountSave(delay = ACCOUNT_SAVE_DELAY_MS) {
+  // La partie est tenue par le serveur: plus d'envoi de sauvegarde depuis le navigateur.
+  if (!SIM) return;
   if (!state.account || state.dormant) return;
   state.account.dirty = true;
   writeAccount();
@@ -9786,6 +9802,7 @@ function scheduleAccountSave(delay = ACCOUNT_SAVE_DELAY_MS) {
 }
 
 async function uploadAccountSave({ force = false } = {}) {
+  if (!SIM) return;
   if (!state.account || state.dormant || state.accountUploading) return;
   // Sauvegarde locale trafiquee: on n'ecrase pas la vraie partie du compte avec une partie vide.
   if (state.saveTampered && !force) return;
@@ -9971,6 +9988,7 @@ function openAccountModal(mode = "login") {
 }
 
 function closeAccountModal() {
+  if (server.gate) return;
   document.getElementById("accountModal")?.classList.add("hidden");
 }
 
@@ -10000,11 +10018,11 @@ function renderAccountModal(message = "") {
       <button type="button" class="${register ? "" : "active"}" data-account-mode="login">Connexion</button>
       <button type="button" class="${register ? "active" : ""}" data-account-mode="register">Créer un compte</button>
     </div>
-    <form id="accountForm" class="account-form" autocomplete="on">
+    <form id="accountForm" class="account-form" autocomplete="on" method="post" action="#">
       <label>Pseudo<input name="name" type="text" minlength="3" maxlength="20" autocomplete="username" required placeholder="ex. Sacha_42" /></label>
       <label>Mot de passe<input name="password" type="password" minlength="6" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" required placeholder="6 caractères minimum" /></label>
       <button type="submit" class="primary-button">${register ? "Créer mon compte" : "Se connecter"}</button>
-      <p class="account-hint">${register ? "Ta partie actuelle sera enregistrée sur ce compte." : "Ta partie sauvegardée sur le compte sera chargée."}</p>
+      <p class="account-hint">${register ? "Un compte (gratuit) est nécessaire pour jouer : ta partie est gardée en sécurité sur le serveur." : "Connecte-toi pour retrouver ta partie."}</p>
       ${message ? `<p class="account-message">${escapeAttr(message)}</p>` : ""}
     </form>
   `;
@@ -10022,6 +10040,19 @@ async function submitAccountForm(form) {
     state.account = { name: result.name, token: result.token, syncedAt: 0, dirty: false };
     writeAccount();
     renderAccountChip();
+    // La partie est sur le serveur: on (re)demarre simplement le jeu avec ce compte.
+    if (server.gate) {
+      const open = server.gate;
+      server.gate = null;
+      closeAccountModal();
+      open();
+      return;
+    }
+    if (!SIM) {
+      state.dormant = true;
+      window.location.reload();
+      return;
+    }
     if (result.hasSave) {
       renderAccountChoice(result);
     } else {
@@ -10064,6 +10095,30 @@ function promptAccountConflict() {
 async function initAccount() {
   state.account = readAccount();
   renderAccountChip();
+  setupAccountUi();
+  // Partie tenue par le serveur: rien a comparer avec une sauvegarde de compte.
+  if (!SIM) return;
+  if (!state.account) return;
+  // Une partie plus recente existe sur le compte (autre appareil) ?
+  try {
+    const me = await accountRequest("me");
+    if (me.hasSave && me.savedAt > (state.account.syncedAt || 0) + 2000) {
+      if (!state.account.dirty) return downloadAccountSave();
+      openAccountModal();
+      renderAccountChoice({ name: me.name, savedAt: me.savedAt });
+    } else if (!me.hasSave || state.account.dirty) {
+      scheduleAccountSave(3000);
+    }
+    setAccountStatus("idle");
+  } catch (error) {
+    if (error.status === 401) accountExpired();
+  }
+}
+
+// Boutons et formulaire du compte (une seule fois, avant meme l'ecran de connexion obligatoire).
+function setupAccountUi() {
+  if (state.accountUiReady) return;
+  state.accountUiReady = true;
   document.getElementById("accountButton")?.addEventListener("click", () => openAccountModal(state.account ? "login" : "register"));
   document.getElementById("closeAccountModal")?.addEventListener("click", closeAccountModal);
   document.getElementById("accountModal")?.addEventListener("click", async (event) => {
@@ -10085,8 +10140,14 @@ async function initAccount() {
         closeAccountModal();
       }
       if (action === "logout") {
-        if (state.account.dirty) await uploadAccountSave().catch(() => {});
         await accountRequest("logout", { method: "POST", body: {} }).catch(() => {});
+        // La partie reste sur le serveur: on vide celle de cet appareil et on revient a l'ecran de connexion.
+        state.dormant = true;
+        state.account = null;
+        writeAccount();
+        [SAVE_KEY, SAVE_SIG_KEY, PLAYER_KEY].forEach((key) => window.localStorage.removeItem(key));
+        window.location.reload();
+        return;
         state.account = null;
         writeAccount();
         renderAccountChip();
@@ -10108,21 +10169,6 @@ async function initAccount() {
       uploadAccountSave().catch(() => {});
     }
   });
-  if (!state.account) return;
-  // Une partie plus recente existe sur le compte (autre appareil) ?
-  try {
-    const me = await accountRequest("me");
-    if (me.hasSave && me.savedAt > (state.account.syncedAt || 0) + 2000) {
-      if (!state.account.dirty) return downloadAccountSave();
-      openAccountModal();
-      renderAccountChoice({ name: me.name, savedAt: me.savedAt });
-    } else if (!me.hasSave || state.account.dirty) {
-      scheduleAccountSave(3000);
-    }
-    setAccountStatus("idle");
-  } catch (error) {
-    if (error.status === 401) accountExpired();
-  }
 }
 
 /* ===================== Hotel des ventes (facon WoW, serveur Vercel + Redis) ===================== */
@@ -11229,7 +11275,7 @@ ui.cardDuplicateFilter?.addEventListener("change", (event) => {
   renderBinder();
 });
 
-ui.sellFilteredDupes?.addEventListener("click", sellFilteredDuplicates);
+ui.sellFilteredDupes?.addEventListener("click", () => serverCall("sellFilteredDuplicates"));
 
 document.getElementById("upgradeDupesOnly")?.addEventListener("click", (event) => {
   state.upgradeDupesOnly = !state.upgradeDupesOnly;
@@ -11297,7 +11343,10 @@ ui.upgradeTargetGrid?.addEventListener("click", (event) => {
   renderUpgrade();
 });
 
-ui.upgradeButton?.addEventListener("click", runUpgrade);
+ui.upgradeButton?.addEventListener("click", () => {
+  if (state.upgradeAnimating || server.pending > 0) return;
+  serverCall("runUpgrade");
+});
 
 ui.economyUpgradeGrid?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-upgrade-economy]");
@@ -11525,7 +11574,7 @@ ui.cardModal?.addEventListener("click", (event) => {
   }
   const sellButton = event.target.closest("[data-sell-card]");
   if (sellButton) {
-    sellCard(sellButton.dataset.sellCard, sellButton.dataset.sellCount);
+    serverCall("sellCard", [sellButton.dataset.sellCard, sellButton.dataset.sellCount === "all" ? "all" : Number(sellButton.dataset.sellCount) || 1]);
     return;
   }
   const tradeButton = event.target.closest("[data-add-trade-card]");
@@ -11561,7 +11610,10 @@ ui.revealOverlay?.addEventListener("click", (event) => {
   }
   if (event.target.closest("[data-sell-summary]")) {
     event.stopPropagation();
-    sellSummaryPack();
+    if (state.summaryMode && state.lastPack.length) {
+      const uids = summarySaleItems(state.lastPack).map((item) => item.uid);
+      if (uids.length) serverCall("sellPackDuplicates", [uids]);
+    }
     return;
   }
   revealNextFullScreen({ fromButton: Boolean(event.target.closest(".ps-next")) });
@@ -11600,11 +11652,11 @@ ui.minesGrid?.addEventListener("click", (event) => {
   openMine(Number(button.dataset.mine));
 });
 
-ui.openPack.addEventListener("click", () => openBooster(1).catch((error) => {
+ui.openPack.addEventListener("click", () => serverOpenBooster(1).catch((error) => {
   console.error(error);
 }));
 
-ui.openTen.addEventListener("click", () => openBooster(10).catch((error) => {
+ui.openTen.addEventListener("click", () => serverOpenBooster(10).catch((error) => {
   console.error(error);
 }));
 
@@ -11631,6 +11683,266 @@ setupFlip();
 setupLoto();
 setupDuels();
 
+
+/* ===================== Client: la partie est tenue par le serveur ===================== */
+// Au demarrage: compte obligatoire, puis on recupere l'etat du serveur (il fait foi).
+// Chaque action passe par serverCall: le serveur la joue, renvoie ses tirages, le client la rejoue a l'identique.
+const GAME_API = /github\.io$/i.test(window.location.hostname) || window.location.protocol === "file:"
+  ? "https://tcg-evolutions.vercel.app/api/game"
+  : "/api/game";
+const server = { queue: Promise.resolve(), pending: 0, expectedDigest: "", checkTimer: null, gate: null, resyncs: [] };
+
+async function gameRequest(action, body) {
+  const headers = {};
+  if (state.account?.token) headers.Authorization = `Bearer ${state.account.token}`;
+  if (body) headers["Content-Type"] = "application/json";
+  let response;
+  try {
+    response = await fetch(`${GAME_API}?action=${action}`, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  } catch {
+    const failure = new Error("Serveur injoignable, vérifie ta connexion.");
+    failure.network = true;
+    throw failure;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const failure = new Error(data.error || `Erreur ${response.status}`);
+    failure.status = response.status;
+    throw failure;
+  }
+  return data;
+}
+
+// Ecran bloquant tant qu'on n'est pas connecte a un compte.
+function requireAccount() {
+  if (state.account) return Promise.resolve();
+  return new Promise((resolve) => {
+    server.gate = resolve;
+    ui.loading?.classList.add("hidden");
+    openAccountModal("register");
+  });
+}
+
+async function connectServerGame() {
+  // Securite: si un formulaire est parti "a l'ancienne", on retire pseudo/mot de passe de l'adresse.
+  if (/[?&](name|password)=/.test(window.location.search)) window.history.replaceState(null, "", window.location.pathname);
+  setupAccountUi();
+  state.account = readAccount();
+  for (;;) {
+    await requireAccount();
+    try {
+      ui.loading.textContent = "Connexion au serveur...";
+      ui.loading.classList.remove("hidden");
+      const data = await gameRequest("state");
+      storeServerSave(data);
+      return;
+    } catch (error) {
+      if (error.status === 401) {
+        state.account = null;
+        writeAccount();
+        continue;
+      }
+      ui.loading.textContent = `${error.message} Nouvel essai dans 5 s...`;
+      await wait(5000);
+    }
+  }
+}
+
+function storeServerSave(data) {
+  if (data.save) writeSignedSave(data.save);
+  else window.localStorage.removeItem(SAVE_KEY);
+  if (data.player?.id) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(data.player));
+  server.expectedDigest = data.digest || "";
+}
+
+// Lance une action sur le serveur puis la rejoue localement avec les memes tirages et la meme heure.
+function serverCall(name, args = []) {
+  server.pending += 1;
+  const run = async () => {
+    const ui = JSON.parse(JSON.stringify(serverCallUi(name)));
+    let response;
+    try {
+      response = await gameRequest("call", { fn: name, args, ui });
+    } catch (error) {
+      if (error.status === 401) accountExpired();
+      showToast(`<strong>Action impossible</strong><span>${escapeAttr(error.message)}</span>`);
+      requestResync();
+      return { ok: false };
+    }
+    if (!response.ok) {
+      showToast(`<strong>Refusé par le serveur</strong><span>${escapeAttr(response.reason || "Action refusée.")}</span>`);
+      requestResync();
+      return response;
+    }
+    const go = prepareServerCall(name, args, ui);
+    const rolls = Array.isArray(response.rolls) ? response.rolls.slice() : [];
+    rngTap = () => (rolls.length ? rolls.shift() : Math.random());
+    frozenNow = Number(response.now) || null;
+    uidCounter = 0;
+    let promise;
+    try {
+      promise = go ? go() : null;
+    } finally {
+      frozenNow = null;
+    }
+    server.expectedDigest = response.digest || server.expectedDigest;
+    try {
+      await promise;
+    } finally {
+      rngTap = null;
+    }
+    scheduleDigestCheck();
+    return response;
+  };
+  const next = server.queue.then(run, run).finally(() => {
+    server.pending = Math.max(0, server.pending - 1);
+  });
+  server.queue = next.catch(() => null);
+  return next;
+}
+
+function clientBusy() {
+  return server.pending > 0 || state.revealPack.length > 0 || state.summaryMode || state.walkoutPlaying || state.upgradeAnimating || state.packOpeningBusy;
+}
+
+// Quand tout est calme: l'empreinte locale doit etre celle du serveur, sinon on recharge l'etat du serveur.
+function scheduleDigestCheck(delay = 700) {
+  if (SIM || !server.expectedDigest) return;
+  window.clearTimeout(server.checkTimer);
+  server.checkTimer = window.setTimeout(() => {
+    if (clientBusy()) return scheduleDigestCheck(1000);
+    const local = economyDigest(JSON.parse(JSON.stringify(buildSaveObject())));
+    if (local !== server.expectedDigest) {
+      console.warn("[serveur] etat local different du serveur, resynchronisation");
+      requestResync();
+    }
+  }, delay);
+}
+
+function requestResync() {
+  if (SIM) return;
+  const now = Date.now();
+  server.resyncs = server.resyncs.filter((at) => now - at < 60000);
+  if (server.resyncs.length >= 3) {
+    showToast("<strong>Synchronisation</strong><span>Le jeu et le serveur ne sont pas d'accord. Recharge la page si ça continue.</span>", { duration: 7000 });
+    return;
+  }
+  server.resyncs.push(now);
+  const attempt = async () => {
+    if (clientBusy()) return window.setTimeout(attempt, 1000);
+    try {
+      const data = await gameRequest("state");
+      state.dormant = true;
+      storeServerSave(data);
+      window.location.reload();
+    } catch (error) {
+      if (error.status === 401) accountExpired();
+    }
+  };
+  window.setTimeout(attempt, 300);
+}
+
+// Ouvrir un booster: petites verifications locales (pour ne pas deranger le serveur pour rien), puis le serveur.
+function serverOpenBooster(times) {
+  if (state.revealPack.length || state.summaryMode) {
+    revealNextFullScreen();
+    return Promise.resolve();
+  }
+  if (server.pending > 0 || state.packOpeningBusy) return Promise.resolve();
+  const set = state.selectedSet;
+  if (!set || unlockLevel(set) > state.level) return Promise.resolve();
+  const waitMs = (state.boosterCooldownUntil || 0) - Date.now();
+  if (waitMs > 0) return openBooster(times);
+  if (state.coins < effectiveBoosterCost(set, times)) return openBooster(times);
+  return serverCall("openBooster", [set.id, times]);
+}
+
+/* ===================== Actions jouees par le serveur ===================== */
+// Liste blanche: seules ces fonctions peuvent etre lancees par le serveur, avec des parametres verifies.
+// "ui" = reglages d'ecran dont l'action a besoin (filtres, selection de l'upgrade...), verifies aussi.
+const SERVER_ARG = {
+  str: (value) => (typeof value === "string" && value.length <= 120 ? value : undefined),
+  int: (value) => (Number.isInteger(value) && value >= 0 && value <= 1e6 ? value : undefined),
+  bool: (value) => (typeof value === "boolean" ? value : undefined),
+  times: (value) => (value === 1 || value === 10 ? value : undefined),
+  countOrAll: (value) => (value === "all" || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 1e5) ? value : undefined),
+  uids: (value) => (Array.isArray(value) && value.length <= 400 && value.every((uid) => typeof uid === "string" && uid.length <= 80) ? value : undefined)
+};
+
+const SERVER_CALLS = {
+  openBooster: {
+    args: ["str", "times"],
+    run: async (setId, times) => {
+      const set = collectionById(setId);
+      if (!set) return;
+      state.selectedSet = set;
+      await openBooster(times);
+      // Cote serveur, tout le booster est range tout de suite (le client le revele a son rythme).
+      if (SIM) closeRevealOverlay();
+    }
+  },
+  sellCard: { args: ["str", "countOrAll"], run: (cardId, amount) => sellCard(cardId, amount) },
+  sellFilteredDuplicates: {
+    args: [],
+    ui: { cardFilter: "str", cardTypeFilter: "str", cardRarityFilter: "str", cardDuplicateFilter: "str" },
+    run: () => sellFilteredDuplicates()
+  },
+  sellPackDuplicates: { args: ["uids"], run: (uids) => sellPackDuplicates(uids) },
+  runUpgrade: {
+    args: [],
+    ui: { upgradeSourceUids: "uids", upgradeTargetId: "str", upgradeRange: "str", upgradeFilter: "str", upgradeDupesOnly: "bool" },
+    run: () => runUpgrade()
+  }
+};
+
+// Verifie et applique une demande; renvoie false si elle est invalide.
+function prepareServerCall(name, args, ui) {
+  const call = Object.prototype.hasOwnProperty.call(SERVER_CALLS, name) ? SERVER_CALLS[name] : null;
+  if (!call || !Array.isArray(args) || args.length !== call.args.length) return null;
+  const cleanArgs = call.args.map((type, index) => SERVER_ARG[type](args[index]));
+  if (cleanArgs.some((value) => value === undefined)) return null;
+  Object.entries(call.ui || {}).forEach(([field, type]) => {
+    const value = SERVER_ARG[type](ui?.[field]);
+    if (value !== undefined) state[field] = value;
+  });
+  return () => call.run(...cleanArgs);
+}
+
+function serverCallUi(name) {
+  const call = SERVER_CALLS[name];
+  return Object.fromEntries(Object.keys(call?.ui || {}).map((field) => [field, state[field]]));
+}
+
+// Vente des doublons du resume d'un booster: le client choisit les exemplaires (summarySaleItems),
+// le serveur vend exactement ceux-la s'ils sont encore la, pas bloques, et jamais le dernier exemplaire.
+function sellPackDuplicates(uids) {
+  const locked = lockedItemUids();
+  const wanted = new Set(uids);
+  let total = 0;
+  state.binder.forEach((entry) => {
+    const sale = (entry.items || []).filter((item) => wanted.has(item.uid) && !locked.has(item.uid));
+    const keep = entry.count - sale.length;
+    const sellable = keep >= 1 ? sale : sale.slice(0, Math.max(0, entry.count - 1));
+    sellable.forEach((item) => {
+      const value = quickSellValue({ ...item, card: entry.card });
+      if (removeItemsByUid(state.binder.get(entry.card.id), new Set([item.uid]))) total += value;
+    });
+  });
+  if (total <= 0) return 0;
+  addCoins(total);
+  (state.lastPack || []).forEach((item) => {
+    if (wanted.has(item.uid) && !state.binder.get(item.card.id)?.items?.some((owned) => owned.uid === item.uid)) item.autoSold = true;
+  });
+  const button = ui.revealStage?.querySelector("[data-sell-summary]");
+  if (button) {
+    button.textContent = `Vendu • +${money(total)}`;
+    button.disabled = true;
+  }
+  renderPlayer();
+  refreshHeavyViews();
+  return total;
+}
+
 const initPromise = init().catch((error) => {
   console.error(error);
   ui.loading.textContent = "Erreur: données non chargées.";
@@ -11647,9 +11959,11 @@ if (SIM) {
     input: null,
     setTap: (fn) => { rngTap = fn; },
     digest: (raw) => economyDigest(JSON.parse(raw)),
+    currentDigest: () => economyDigest(JSON.parse(JSON.stringify(buildSaveObject()))),
+    prepareCall: (name, args, ui) => prepareServerCall(name, args, ui),
     profile: () => publicProfile(),
     player: () => ({ ...state.player }),
-    freeze: (time) => { frozenNow = time; },
+    freeze: (time) => { frozenNow = time; uidCounter = 0; },
     exportSave: () => {
       flushSave();
       return window.localStorage.getItem(SAVE_KEY);
