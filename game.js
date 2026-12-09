@@ -9836,8 +9836,15 @@ async function downloadAccountSave() {
       writeSignedSave(decoded.save);
     } catch {
       // Toujours trop gros avec la copie: on la jette aussi, la partie du compte passe avant.
-      pruneSaveCopies();
-      writeSignedSave(decoded.save);
+      try {
+        pruneSaveCopies();
+        writeSignedSave(decoded.save);
+      } catch {
+        // Rien a faire: on ne laisse pas le jeu fige, on explique.
+        state.dormant = false;
+        if (previous) try { writeSignedSave(previous); } catch { /* ignore */ }
+        throw new Error("Le stockage de ce navigateur est plein : impossible de charger la partie. Vide les données du site (paramètres du navigateur) puis reconnecte-toi.");
+      }
     }
   }
   if (decoded.player?.id && decoded.player?.key) window.localStorage.setItem(PLAYER_KEY, JSON.stringify(decoded.player));
@@ -10086,7 +10093,11 @@ async function initAccount() {
     const action = event.target.closest("[data-account-action]")?.dataset.accountAction;
     if (!action) return;
     try {
-      if (action === "load") await downloadAccountSave();
+      if (action === "load") {
+        const loadButton = event.target.closest("[data-account-action]");
+        if (loadButton) { loadButton.disabled = true; loadButton.textContent = "Chargement de la partie..."; }
+        await downloadAccountSave();
+      }
       if (action === "overwrite") {
         flushSave();
         await uploadAccountSave({ force: true });
