@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import handler from "../api/ah.js";
 import accountHandler from "../api/account.js";
 import flipHandler from "../api/flip.js";
+import gameHandler from "../api/game.js";
 import { createStore } from "../lib/store.js";
 import { createAccounts } from "../lib/accounts.js";
 
@@ -20,7 +21,7 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  if (url.pathname === "/api/ah" || url.pathname === "/api/account" || url.pathname === "/api/flip") {
+  if (url.pathname === "/api/ah" || url.pathname === "/api/account" || url.pathname === "/api/flip" || url.pathname === "/api/game") {
     let body = "";
     for await (const chunk of req) body += chunk;
     req.query = Object.fromEntries(url.searchParams);
@@ -28,6 +29,7 @@ http.createServer(async (req, res) => {
     res.status = (code) => { res.statusCode = code; return res; };
     res.json = (data) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(data)); };
     if (url.pathname === "/api/flip") return flipHandler(req, res);
+    if (url.pathname === "/api/game") return gameHandler(req, res);
     return (url.pathname === "/api/account" ? accountHandler : handler)(req, res);
   }
   const file = path.join(root, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));

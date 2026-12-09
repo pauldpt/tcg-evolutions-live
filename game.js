@@ -6,11 +6,25 @@
 const Math = Object.create(globalThis.Math);
 Math.random = globalThis.Math.random.bind(globalThis.Math);
 const nativeNow = globalThis.Date.now.bind(globalThis.Date);
+// Serveur: le jeu tourne aussi cote serveur (mode "sim", voir lib/sim.js) qui fait foi.
+// L'horloge peut etre figee le temps d'une action (meme heure cote serveur et cote client).
+const SIM = Boolean(globalThis.__TCG_SIM__);
+let frozenNow = null;
 const Date = class extends globalThis.Date {
+  constructor(...args) {
+    if (!args.length && frozenNow != null) super(frozenNow);
+    else super(...args);
+  }
   static now() {
-    return nativeNow();
+    return frozenNow ?? nativeNow();
   }
 };
+// Hasard "logique" du jeu (drops, PSA, upgrade, casino...), separe du hasard visuel (neige, etincelles).
+// Le serveur tire ces nombres et les renvoie: le client les rejoue dans le meme ordre -> meme resultat.
+let rngTap = null;
+function gameRandom() {
+  return rngTap ? rngTap() : Math.random();
+}
 const DATA_URL = "app_data/booster-lite.json?v=20261209f";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
@@ -701,7 +715,7 @@ function itemFinalValue(itemOrCard) {
 }
 
 function generateItemUid() {
-  return `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `item-${Date.now().toString(36)}-${gameRandom().toString(36).slice(2, 10)}`;
 }
 
 function ensureInventoryItem(item, fallbackCard = null) {
@@ -765,7 +779,7 @@ function enrichPullItem(item) {
 
 function rollPsaGrade() {
   const total = PSA_GRADES.reduce((sum, item) => sum + item.dropRate, 0);
-  let roll = Math.random() * total;
+  let roll = gameRandom() * total;
   for (const grade of PSA_GRADES) {
     roll -= grade.dropRate;
     if (roll <= 0) return grade;
@@ -909,6 +923,10 @@ async function init() {
   });
 
   loadPlayerIdentity();
+  if (SIM) {
+    loadSave();
+    return;
+  }
   await setupTabGuard();
   loadSave();
   state.selectedSet = pickDefaultCollection();
@@ -2776,7 +2794,7 @@ function runUpgrade() {
   if (!source || !target) return;
   if (upgradeRawChance(upgradeSourceValue(sourceItem), upgradeTargetValue(sourceItem, target)) < 0.01) return;
   const chance = upgradeChance(sourceItem, target, state.upgradeMultiplier);
-  const success = Math.random() < chance;
+  const success = gameRandom() < chance;
   const label = items.length > 1 ? `${items.length} cartes (${money(upgradeSourceValue(sourceItem))})` : `${source.name} ${psaLabel(sourceItem)}`;
   state.upgradeAnimating = true;
   state.upgradeMessage = `Upgrade en cours • ${formatPercent(chance)}`;
@@ -3863,7 +3881,7 @@ function finishCrash(cashedOut) {
 }
 
 function randomCrashPoint() {
-  const r = Math.max(0.001, Math.random());
+  const r = Math.max(0.001, gameRandom());
   return Math.min(40, Math.max(1.01, 0.99 / r));
 }
 
@@ -3873,7 +3891,7 @@ function spinRoulette(choice) {
   if (!canSpend(stake)) return pulseNoMoney();
   const wheel = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
   const redNumbers = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
-  const number = wheel[Math.floor(Math.random() * wheel.length)];
+  const number = wheel[Math.floor(gameRandom() * wheel.length)];
   const result = number === 0 ? "gold" : redNumbers.has(number) ? "red" : "black";
   const labels = { red: "Rouge", black: "Noir", gold: "Zéro" };
   const payout = result === "gold" ? 18 : 2;
@@ -3910,7 +3928,7 @@ function switchMiniGame(game) {
 
 function newMinesRound() {
   const bombs = new Set();
-  while (bombs.size < 4) bombs.add(Math.floor(Math.random() * 16));
+  while (bombs.size < 4) bombs.add(Math.floor(gameRandom() * 16));
   state.mines = Array.from({ length: 16 }, (_, index) => ({
     bomb: bombs.has(index),
     open: false
@@ -4744,7 +4762,7 @@ function chooseSlotGroup(cards, slot, usedIds = []) {
   });
   const choices = availableChoices.length ? availableChoices : effectiveSlotChoices(slot, cards);
   const total = choices.reduce((sum, choice) => sum + choice.rate, 0) || 1;
-  let roll = Math.random() * total;
+  let roll = gameRandom() * total;
   for (const choice of choices) {
     roll -= choice.rate;
     if (roll <= 0) return choice.group;
@@ -4880,7 +4898,7 @@ function weightedPick(pool) {
   const total = pool.reduce((sum, card) => sum + adjustedDropWeight(card), 0);
   if (!pool.length || total <= 0) return null;
 
-  let roll = Math.random() * total;
+  let roll = gameRandom() * total;
   for (const card of pool) {
     roll -= adjustedDropWeight(card);
     if (roll <= 0) return card;
@@ -5891,7 +5909,7 @@ function scheduleSave(delay = SAVE_DEBOUNCE_MS) {
 }
 
 function serializeItem(item) {
-  return { id: item.card?.id || item.id, psa: legacyItemToPsa(item), finish: item.finish === "reverse" ? "reverse" : "normal" };
+  return { id: item.card?.id || item.id, psa: legacyItemToPsa(item), finish: item.finish === "reverse" ? "reverse" : "normal", ...(item.uid ? { uid: item.uid } : {}) };
 }
 
 function unrevealedPacks() {
@@ -5905,6 +5923,37 @@ function unrevealedPacks() {
     if (pack?.length) packs.push(pack);
   });
   return packs;
+}
+
+// Empreinte de l'economie (argent, cartes, niveaux...) d'une sauvegarde. Le serveur et le client la
+// calculent avec ce meme code: si elles different apres une action, le client recharge l'etat du serveur.
+function economyDigest(save) {
+  if (!save) return "";
+  const binder = (save.binder || [])
+    .map((entry) => `${entry.id}:${(entry.items || []).map((item) => `${item.uid}/${item.psa}/${item.mutation || ""}`).sort().join(",")}`)
+    .sort()
+    .join(";");
+  const parts = [
+    Math.round((Number(save.coins) || 0) * 100),
+    Math.round(Number(save.xp) || 0),
+    save.level || 0,
+    save.prestige || 0,
+    save.opened || 0,
+    JSON.stringify(save.economyUpgradeLevels || []),
+    save.incubatorSlots || 0,
+    save.mutationLabCount || 0,
+    [...(save.claimedAchievements || [])].sort().join(","),
+    JSON.stringify([...(save.freeBoosters || [])].sort()),
+    binder
+  ].join("|");
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < parts.length; i += 1) {
+    const ch = parts.charCodeAt(i);
+    h1 = globalThis.Math.imul(h1 ^ ch, 16777619);
+    h2 = globalThis.Math.imul(h2 ^ ch, 2246822507);
+  }
+  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
 }
 
 function flushSave() {
@@ -6003,6 +6052,7 @@ function saveSignature(raw) {
 }
 function writeSignedSave(raw) {
   window.localStorage.setItem(SAVE_KEY, raw);
+  if (SIM) return;
   window.localStorage.setItem(SAVE_SIG_KEY, saveSignature(raw));
 }
 function saveLooksTampered(raw, save) {
@@ -6017,7 +6067,7 @@ function loadSave() {
     const raw = window.localStorage.getItem(SAVE_KEY) || window.localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return;
     const save = JSON.parse(raw);
-    if (saveLooksTampered(raw, save)) {
+    if (!SIM && saveLooksTampered(raw, save)) {
       try { window.localStorage.setItem(`${SAVE_KEY}-tampered-${Date.now()}`, raw); } catch { /* stockage plein */ }
       window.localStorage.removeItem(SAVE_KEY);
       window.localStorage.removeItem(SAVE_SIG_KEY);
@@ -6109,7 +6159,7 @@ function loadSave() {
     collectOfflineSleeveGains(Number(save.lastIncomeAt) || Number(save.lastConnection) || Date.now());
     const recovered = (save.pendingReveal || []).map((pack) => (pack || []).map((raw) => {
       const card = state.cardsById.get(raw?.id);
-      return card ? ensureInventoryItem({ card, psa: legacyItemToPsa(raw), finish: raw.finish }, card) : null;
+      return card ? ensureInventoryItem({ card, psa: legacyItemToPsa(raw), finish: raw.finish, ...(raw.uid ? { uid: String(raw.uid) } : {}) }, card) : null;
     }).filter(Boolean)).filter((pack) => pack.length);
     if (recovered.length) {
       recovered.forEach((pack) => settlePack(pack, pack));
@@ -6463,7 +6513,7 @@ function bjNewShoe() {
     BJ_SUITS.forEach((suit) => BJ_RANKS.forEach((rank) => shoe.push({ rank, suit: suit.id })));
   }
   for (let i = shoe.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(gameRandom() * (i + 1));
     [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
   }
   return shoe;
@@ -6645,7 +6695,7 @@ function crashTimeFor(multiplier) {
 
 function randomCrashPointFair() {
   // 3 % d'avantage maison: esperance de gain = 0,97 x la mise.
-  const r = Math.random();
+  const r = gameRandom();
   return Math.max(1, Math.min(1000, Math.floor(97 / (1 - r)) / 100));
 }
 
@@ -6929,7 +6979,7 @@ function slotSymbol(id) {
 }
 
 function slotRoll() {
-  let roll = Math.random() * SLOT_TOTAL_WEIGHT;
+  let roll = gameRandom() * SLOT_TOTAL_WEIGHT;
   for (const symbol of SLOT_SYMBOLS) {
     roll -= symbol.weight;
     if (roll < 0) return symbol;
@@ -7169,7 +7219,7 @@ async function captureThrow() {
     saveGame();
   }
   const step = CAPTURE_STEPS[captureUi.step];
-  const caught = Math.random() < step.chance;
+  const caught = gameRandom() < step.chance;
   captureUi.busy = true;
   renderCapture();
   const scene = document.getElementById("captureScene");
@@ -7991,14 +8041,14 @@ function lotoPrize(seed, round = Infinity) {
   const cards = lotoAllCards.cards;
   if (!cards.length) return null;
   const rng = lotoRng(seed);
-  const realRandom = Math.random;
+  const realTap = rngTap;
   let prize = null;
   try {
-    Math.random = rng;
+    rngTap = rng;
     const card = cards[Math.floor(rng() * cards.length)];
     prize = { card, psa: rollPsaGrade().id, finish: "normal" };
   } finally {
-    Math.random = realRandom;
+    rngTap = realTap;
   }
   loto.prizes.set(key, prize);
   return prize;
@@ -8012,16 +8062,16 @@ function lotoPrizeFromBooster(seed) {
     .sort();
   if (!sets.length) return null;
   const rng = lotoRng(seed);
-  const realRandom = Math.random;
+  const realTap = rngTap;
   let prize = null;
   try {
-    Math.random = rng;
+    rngTap = rng;
     const setId = sets[Math.floor(rng() * sets.length)];
     const pack = generatePack(setId);
     const best = [...pack].sort((a, b) => itemFinalValue(b) - itemFinalValue(a))[0];
     if (best) prize = { card: best.card, psa: best.psa, finish: best.finish || "normal" };
   } finally {
-    Math.random = realRandom;
+    rngTap = realTap;
   }
   loto.prizes.set(seed, prize);
   return prize;
@@ -8355,10 +8405,10 @@ function duelPackCost(packs) {
 // Les deux clients obtiennent exactement les memes cartes: Math.random est remplace par un generateur a graine le temps de l'ouverture.
 function simulateDuel(duel) {
   const sides = {};
-  const original = Math.random;
+  const original = rngTap;
   try {
     ["a", "b"].forEach((side, sideIndex) => {
-      Math.random = duelSeededRandom((Number(duel.seed) || 1) * 2 + sideIndex * 7919);
+      rngTap = duelSeededRandom((Number(duel.seed) || 1) * 2 + sideIndex * 7919);
       const packs = duelPackList(duel).map((set) => generatePack(set).map((item) => ({
         card: item.card,
         psa: item.psa,
@@ -8369,7 +8419,7 @@ function simulateDuel(duel) {
       sides[side] = { packs, total, items: packs.flat() };
     });
   } finally {
-    Math.random = original;
+    rngTap = original;
   }
   const winner = sides.a.total > sides.b.total ? "a" : sides.b.total > sides.a.total ? "b" : "tie";
   return { ...sides, winner };
@@ -8913,7 +8963,7 @@ function resolveMutationLabs() {
       changed = true;
       return;
     }
-    const success = Math.random() < target.chance;
+    const success = gameRandom() < target.chance;
     const fromIndex = item.mutation ? MUTATION_INDEX.get(item.mutation) : -1;
     const before = item.mutation || "";
     if (success) item.mutation = target.id;
@@ -11581,10 +11631,31 @@ setupFlip();
 setupLoto();
 setupDuels();
 
-init().catch((error) => {
+const initPromise = init().catch((error) => {
   console.error(error);
   ui.loading.textContent = "Erreur: données non chargées.";
+  if (SIM) throw error;
 });
+
+// Mode serveur: acces interne pour lib/sim.js (n'existe pas dans le navigateur).
+if (SIM) {
+  globalThis.__TCG_SIM_API__ = {
+    ready: initPromise,
+    state,
+    // eslint-disable-next-line no-eval
+    evaluate: (code) => eval(code),
+    input: null,
+    setTap: (fn) => { rngTap = fn; },
+    digest: (raw) => economyDigest(JSON.parse(raw)),
+    profile: () => publicProfile(),
+    player: () => ({ ...state.player }),
+    freeze: (time) => { frozenNow = time; },
+    exportSave: () => {
+      flushSave();
+      return window.localStorage.getItem(SAVE_KEY);
+    }
+  };
+}
 
 if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
   // eslint-disable-next-line no-eval

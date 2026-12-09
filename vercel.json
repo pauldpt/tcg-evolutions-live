@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "api/game.js": {
+      "includeFiles": "{game.js,app_data/booster-lite.json}",
+      "maxDuration": 20,
+      "memory": 1024
+    }
+  }
+}
