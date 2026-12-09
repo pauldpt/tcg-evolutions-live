@@ -1186,3 +1186,10 @@ html body .ps-cell > .wish-button, html body .possible-cell > .wish-button {
 html body .ps-cell > .wish-button svg, html body .possible-cell > .wish-button svg { width: 15px; height: 15px; }
 html body .ps-cell > .wish-button.is-on, html body .possible-cell > .wish-button.is-on { color: #ff4f8b; background: rgba(255,79,139,.25); border-color: rgba(255,79,139,.7); }
 html body .ps-cell > .wish-button.is-on svg path, html body .possible-cell > .wish-button.is-on svg path { fill: currentColor; }
+
+/* Pastille "nouvelle carte au loto" sur l'onglet (v66) */
+.loto-tab-button.has-news::after {
+  content: ""; position: absolute; top: 6px; right: 8px; width: 9px; height: 9px; border-radius: 50%;
+  background: #ffd84d; box-shadow: 0 0 0 2px rgba(20,10,60,.8), 0 0 10px #ffd84d; animation: loto-ping 1.4s ease-in-out infinite;
+}
+@keyframes loto-ping { 50% { transform: scale(1.35); } }

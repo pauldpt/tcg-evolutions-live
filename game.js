@@ -10,6 +10,15 @@ const P2P_ROOM_ID = "public-trade-lobby-v1";
 const SAVE_VERSION = 5;
 // Saison 2 (v61): remise a zero de tous les joueurs. Une sauvegarde d'une saison precedente est mise de cote puis ignoree.
 const SAVE_SEASON = 2;
+// Remise a zero d'un compte precis (decidee par le serveur): saison minimale imposee a ce compte.
+const FORCED_SEASON_KEY = "tcg-evolutions-forced-season";
+function requiredSeason() {
+  let forced = 0;
+  try { forced = Number(window.localStorage.getItem(FORCED_SEASON_KEY)) || 0; } catch { forced = 0; }
+  return Math.max(SAVE_SEASON, forced);
+}
+// Anti-spam: attente obligatoire apres chaque ouverture (4 s par booster, donc 40 s apres un x10).
+const BOOSTER_COOLDOWN_MS = 4000;
 const STARTING_CREDITS = 250;
 // Economie: un booster coute un peu moins que sa valeur marche moyenne,
 // mais la revente instantanee au shop ne rend que QUICK_SELL_RATE de la valeur.
@@ -1009,6 +1018,7 @@ function renderActiveView(view = activeView()) {
     refreshFlip();
   }
   if (view === "loto") {
+    document.querySelector('[data-view="loto"]')?.classList.remove("has-news");
     renderLoto();
     refreshLoto();
   }
@@ -1494,6 +1504,7 @@ function renderSelectedCollectionButtons() {
   const tenCost = effectiveBoosterCost(set, 10);
   const locked = unlockLevel(set) > state.level;
   const freeCount = freeBoosterCount(set.id);
+  const waitMs = Math.max(0, (state.boosterCooldownUntil || 0) - Date.now());
   ui.openPack.disabled = pullable.length < 4 || locked;
   ui.openTen.disabled = pullable.length < 4 || state.revealQueue.length > 0 || locked;
   const emergency = isEmergencyFreeBooster(set);
@@ -1507,6 +1518,17 @@ function renderSelectedCollectionButtons() {
     const parts = [`x10: ${tenCost === 0 ? "Gratuit" : money(tenCost)} (-${Math.round((1 - TEN_BOOSTER_DISCOUNT) * 100)}%)`];
     if (cooldown > 0) parts.push(`gratuit dans ${formatCountdown(cooldown)}`);
     ui.packPriceNote.textContent = parts.join(" • ");
+  }
+  // Pendant l'attente, les boutons restent cliquables quand un booster est en cours de revelation (ils font avancer).
+  const revealing = state.revealPack.length > 0 || state.summaryMode;
+  if (waitMs > 0 && !locked && !revealing) {
+    ui.openPack.disabled = true;
+    ui.openTen.disabled = true;
+    ui.openPack.textContent = `Attends ${Math.ceil(waitMs / 1000)} s`;
+    ui.openTen.textContent = `x10 dans ${Math.ceil(waitMs / 1000)} s`;
+    window.clearTimeout(state.boosterCooldownTimer);
+    state.boosterCooldownTimer = window.setTimeout(renderSelectedCollectionButtons, Math.min(1000, waitMs));
+    return;
   }
   ui.openTen.textContent = locked ? "x10 verrouillé" : tenCost === 0 ? "Ouvrir x10 gratuit" : freeCount > 0 ? `Ouvrir x10 (${freeCount} gratuit${freeCount > 1 ? "s" : ""})` : "Ouvrir x10";
 }
@@ -3984,6 +4006,12 @@ async function openBooster(times = 1) {
   }
 
   if (unlockLevel(state.selectedSet) > state.level) return;
+  const waitMs = (state.boosterCooldownUntil || 0) - Date.now();
+  if (waitMs > 0) {
+    showToast(`<strong>Doucement !</strong><span>Prochain booster dans ${Math.ceil(waitMs / 1000)} s.</span>`);
+    renderSelectedCollectionButtons();
+    return;
+  }
   const cost = effectiveBoosterCost(state.selectedSet, times);
   if (state.coins < cost) {
     pulseNoMoney();
@@ -4001,6 +4029,7 @@ async function openBooster(times = 1) {
   if (times - freeUsed > 0 && isEmergencyFreeBooster(state.selectedSet)) state.lastFreeBoosterAt = Date.now();
   state.coins = Math.max(0, Math.round((state.coins - cost) * 100) / 100);
   if (cost > 0) queueCoinBurst(-cost);
+  state.boosterCooldownUntil = Date.now() + BOOSTER_COOLDOWN_MS * times;
   const packs = [];
   for (let i = 0; i < times; i += 1) {
     const pack = generatePack(state.selectedSet.id);
@@ -5801,6 +5830,29 @@ function activeView() {
 function saveGame() {
   scheduleSave(SAVE_DEBOUNCE_MS);
   queueAchievementCheck();
+  saveNowIfBigLoss();
+}
+
+// Grosse perte d'argent = sauvegarde immediate (locale + compte), pour qu'on ne puisse pas
+// revenir a une vieille sauvegarde (rechargement, autre appareil, reconnexion) et effacer la perte.
+const BIG_LOSS_MIN = 500;
+const BIG_LOSS_SHARE = 0.1;
+function saveNowIfBigLoss() {
+  if (state.dormant || !state.data) return;
+  const coins = Number(state.coins) || 0;
+  if (state.lossMark == null || coins > state.lossMark) {
+    state.lossMark = coins;
+    return;
+  }
+  const lost = state.lossMark - coins;
+  if (lost < Math.max(BIG_LOSS_MIN, state.lossMark * BIG_LOSS_SHARE)) return;
+  state.lossMark = coins;
+  flushSave();
+  if (state.account) {
+    state.account.dirty = true;
+    if (state.accountUploading) state.accountResave = true;
+    else uploadAccountSave().catch(() => {});
+  }
 }
 
 function scheduleSave(delay = SAVE_DEBOUNCE_MS) {
@@ -5835,7 +5887,8 @@ function flushSave() {
   if (state.dormant || !state.data) return;
   const save = {
     version: SAVE_VERSION,
-    season: SAVE_SEASON,
+    season: requiredSeason(),
+    boosterCooldownUntil: state.boosterCooldownUntil || 0,
     opened: state.opened,
     level: state.level,
     xp: state.xp,
@@ -5910,7 +5963,7 @@ function loadSave() {
     const raw = window.localStorage.getItem(SAVE_KEY) || window.localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return;
     const save = JSON.parse(raw);
-    if ((Number(save.season) || 1) < SAVE_SEASON) {
+    if ((Number(save.season) || 1) < requiredSeason()) {
       try { window.localStorage.setItem(`${SAVE_KEY}-season${Number(save.season) || 1}`, raw); } catch { /* stockage plein */ }
       window.localStorage.removeItem(SAVE_KEY);
       window.localStorage.removeItem(LEGACY_SAVE_KEY);
@@ -5918,6 +5971,7 @@ function loadSave() {
       window.setTimeout(() => showToast("<strong>Nouvelle saison</strong><span>Tout le monde repart de zéro : nouveaux taux de drop, Prestige au niveau 75.</span>", { kind: "income" }), 2500);
       return;
     }
+    state.boosterCooldownUntil = Math.min(Date.now() + BOOSTER_COOLDOWN_MS * 10, Number(save.boosterCooldownUntil) || 0);
     state.opened = save.opened || 0;
     state.level = Math.max(1, save.level || 1);
     state.xp = save.xp || 0;
@@ -7885,11 +7939,12 @@ async function refreshLoto() {
     loto.offset = (Number(data.now) || Date.now()) - Date.now();
     loto.data = data;
     loto.error = "";
+    notifyLotoRound(data.loto);
     const last = data.last;
     if (last && last.round !== loto.shownRound && !loto.spin) {
       loto.shownRound = last.round;
-      // Premier chargement: on ne rejoue pas un vieux tirage.
-      if (loto.primed && lotoNow() - last.settledAt < 60000) startLotoSpin(last);
+      // Premier chargement: on ne rejoue pas un vieux tirage (et hors de l'onglet, pas de roue).
+      if (loto.primed && activeView() === "loto" && lotoNow() - last.settledAt < 60000) startLotoSpin(last);
       if (last.winnerPid === flipMe()) pullFlipMail();
     }
     loto.primed = true;
@@ -7899,6 +7954,21 @@ async function refreshLoto() {
     loto.busy = false;
   }
   if (activeView() === "loto" && !loto.spin) renderLoto();
+}
+
+// Nouvelle manche = nouvelle carte en jeu: petite notif + pastille sur l'onglet, ou qu'on soit dans le jeu.
+function notifyLotoRound(round) {
+  if (!round) return;
+  const tab = document.querySelector('[data-view="loto"]');
+  if (loto.notifiedRound === round.round) return;
+  const first = loto.notifiedRound == null;
+  loto.notifiedRound = round.round;
+  if (activeView() === "loto") return;
+  const prize = lotoPrize(round.seed);
+  if (!prize) return;
+  tab?.classList.add("has-news");
+  if (first) return;
+  showToast(`<strong>🎟️ Nouveau loto</strong><span>En jeu : <b>${escapeAttr(prize.card.name)}</b> ${psaById(prize.psa).label} • ${money(itemFinalValue(prize))}. Inscription gratuite dans l'onglet Loto !</span>`, { kind: "income", duration: 6500 });
 }
 
 async function joinLoto() {
@@ -8048,6 +8118,11 @@ function setupLoto() {
   window.setInterval(() => {
     if (activeView() === "loto" && !document.hidden) refreshLoto();
   }, 4000);
+  // Hors de l'onglet: on surveille quand meme les nouvelles manches pour prevenir le joueur.
+  window.setInterval(() => {
+    if (activeView() !== "loto" && !document.hidden) refreshLoto();
+  }, 15000);
+  window.setTimeout(() => refreshLoto(), 4000);
   window.setInterval(tickLoto, 500);
 }
 
@@ -9507,7 +9582,27 @@ async function accountRequest(action, { method = "GET", body } = {}) {
     failure.status = response.status;
     throw failure;
   }
+  applyForcedSeason(data.season);
   return data;
+}
+
+// Le serveur impose une saison plus recente a ce compte: on met la partie locale de cote et on repart de zero.
+function applyForcedSeason(season) {
+  const wanted = Number(season) || 0;
+  if (wanted <= requiredSeason()) return;
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (raw) window.localStorage.setItem(`${SAVE_KEY}-season${requiredSeason()}`, raw);
+    window.localStorage.setItem(FORCED_SEASON_KEY, String(wanted));
+    window.localStorage.removeItem(SAVE_KEY);
+    window.localStorage.removeItem(LEGACY_SAVE_KEY);
+  } catch {
+    // stockage indisponible
+  }
+  state.dormant = true;
+  window.clearTimeout(state.saveTimer);
+  window.clearTimeout(state.accountSaveTimer);
+  window.location.reload();
 }
 
 async function gzipText(text) {
@@ -9552,7 +9647,7 @@ async function uploadAccountSave({ force = false } = {}) {
   setAccountStatus("saving");
   try {
     const data = await accountPayload();
-    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force, season: SAVE_SEASON, profile: publicProfile() } });
+    const result = await accountRequest("save", { method: "POST", body: { data, savedAt: Date.now(), force, season: requiredSeason(), profile: publicProfile() } });
     state.account.syncedAt = result.savedAt;
     state.account.dirty = false;
     writeAccount();
@@ -9564,6 +9659,10 @@ async function uploadAccountSave({ force = false } = {}) {
     throw error;
   } finally {
     state.accountUploading = false;
+    if (state.accountResave) {
+      state.accountResave = false;
+      window.setTimeout(() => uploadAccountSave().catch(() => {}), 1500);
+    }
   }
 }
 
@@ -9741,7 +9840,6 @@ function renderAccountModal(message = "") {
       </div>
       <p class="account-hint">Ta partie est envoyée automatiquement sur ton compte. Connecte-toi avec le même pseudo sur un autre appareil pour la retrouver.</p>
       <div class="account-actions">
-        <button type="button" class="primary-button" data-account-action="save-now">Sauvegarder maintenant</button>
         <button type="button" class="ghost-button" data-account-action="logout">Se déconnecter</button>
       </div>
       ${message ? `<p class="account-message">${escapeAttr(message)}</p>` : ""}
@@ -9832,11 +9930,11 @@ async function initAccount() {
     if (!action) return;
     try {
       if (action === "load") await downloadAccountSave();
-      if (action === "overwrite" || action === "save-now") {
+      if (action === "overwrite") {
         flushSave();
-        await uploadAccountSave({ force: action === "overwrite" });
-        renderAccountModal(action === "save-now" ? "Sauvegardé !" : "");
-        if (action === "overwrite") closeAccountModal();
+        await uploadAccountSave({ force: true });
+        renderAccountModal("");
+        closeAccountModal();
       }
       if (action === "logout") {
         if (state.account.dirty) await uploadAccountSave().catch(() => {});
