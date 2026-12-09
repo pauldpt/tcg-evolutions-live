@@ -1035,6 +1035,7 @@ function renderActiveView(view = activeView()) {
     if (state.incTab === "mut") renderMutations();
   }
   if (view === "prestige") renderPrestigeView();
+  if (view === "dungeon") renderDungeons();
   if (view === "achievements") renderAchievements({ force: true });
   if (view === "profile") renderProfile();
   if (view === "leaderboard") loadBoard();
@@ -1921,6 +1922,7 @@ function lockedItemUids() {
   (state.mutationLabs || []).forEach((lab) => {
     if (lab?.itemUid) locked.add(lab.itemUid);
   });
+  (state.dungeons || []).forEach((run) => (run?.team || []).forEach((uid) => locked.add(uid)));
   return locked;
 }
 
@@ -5986,6 +5988,7 @@ function flushSave() {
     mutationLabs: state.mutationLabs,
     mutationLabCount: state.mutationLabCount,
     mutationLabLevels: state.mutationLabLevels,
+    dungeons: state.dungeons || [],
     loginStreak: state.loginStreak,
     lastLoginDate: state.lastLoginDate,
     tradesCompleted: state.tradesCompleted,
@@ -6163,6 +6166,7 @@ function loadSave() {
     state.prestige = Math.max(0, Math.min(PRESTIGE_MAX, Number(save.prestige) || 0));
     state.mutationLabCount = Number(save.mutationLabCount) || 1;
     state.mutationLabs = Array.isArray(save.mutationLabs) ? save.mutationLabs.filter((lab) => lab && typeof lab === "object").slice(0, MUTATION_LAB_MAX) : [];
+    state.dungeons = Array.isArray(save.dungeons) ? save.dungeons.slice(0, DUNGEON_SLOTS).map((run) => (run && typeof run === "object" && Array.isArray(run.team) && run.setId ? run : null)) : [];
     if (Array.isArray(save.mutationLabLevels)) {
       state.mutationLabLevels = save.mutationLabLevels.slice(0, MUTATION_LAB_MAX).map((level) => clamp(Math.round(Number(level) || 1), 1, LAB_LEVEL_MAX));
     } else {
@@ -6276,6 +6280,7 @@ function clearSession() {
   state.mutationLabs = [];
   state.mutationLabCount = 1;
   state.mutationLabLevels = [];
+  state.dungeons = [];
   state.prestigeKeep = [];
   state.tradesCompleted = 0;
   state.battleWins = 0;
@@ -6317,7 +6322,18 @@ function sanitizeName(name) {
   return String(name || "").replace(/[<>&"'`]/g, "").replace(/\s+/g, " ").trim().slice(0, 18);
 }
 
+// Connecte = le pseudo est celui du compte (plus besoin de le choisir pour la roue ou l'HDV).
+function syncAccountName() {
+  const name = sanitizeName(state.account?.name || "");
+  if (name && state.player.name !== name) {
+    state.player.name = name;
+    savePlayerIdentity();
+  }
+  return Boolean(name);
+}
+
 function playerName() {
+  syncAccountName();
   return state.player.name || `Dresseur-${state.player.id.slice(2, 6).toUpperCase()}`;
 }
 
@@ -7932,6 +7948,7 @@ function tickFlip() {
 }
 
 function renderFlipName() {
+  if (syncAccountName()) return `<div class="flip-name is-account"><span>Tu joues sous le nom de ton compte : <b>${escapeAttr(state.player.name)}</b></span></div>`;
   const has = Boolean(state.player.name);
   return `
     <form class="flip-name ${has ? "" : "is-missing"}" data-flip-name-form>
@@ -7956,6 +7973,7 @@ function saveFlipName(value) {
 }
 
 function openFlipPicker(mode, gameId = "") {
+  syncAccountName();
   if (!state.player.name) {
     // Pas de pseudo = pas de roue: on le demande d'abord, puis on reprend l'action.
     flip.pendingOpen = { mode, gameId };
@@ -8598,6 +8616,7 @@ async function duelCreate() {
   const cost = duelPackCost(packs);
   if (!packs.length || duelUi.busy) return;
   if (cost > state.coins) return pulseNoMoney();
+  syncAccountName();
   if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
   duelUi.busy = true;
   state.coins = Math.round((state.coins - cost) * 100) / 100;
@@ -8622,6 +8641,7 @@ async function duelJoin(id) {
   const duel = flip.data?.duels?.open.find((entry) => entry.id === id);
   if (!duel || duelUi.busy) return;
   if (duel.cost > state.coins) return pulseNoMoney();
+  syncAccountName();
   if (!state.player.name) return showToast("<strong>Pseudo</strong><span>Choisis d'abord ton pseudo en haut.</span>");
   duelUi.busy = true;
   state.coins = Math.round((state.coins - duel.cost) * 100) / 100;
@@ -9192,16 +9212,303 @@ function tickMutations() {
   });
 }
 
+/* ----- Donjons (Prestige 4) -----
+   On envoie une equipe de cartes dans un donjon (une serie deja debloquee) pour ramener N boosters gratuits.
+   Duree = N x temps par booster. Plus l'equipe vaut cher par rapport au prix du booster de la serie, plus c'est rapide. */
+const DUNGEON_PRESTIGE = 4;
+const DUNGEON_SLOTS = 3;
+const DUNGEON_TEAM_MAX = 5;
+const DUNGEON_BOOSTER_CHOICES = [1, 5, 10, 20, 50];
+const DUNGEON_BASE_MS = 3 * 60 * 1000; // equipe "a niveau" = 3 min par booster
+const dungeonUi = { slot: null, setId: "", boosters: 10, team: [], query: "" };
+
+function dungeonUnlocked() {
+  return (state.prestige || 0) >= DUNGEON_PRESTIGE;
+}
+function ensureDungeons() {
+  if (!Array.isArray(state.dungeons)) state.dungeons = [];
+  while (state.dungeons.length < DUNGEON_SLOTS) state.dungeons.push(null);
+  state.dungeons.length = DUNGEON_SLOTS;
+  return state.dungeons;
+}
+function dungeonTeamPower(items) {
+  return items.reduce((sum, item) => sum + (item ? itemFinalValue(item) : 0), 0);
+}
+function dungeonDifficulty(set) {
+  return Math.max(1, boosterCost(set) || 1) * 25;
+}
+function dungeonSpeed(items, set) {
+  return clamp(dungeonTeamPower(items) / dungeonDifficulty(set), 0.2, 12);
+}
+function dungeonDurationMs(items, set, boosters) {
+  const perBooster = clamp(DUNGEON_BASE_MS / dungeonSpeed(items, set), 20 * 1000, 15 * 60 * 1000);
+  return Math.round(perBooster * Math.max(1, boosters));
+}
+function formatDungeonTime(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  if (h) return `${h} h ${String(m).padStart(2, "0")}`;
+  if (m) return `${m} min ${String(sec).padStart(2, "0")}`;
+  return `${sec} s`;
+}
+function dungeonTeamUids() {
+  return ensureDungeons().flatMap((run) => run?.team || []);
+}
+function dungeonSets() {
+  return pricedCollections().filter((set) => isSetUnlocked(set)).sort((a, b) => boosterCost(a) - boosterCost(b));
+}
+function dungeonCandidates() {
+  const q = normalize(dungeonUi.query || "");
+  const locked = lockedItemUids();
+  return [...state.binder.values()]
+    .flatMap((entry) => sortedInventoryItems(entry))
+    .filter((item) => !locked.has(item.uid) && !state.tradeSelected.includes(item.uid))
+    .filter((item) => !q || normalize(item.card.name).includes(q))
+    .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
+    .slice(0, 60);
+}
+
+function openDungeonSetup(slot) {
+  const sets = dungeonSets();
+  if (!sets.find((set) => set.id === dungeonUi.setId)) dungeonUi.setId = (state.selectedSet && isSetUnlocked(state.selectedSet) ? state.selectedSet.id : sets[0]?.id) || "";
+  dungeonUi.slot = slot;
+  // Equipe proposee: les meilleures cartes libres.
+  dungeonUi.team = dungeonCandidates().slice(0, DUNGEON_TEAM_MAX).map((item) => item.uid);
+  renderDungeons();
+  document.querySelector(".dg-setup")?.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+function startDungeon() {
+  const slot = dungeonUi.slot;
+  const runs = ensureDungeons();
+  if (slot === null || runs[slot]) return;
+  const set = collectionById(dungeonUi.setId);
+  if (!set || !isSetUnlocked(set)) return showToast("<strong>Donjon</strong><span>Choisis une série débloquée.</span>");
+  const locked = lockedItemUids();
+  const team = dungeonUi.team.map(findInventoryItem).filter((item) => item && !locked.has(item.uid)).slice(0, DUNGEON_TEAM_MAX);
+  if (!team.length) return showToast("<strong>Donjon</strong><span>Mets au moins une carte dans l'équipe.</span>");
+  const boosters = clamp(Math.round(Number(dungeonUi.boosters) || 1), 1, 50);
+  const ms = dungeonDurationMs(team, set, boosters);
+  runs[slot] = { setId: set.id, boosters, team: team.map((item) => item.uid), power: Math.round(dungeonTeamPower(team) * 100) / 100, startedAt: Date.now(), endsAt: Date.now() + ms };
+  state.tradeSelected = state.tradeSelected.filter((uid) => !runs[slot].team.includes(uid));
+  dungeonUi.slot = null;
+  dungeonUi.team = [];
+  touchBinder();
+  saveGame();
+  renderDungeons();
+  showToast(`<strong>Expédition lancée</strong><span>${escapeAttr(set.name)} • ${boosters} booster${boosters > 1 ? "s" : ""} • retour dans ${formatDungeonTime(ms)}.</span>`);
+}
+
+function collectDungeon(slot) {
+  const runs = ensureDungeons();
+  const run = runs[slot];
+  if (!run || Date.now() < run.endsAt) return;
+  if (state.revealPack.length || state.summaryMode || state.packOpeningBusy) {
+    return showToast("<strong>Donjon</strong><span>Finis d'abord l'ouverture en cours.</span>");
+  }
+  const set = collectionById(run.setId);
+  runs[slot] = null; // l'equipe revient (les cartes ne sont plus bloquees)
+  touchBinder();
+  if (!set) {
+    saveGame();
+    renderDungeons();
+    return;
+  }
+  openFreePacks(set, run.boosters);
+  renderDungeons();
+}
+
+// Boosters gratuits (donjons): meme ouverture qu'un achat, sans payer.
+async function openFreePacks(set, count) {
+  state.selectedSet = set;
+  const packs = [];
+  for (let i = 0; i < count; i += 1) {
+    packs.push(generatePack(set.id));
+    state.opened += 1;
+  }
+  state.packSession = count > 1 ? { items: [], packs: 0, total: count, cost: 0, setId: set.id, shown: false } : null;
+  state.pendingPacks = packs.slice(1);
+  state.revealPack = packs[0];
+  state.revealIndex = -1;
+  state.summaryMode = false;
+  renderPlayer();
+  flushSave();
+  state.packOpeningBusy = true;
+  await Promise.race([preloadRevealPack(packs[0]), wait(1800)]);
+  state.packOpeningBusy = false;
+  startPackReveal(packs[0]);
+}
+
+function dungeonTeamThumbs(uids) {
+  return uids.map(findInventoryItem).filter(Boolean).map((item) => `<span class="dg-thumb${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}" title="${escapeAttr(item.card.name)}">${thumbImageTag(item.card)}</span>`).join("");
+}
+
+function renderDungeons() {
+  const body = document.getElementById("dungeonBody");
+  if (!body || !state.data) return;
+  if (!dungeonUnlocked()) {
+    body.innerHTML = `<section class="dg-hero"><span class="px-kicker">Donjons</span><h2>Débloqué au Prestige ${DUNGEON_PRESTIGE}</h2><p>Envoie tes meilleures cartes en expédition pour ramener des boosters gratuits.</p></section>`;
+    return;
+  }
+  const runs = ensureDungeons();
+  const now = Date.now();
+  const slots = runs.map((run, index) => {
+    if (!run) {
+      return `<article class="dg-slot is-empty"><span class="dg-num">Donjon ${index + 1}</span><p>Libre</p><button type="button" class="flip-cta" data-dg-setup="${index}">Préparer une expédition</button></article>`;
+    }
+    const set = collectionById(run.setId);
+    const done = now >= run.endsAt;
+    const pct = done ? 100 : clamp((now - run.startedAt) / Math.max(1, run.endsAt - run.startedAt) * 100, 0, 100);
+    return `<article class="dg-slot ${done ? "is-done" : "is-running"}">
+      <span class="dg-num">Donjon ${index + 1}</span>
+      <div class="dg-set">${set?.logo ? `<img src="${escapeAttr(set.logo)}" alt="" loading="lazy" />` : ""}<strong>${escapeAttr(set?.name || run.setId)}</strong><small>${run.boosters} booster${run.boosters > 1 ? "s" : ""} • équipe ${money(run.power)}</small></div>
+      <div class="dg-team">${dungeonTeamThumbs(run.team)}</div>
+      <div class="mut-progress"><i data-dg-bar="${index}" style="width:${pct.toFixed(1)}%"></i></div>
+      ${done
+        ? `<button type="button" class="flip-cta dg-collect" data-dg-collect="${index}">Récupérer ${run.boosters} booster${run.boosters > 1 ? "s" : ""}</button>`
+        : `<span class="dg-timer" data-dg-timer="${index}">${formatDungeonTime(run.endsAt - now)}</span>`}
+    </article>`;
+  }).join("");
+  body.innerHTML = `
+    <section class="dg-hero">
+      <span class="px-kicker">Prestige ${DUNGEON_PRESTIGE} • Donjons</span>
+      <h2>Donjons</h2>
+      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum. Au retour, tu ouvres les boosters <b>gratuitement</b>. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide (de 20 s à 15 min par booster). Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
+    </section>
+    <div class="dg-slots">${slots}</div>
+    ${dungeonUi.slot !== null && !runs[dungeonUi.slot] ? renderDungeonSetup() : ""}`;
+}
+
+function renderDungeonSetup() {
+  const sets = dungeonSets();
+  const set = collectionById(dungeonUi.setId) || sets[0];
+  const locked = lockedItemUids();
+  dungeonUi.team = dungeonUi.team.filter((uid) => findInventoryItem(uid) && !locked.has(uid)).slice(0, DUNGEON_TEAM_MAX);
+  const team = dungeonUi.team.map(findInventoryItem).filter(Boolean);
+  const power = dungeonTeamPower(team);
+  const difficulty = set ? dungeonDifficulty(set) : 1;
+  const speed = set ? dungeonSpeed(team, set) : 1;
+  const ms = set ? dungeonDurationMs(team, set, dungeonUi.boosters) : 0;
+  const candidates = dungeonCandidates();
+  return `
+    <section class="dg-setup">
+      <header class="flip-section-head"><div><span class="flip-kicker">Donjon ${dungeonUi.slot + 1}</span><strong>Préparer l'expédition</strong></div><button type="button" class="ghost-button" data-dg-cancel>Annuler</button></header>
+      <label class="dg-field"><span>Série (booster ramené)</span>
+        <select data-dg-set>${sets.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === set?.id ? "selected" : ""}>${escapeAttr(item.name)} • ${boosterPriceLabel(item)}</option>`).join("")}</select>
+      </label>
+      <div class="dg-field"><span>Nombre de boosters</span>
+        <div class="dg-chips">${DUNGEON_BOOSTER_CHOICES.map((n) => `<button type="button" class="${n === dungeonUi.boosters ? "active" : ""}" data-dg-boosters="${n}">${n}</button>`).join("")}</div>
+      </div>
+      <div class="dg-stats">
+        <article><b>${money(power)}</b><span>Puissance de l'équipe</span></article>
+        <article><b>${money(difficulty)}</b><span>Difficulté du donjon</span></article>
+        <article><b>x${speed.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}</b><span>Vitesse</span></article>
+        <article><b>${formatDungeonTime(ms)}</b><span>Durée</span></article>
+      </div>
+      <div class="dg-field"><span>Équipe (${team.length}/${DUNGEON_TEAM_MAX}) • touche une carte pour l'ajouter ou la retirer</span>
+        <div class="dg-team dg-team-pick">${dungeonTeamThumbs(dungeonUi.team) || `<small>Aucune carte</small>`}</div>
+      </div>
+      <input type="search" class="flip-search" data-dg-search placeholder="Chercher une carte..." value="${escapeAttr(dungeonUi.query)}" autocomplete="off" />
+      <div class="flip-pick-grid dg-grid">${candidates.map((item) => `
+        <button type="button" class="flip-pick ${dungeonUi.team.includes(item.uid) ? "is-on" : ""}" data-dg-pick="${item.uid}">
+          <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
+          <span>${escapeAttr(item.card.name)}</span>
+          <small>${psaById(item.psa).label} • ${money(itemFinalValue(item))}</small>
+        </button>`).join("") || `<p class="flip-empty">Aucune carte libre.</p>`}</div>
+      <button type="button" class="flip-cta dg-go" data-dg-go ${team.length ? "" : "disabled"}>Lancer l'expédition • ${formatDungeonTime(ms)}</button>
+    </section>`;
+}
+
+function tickDungeons() {
+  const runs = state.dungeons || [];
+  let finished = false;
+  runs.forEach((run, index) => {
+    if (!run) return;
+    if (!run.notified && Date.now() >= run.endsAt) {
+      run.notified = true;
+      finished = true;
+    }
+    const timer = document.querySelector(`[data-dg-timer="${index}"]`);
+    if (timer) timer.textContent = formatDungeonTime(run.endsAt - Date.now());
+    const bar = document.querySelector(`[data-dg-bar="${index}"]`);
+    if (bar) bar.style.width = `${clamp((Date.now() - run.startedAt) / Math.max(1, run.endsAt - run.startedAt) * 100, 0, 100).toFixed(1)}%`;
+  });
+  const tab = document.querySelector('.tab-button[data-view="dungeon"]');
+  if (tab) {
+    tab.hidden = !dungeonUnlocked();
+    tab.classList.toggle("has-news", runs.some((run) => run && Date.now() >= run.endsAt));
+  }
+  if (finished) {
+    showToast("<strong>Expédition terminée !</strong><span>Va dans l'onglet Donjons récupérer tes boosters.</span>", { kind: "income" });
+    saveGame();
+    if (activeView() === "dungeon") renderDungeons();
+  }
+}
+
+function setupDungeons() {
+  const body = document.getElementById("dungeonBody");
+  if (!body) return;
+  body.addEventListener("click", (event) => {
+    const t = event.target;
+    const setup = t.closest("[data-dg-setup]");
+    if (setup) return openDungeonSetup(Number(setup.dataset.dgSetup));
+    if (t.closest("[data-dg-cancel]")) {
+      dungeonUi.slot = null;
+      return renderDungeons();
+    }
+    const nb = t.closest("[data-dg-boosters]");
+    if (nb) {
+      dungeonUi.boosters = Number(nb.dataset.dgBoosters) || 1;
+      return renderDungeons();
+    }
+    const pick = t.closest("[data-dg-pick]");
+    if (pick) {
+      const uid = pick.dataset.dgPick;
+      if (dungeonUi.team.includes(uid)) dungeonUi.team = dungeonUi.team.filter((entry) => entry !== uid);
+      else if (dungeonUi.team.length < DUNGEON_TEAM_MAX) dungeonUi.team.push(uid);
+      else showToast(`<strong>Équipe complète</strong><span>${DUNGEON_TEAM_MAX} cartes maximum.</span>`);
+      const scroll = window.scrollY;
+      renderDungeons();
+      window.scrollTo(0, scroll);
+      return;
+    }
+    if (t.closest("[data-dg-go]")) return startDungeon();
+    const collect = t.closest("[data-dg-collect]");
+    if (collect) return collectDungeon(Number(collect.dataset.dgCollect));
+  });
+  body.addEventListener("change", (event) => {
+    if (event.target.matches("[data-dg-set]")) {
+      dungeonUi.setId = event.target.value;
+      renderDungeons();
+    }
+  });
+  let searchTimer = 0;
+  body.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-dg-search]")) return;
+    dungeonUi.query = event.target.value;
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      const grid = body.querySelector(".dg-grid");
+      const fresh = document.createElement("div");
+      fresh.innerHTML = renderDungeonSetup();
+      if (grid) grid.innerHTML = fresh.querySelector(".dg-grid")?.innerHTML || "";
+    }, 180);
+  });
+  window.setInterval(tickDungeons, 1000);
+}
+
 /* ----- Prestige ----- */
 
 function prestigeKeepCount() {
   return (state.prestige || 0) + 1;
 }
 
-// A partir du Prestige 2, les prestiges suivants (3 a 8) ne font plus rien perdre:
-// on garde cartes, niveau, argent, incubateurs et labos. Ils coutent juste de l'argent.
-const MONEY_PRESTIGE_FROM = 2;
-const MONEY_PRESTIGE_COSTS = { 3: 500000, 4: 1000000, 5: 2000000, 6: 4000000, 7: 7000000, 8: 10000000 };
+// Tous les prestiges (1 a 8) ne font plus rien perdre: on garde cartes, niveau, argent, incubateurs,
+// labos et mutations. Ils coutent juste de l'argent (prix divises par 5 le 09/12/2026).
+const MONEY_PRESTIGE_FROM = 0;
+const MONEY_PRESTIGE_COSTS = { 1: 30000, 2: 60000, 3: 100000, 4: 200000, 5: 400000, 6: 800000, 7: 1400000, 8: 2000000 };
 function isMoneyPrestige(p = state.prestige || 0) {
   return p >= MONEY_PRESTIGE_FROM && p < PRESTIGE_MAX;
 }
@@ -9271,6 +9578,17 @@ function renderPrestigeView() {
       </div>
     </section>
     ${gains}
+    <section class="px-explain">
+      <strong>Comment marche le Prestige ?</strong>
+      <p>Le Prestige ne te fait <b>plus rien perdre</b> : tu gardes ton niveau, toutes tes cartes, ton argent, tes incubateurs, tes labos de mutation et leurs améliorations. Tu paies juste le prix du prestige suivant.</p>
+      <ul>
+        <li><b>Mutations</b> : chaque prestige débloque 2 nouvelles mutations (onglet Incubateurs → Mutations).</li>
+        <li><b>Séries</b> : à partir du Prestige 3, chaque prestige débloque 8 séries plus chères.</li>
+        <li><b>Donjons</b> : débloqués au Prestige 4. Envoie tes meilleures cartes ramener des boosters.</li>
+        <li><b>Bonus permanents</b> : revenus des incubateurs, XP gagnée et niveau max du Bonus XP augmentent.</li>
+      </ul>
+      <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} ${money(c).replace(",00", "")}</span>`).join("")}</p>
+    </section>
     ${maxed ? "" : moneyMode ? `<div class="px-loses px-keeps"><b>Tu gardes tout :</b><span>Niveau et XP</span><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
     <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span></div>
     <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Incubateurs, leurs améliorations et leurs cartes</span><span>Labos de mutation et leurs cartes (en cours compris)</span><span>Améliorations des labos</span></div>`}
@@ -9296,7 +9614,7 @@ function doPrestige() {
   if (isMoneyPrestige()) {
     const cost = moneyPrestigeCost();
     if (state.coins < cost) return pulseNoMoney();
-    if (!window.confirm(`Prestige ${state.prestige + 1} pour ${money(cost)}.\nTu gardes tes cartes, ton niveau, tes incubateurs et tes labos.\nContinuer ?`)) return;
+    if (!window.confirm(`Prestige ${state.prestige + 1} pour ${money(cost)}.\nTu ne perds rien : cartes, niveau, argent restant, incubateurs et labos sont gardés.\nContinuer ?`)) return;
     accrueSleeveIncome(Date.now(), { force: true });
     state.coins = Math.round((state.coins - cost) * 100) / 100;
     queueCoinBurst(-cost);
@@ -10005,6 +10323,42 @@ function isAdminAccount() {
   return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname) && String(state.account?.name || "").toLowerCase() === "admin";
 }
 
+// Codes de test: compte admin local, ou compte "paul" en ligne (le proprietaire du jeu).
+function isCodeAdmin() {
+  return isAdminAccount() || String(state.account?.name || "").toLowerCase() === "paul";
+}
+const ADMIN_CODES = {
+  PRESTIGE4: "Passer au Prestige 4 (donjons débloqués)",
+  "PRESTIGE+": "Prestige +1",
+  "PRESTIGE-": "Prestige −1",
+  ARGENT: "+10 000 000 €",
+  NIVEAU75: "Niveau 75",
+  CARTES: "+108 cartes (dont mutées)",
+  DONJONS: "Finir tous les donjons en cours",
+  MUTATIONS: "Finir toutes les mutations en cours"
+};
+function runAdminCode(raw) {
+  const code = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!isCodeAdmin() || !state.data) return showToast("<strong>Code</strong><span>Codes réservés au compte admin.</span>");
+  if (!ADMIN_CODES[code]) return showToast(`<strong>Code inconnu</strong><span>${escapeAttr(code || "(vide)")}</span>`);
+  if (code === "PRESTIGE4") state.prestige = Math.max(state.prestige || 0, 4);
+  if (code === "PRESTIGE+") state.prestige = Math.min(PRESTIGE_MAX, (state.prestige || 0) + 1);
+  if (code === "PRESTIGE-") state.prestige = Math.max(0, (state.prestige || 0) - 1);
+  if (code === "ARGENT") addCoins(10_000_000);
+  if (code === "NIVEAU75") adminSetLevel(MAX_LEVEL_BEFORE_PRESTIGE);
+  if (code === "CARTES") adminGiveCards();
+  if (code === "DONJONS") (state.dungeons || []).forEach((run) => { if (run) run.endsAt = Math.min(run.endsAt, Date.now()); });
+  if (code === "MUTATIONS") (state.mutationLabs || []).forEach((lab) => { if (lab.itemUid && lab.endsAt) lab.endsAt = Date.now(); });
+  ensureMutationLabs();
+  touchBinder();
+  renderAll();
+  updatePrestigeTabs();
+  tickDungeons();
+  if (activeView() === "dungeon") renderDungeons();
+  flushSave();
+  showToast(`<strong>Code ${escapeAttr(code)}</strong><span>${ADMIN_CODES[code]} : fait.</span>`, { kind: "level" });
+}
+
 function adminGiveCards() {
   const cards = playableCards().filter((card) => cardValue(card) > 0).sort((a, b) => cardValue(b) - cardValue(a));
   cards.slice(0, 48).forEach((card, index) => addToBinder({ card, psa: "psa10", mutation: index < MUTATIONS.length * 2 ? MUTATIONS[index % MUTATIONS.length].id : undefined }));
@@ -10045,11 +10399,11 @@ function adminMaxOut() {
 
 function renderAdminPanel() {
   let panel = document.getElementById("adminPanel");
-  if (!isAdminAccount()) {
+  if (!isCodeAdmin()) {
     panel?.remove();
     return;
   }
-  if (state.data && !window.localStorage.getItem("tcg-admin-maxed") && !renderAdminPanel.pending) {
+  if (isAdminAccount() && state.data && !window.localStorage.getItem("tcg-admin-maxed") && !renderAdminPanel.pending) {
     renderAdminPanel.pending = true;
     window.setTimeout(adminMaxOut, 0);
   }
@@ -10069,8 +10423,19 @@ function renderAdminPanel() {
       <button type="button" data-admin="cards">+108 cartes (mutées)</button>
       <button type="button" data-admin="labs">Finir les mutations</button>
       <button type="button" data-admin="crash">Remettre 0 €</button>
-    </div>`;
+    </div>
+    <form class="admin-code" data-admin-code>
+      <input type="text" name="code" placeholder="Code (ex. PRESTIGE4)" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <button type="submit">OK</button>
+    </form>
+    <small class="admin-code-list">${Object.entries(ADMIN_CODES).map(([code, label]) => `<b>${code}</b> ${label}`).join("<br>")}</small>`;
   document.body.appendChild(panel);
+  panel.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = event.target.querySelector("input[name=code]");
+    runAdminCode(input?.value);
+    if (input) input.value = "";
+  });
   panel.addEventListener("click", (event) => {
     const action = event.target.closest("[data-admin]")?.dataset.admin;
     if (!action || !state.data) return;
@@ -10640,6 +11005,8 @@ function renderAh() {
   const ah = state.ah;
   if (ui.marketStatus) ui.marketStatus.textContent = ah.online ? `${ah.listings.length} enchère${ah.listings.length > 1 ? "s" : ""} en cours` : "Hors ligne";
   if (ui.marketBalance) ui.marketBalance.textContent = creditMoney(state.coins);
+  const accountNamed = syncAccountName();
+  ui.playerNameInput?.closest(".market-name")?.classList.toggle("hidden", accountNamed);
   if (ui.playerNameInput && document.activeElement !== ui.playerNameInput) ui.playerNameInput.value = state.player.name;
   if (ui.playerNameInput) ui.playerNameInput.placeholder = playerName();
   ui.marketTabs?.forEach((tab) => {
@@ -11866,6 +12233,7 @@ setupTilt();
 setupPerfMode();
 setupTop();
 setupPrestigeMutations();
+setupDungeons();
 setupFavorites();
 setupFlip();
 setupLoto();

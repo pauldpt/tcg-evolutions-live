@@ -2,6 +2,14 @@
    Telephone: corrections de mise en page (charge en dernier).
    ============================================================ */
 
+/* SCROLL TELEPHONE: styles.css met "html, body { height: 100%; overflow: hidden }" (fait pour l'ordinateur).
+   Sur telephone html repassait en "visible" mais body restait "hidden": le navigateur applique alors ce
+   "hidden" a toute la fenetre => impossible de defiler au doigt (seul le defilement par programme marchait). */
+@media (max-width: 760px) {
+  html { height: auto !important; overflow-x: hidden !important; overflow-y: auto !important; }
+  html body { height: auto !important; min-height: 100% !important; overflow: visible !important; }
+}
+
 /* Loto: "Personne n'est encore inscrit" prenait la colonne de 12 px des lignes joueurs. */
 .loto-players .flip-empty {
   display: block !important;
