@@ -9246,7 +9246,8 @@ function renderPrestigeView() {
     </section>
     ${gains}
     ${maxed ? "" : moneyMode ? `<div class="px-loses px-keeps"><b>Tu gardes tout :</b><span>Niveau et XP</span><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
-    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span><span>Incubateurs et labos</span></div>`}
+    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span><span>Cartes posées dans les incubateurs et labos</span></div>
+    <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Nombre d'incubateurs</span><span>Améliorations des incubateurs</span><span>Nombre de labos</span></div>`}
     <ol class="px-path">${path}</ol>
     ${maxed || moneyMode ? "" : `
     <section class="prestige-keep">
@@ -9301,7 +9302,11 @@ function doPrestige() {
     binder.set(item.card.id, entry);
   });
   state.binder = binder;
-  state.sleeves = normalizeSleeves([]).map((slot) => ({ ...slot, cardId: "", itemUid: "", stored: 0 }));
+  // On garde le nombre d'incubateurs et leurs ameliorations (niveaux). Une carte gardee reste dans son incubateur.
+  const keptUids = new Set(keep.map((item) => item.uid));
+  state.sleeves = normalizeSleeves(state.sleeves || []).map((slot) => (keptUids.has(slot.itemUid)
+    ? { ...slot, stored: 0 }
+    : { ...slot, cardId: "", itemUid: "", stored: 0 }));
   state.mutationLabs = [];
   state.prestigeKeep = [];
   state.tradeSelected = [];
