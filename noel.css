@@ -1260,3 +1260,11 @@ html body .upgrade-dupes.active { color: #04351d; background: linear-gradient(18
 /* Resume du donjon: boutons en haut, toujours visibles */
 .pack-recap.is-dungeon .dg-recap-actions { position: sticky; top: 0; z-index: 5; justify-content: stretch; padding: 8px 0; background: linear-gradient(#141238 70%, transparent); }
 .pack-recap.is-dungeon .dg-recap-actions button { flex: 1 1 0; }
+
+/* Labos de mutation: plus rien ne deborde de la carte (v99) */
+html body .mut-lab { grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; }
+html body .mut-lab > * { min-width: 0; max-width: 100%; }
+html body .mut-lab.is-empty { place-content: center stretch; justify-items: center; text-align: center; }
+html body .mut-lab .mut-price-hint { display: block; white-space: normal; line-height: 1.35; }
+html body .mut-lab-speed { flex-wrap: wrap; justify-content: center; width: 100%; }
+html body .mut-lab-speed > button { flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.2; }

@@ -8102,6 +8102,19 @@ function lotoRng(seed) {
 // avec un PSA tire normalement. Meme graine = meme carte pour tout le monde.
 // Les manches d'avant LOTO_RANDOM_FROM_ROUND gardent l'ancien tirage (meilleure carte d'un booster).
 const LOTO_RANDOM_FROM_ROUND = 9982297;
+// A partir de cette manche, le lot peut avoir une mutation aleatoire (meme graine = meme mutation pour tous).
+const LOTO_MUTATION_FROM_ROUND = 9982440;
+const LOTO_MUTATION_CHANCE = 0.4;
+function lotoRollMutation(rng) {
+  if (rng() >= LOTO_MUTATION_CHANCE) return undefined;
+  const weights = MUTATIONS.map((_, index) => 0.72 ** index);
+  let pick = rng() * weights.reduce((sum, w) => sum + w, 0);
+  for (let i = 0; i < MUTATIONS.length; i += 1) {
+    pick -= weights[i];
+    if (pick <= 0) return MUTATIONS[i].id;
+  }
+  return MUTATIONS[0].id;
+}
 let lotoAllCards = null;
 function lotoPrize(seed, round = Infinity) {
   if (!seed || !state.data) return null;
@@ -8124,6 +8137,7 @@ function lotoPrize(seed, round = Infinity) {
     Math.random = rng;
     const card = cards[Math.floor(rng() * cards.length)];
     prize = { card, psa: rollPsaGrade().id, finish: "normal" };
+    if (round >= LOTO_MUTATION_FROM_ROUND && round !== Infinity) prize.mutation = lotoRollMutation(rng);
   } finally {
     Math.random = realRandom;
   }
@@ -8191,7 +8205,7 @@ function notifyLotoRound(round) {
   if (!prize) return;
   tab?.classList.add("has-news");
   if (first) return;
-  showToast(`<strong>🎟️ Nouveau loto</strong><span>En jeu : <b>${escapeAttr(prize.card.name)}</b> ${psaById(prize.psa).label} • ${money(itemFinalValue(prize))}. Inscription gratuite dans l'onglet Loto !</span>`, { kind: "income", duration: 6500 });
+  showToast(`<strong>🎟️ Nouveau loto</strong><span>En jeu : <b>${escapeAttr(prize.card.name)}</b> ${psaById(prize.psa).label}${prize.mutation ? ` <b>${mutationById(prize.mutation).label}</b>` : ""} • ${money(itemFinalValue(prize))}. Inscription gratuite dans l'onglet Loto !</span>`, { kind: "income", duration: 6500 });
 }
 
 async function joinLoto() {
@@ -8240,7 +8254,7 @@ function lotoPrizeHtml(prize, { big = false } = {}) {
   const psa = psaById(prize.psa);
   return `
     <div class="loto-prize-card ${big ? "is-big" : ""} ${psaVisualClass(prize)}" data-card="${prize.card.id}">
-      <div class="loto-prize-art">${big ? imageTag(prize.card) : thumbImageTag(prize.card)}</div>
+      <div class="loto-prize-art${mutationClass(prize)}${prize.mutation ? " has-tag" : ""}">${big ? imageTag(prize.card) : thumbImageTag(prize.card)}${mutationFx(prize)}${prize.mutation ? mutationBadge(prize, { short: !big }) : ""}</div>
       ${big ? `<div class="loto-prize-meta">
         <span class="loto-prize-set">${escapeAttr(set?.displayName || set?.name || "")}</span>
         <strong>${escapeAttr(prize.card.name)}</strong>
@@ -8881,22 +8895,22 @@ function setupFavorites() {
 // Chaque prestige remet le niveau a 1 et vide la collection, sauf N cartes choisies (N = numero du prestige),
 // et debloque 2 mutations. Quand toutes les mutations sont debloquees, plus de prestige possible.
 const MUTATIONS = [
-  { id: "gold", label: "Gold", mult: 1.25, chance: 0.9 },
-  { id: "diamond", label: "Diamond", mult: 1.5, chance: 0.85 },
-  { id: "bloodrot", label: "Bloodrot", mult: 2, chance: 0.8 },
-  { id: "candy", label: "Candy", mult: 4, chance: 0.75 },
-  { id: "lava", label: "Lava", mult: 6, chance: 0.7 },
-  { id: "galaxy", label: "Galaxy", mult: 7, chance: 0.66 },
-  { id: "yinyang", label: "Yin Yang", mult: 7.5, chance: 0.62 },
-  { id: "radioactive", label: "Radioactive", mult: 8.5, chance: 0.58 },
-  { id: "cursed", label: "Cursed", mult: 9, chance: 0.54 },
-  { id: "rainbow", label: "Rainbow", mult: 10, chance: 0.5 },
-  { id: "divine", label: "Divine", mult: 10, chance: 0.46 },
-  { id: "cyber", label: "Cyber", mult: 11, chance: 0.42 },
-  { id: "phantom", label: "Phantom", mult: 12, chance: 0.38 },
-  { id: "crystal", label: "Crystal", mult: 13, chance: 0.34 },
-  { id: "eclipse", label: "Eclipse", mult: 14, chance: 0.3 },
-  { id: "hacker", label: "Hacker", mult: 15, chance: 0.26 }
+  { id: "gold", label: "Gold", mult: 1.25, chance: 0.85 },
+  { id: "diamond", label: "Diamond", mult: 1.5, chance: 0.77 },
+  { id: "bloodrot", label: "Bloodrot", mult: 2, chance: 0.7 },
+  { id: "candy", label: "Candy", mult: 4, chance: 0.63 },
+  { id: "lava", label: "Lava", mult: 6, chance: 0.57 },
+  { id: "galaxy", label: "Galaxy", mult: 7, chance: 0.52 },
+  { id: "yinyang", label: "Yin Yang", mult: 7.5, chance: 0.48 },
+  { id: "radioactive", label: "Radioactive", mult: 8.5, chance: 0.44 },
+  { id: "cursed", label: "Cursed", mult: 9, chance: 0.4 },
+  { id: "rainbow", label: "Rainbow", mult: 10, chance: 0.36 },
+  { id: "divine", label: "Divine", mult: 10, chance: 0.33 },
+  { id: "cyber", label: "Cyber", mult: 11, chance: 0.3 },
+  { id: "phantom", label: "Phantom", mult: 12, chance: 0.26 },
+  { id: "crystal", label: "Crystal", mult: 13, chance: 0.22 },
+  { id: "eclipse", label: "Eclipse", mult: 14, chance: 0.19 },
+  { id: "hacker", label: "Hacker", mult: 15, chance: 0.16 }
 ];
 const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, index]));
 const MUTATIONS_PER_PRESTIGE = 2;
@@ -9241,7 +9255,8 @@ const DUNGEON_SLOTS = 3;
 const DUNGEON_TEAM_MAX = 5;
 const DUNGEON_BOOSTER_CHOICES = [1, 5, 10, 20, 50];
 const DUNGEON_BASE_MS = 4 * 60 * 1000; // equipe "a niveau" = 4 min par booster
-const DUNGEON_MIN_MS = 15 * 1000;
+const DUNGEON_MIN_MS = 45 * 1000;
+const DUNGEON_CARD_FULL = 100; // une carte "pleine" vaut 100 boosters de la serie
 const DUNGEON_MAX_MS = 12 * 60 * 1000;
 const dungeonUi = { slot: null, setId: "", boosters: 10, team: [], query: "" };
 
@@ -9258,14 +9273,23 @@ function dungeonTeamPower(items) {
   return items.reduce((sum, item) => sum + (item ? itemFinalValue(item) : 0), 0);
 }
 function dungeonDifficulty(set) {
-  return Math.max(1, boosterCost(set) || 1) * 500;
+  return Math.max(0.5, boosterCost(set) || 1) * DUNGEON_CARD_FULL;
 }
-// Racine carree: chaque carte ajoutee accelere, sans que ca bloque tout de suite au minimum.
-function dungeonSpeed(items, set) {
-  return clamp(Math.sqrt(dungeonTeamPower(items) / dungeonDifficulty(set)), 0.2, 16);
+// Chaque carte apporte au plus 1 point (sur 5): une carte surpuissante ne fait pas tout le travail,
+// il faut 5 bonnes cartes pour atteindre la vitesse max.
+function dungeonCardScore(item, set) {
+  return Math.min(1, Math.sqrt(itemFinalValue(item) / dungeonDifficulty(set)));
+}
+function dungeonTeamScore(items, set) {
+  return items.slice(0, DUNGEON_TEAM_MAX).reduce((sum, item) => sum + (item ? dungeonCardScore(item, set) : 0), 0);
 }
 function dungeonPerBoosterMs(items, set) {
-  return clamp(DUNGEON_BASE_MS / dungeonSpeed(items, set), DUNGEON_MIN_MS, DUNGEON_MAX_MS);
+  // 0 point = 12 min par booster, 5 points = 45 s (chaque point divise le temps par ~1,74).
+  const ratio = dungeonTeamScore(items, set) / DUNGEON_TEAM_MAX;
+  return Math.round(DUNGEON_MAX_MS * (DUNGEON_MIN_MS / DUNGEON_MAX_MS) ** ratio);
+}
+function dungeonSpeed(items, set) {
+  return DUNGEON_MAX_MS / dungeonPerBoosterMs(items, set);
 }
 function dungeonDurationMs(items, set, boosters) {
   return Math.round(dungeonPerBoosterMs(items, set) * Math.max(1, boosters));
@@ -9457,7 +9481,7 @@ function renderDungeons() {
     <section class="dg-hero">
       <span class="px-kicker">Prestige ${DUNGEON_PRESTIGE} • Donjons</span>
       <h2>Donjons</h2>
-      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures sont mises d'office). Tu paies les boosters au départ. Au retour, ils sont tous ouverts d'un coup, avec le résumé des cartes de la plus rare à la moins rare. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide : chaque carte ajoutée fait gagner du temps (de 15 s à 12 min par booster). Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
+      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures sont mises d'office). Tu paies les boosters au départ. Au retour, ils sont tous ouverts d'un coup, avec le résumé des cartes de la plus rare à la moins rare. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide : chaque carte compte pour 1/5 de la force (une carte qui vaut 100 boosters de la série est au max). De 12 min à 45 s par booster. Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
     </section>
     <div class="dg-slots">${slots}</div>
     ${dungeonUi.slot !== null && !runs[dungeonUi.slot] ? renderDungeonSetup() : ""}`;
@@ -9487,9 +9511,9 @@ function renderDungeonSetup() {
       </div>
       <div class="dg-stats">
         <article><b>${money(power)}</b><span>Puissance de l'équipe</span></article>
-        <article><b>${money(difficulty)}</b><span>Difficulté du donjon</span></article>
-        <article><b>x${speed.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}</b><span>Vitesse</span></article>
-        <article><b>${formatDungeonTime(per)}</b><span>Par booster${per <= DUNGEON_MIN_MS ? " (minimum)" : ""}</span></article>
+        <article><b>${money(difficulty)}</b><span>Carte au max</span></article>
+        <article><b>${dungeonTeamScore(team, set).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / ${DUNGEON_TEAM_MAX}</b><span>Force de l'équipe</span></article>
+        <article><b>${formatDungeonTime(per)}</b><span>Par booster${per <= DUNGEON_MIN_MS + 500 ? " (minimum)" : ""}</span></article>
         <article><b>${formatDungeonTime(ms)}</b><span>Durée totale</span></article>
         <article><b>${money(cost)}</b><span>Prix des boosters</span></article>
       </div>
@@ -9502,7 +9526,7 @@ function renderDungeonSetup() {
         <button type="button" class="flip-pick ${dungeonUi.team.includes(item.uid) ? "is-on" : ""}" data-dg-pick="${item.uid}">
           <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
           <span>${escapeAttr(item.card.name)}</span>
-          <small>${psaById(item.psa).label} • ${money(itemFinalValue(item))}</small>
+          <small>${psaById(item.psa).label} • ${money(itemFinalValue(item))} • force ${set ? dungeonCardScore(item, set).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : "?"}</small>
         </button>`).join("") || `<p class="flip-empty">Aucune carte libre.</p>`}</div>
     </section>`;
 }
@@ -10938,8 +10962,8 @@ async function applyAhMine(data) {
       notes.push(`<b>Combat</b> ${escapeAttr(mail.note || "Cartes reçues")}`);
     } else if (mail.kind === "loto") {
       const prize = lotoPrize(mail.seed, Number(mail.round) || Infinity);
-      if (prize) addToBinder({ card: prize.card, psa: psaById(prize.psa).id, finish: prize.finish });
-      notes.push(`<b>Loto gagné</b> ${escapeAttr(prize?.card.name || "Carte")} ${prize ? psaById(prize.psa).label : ""} • dans ton inventaire`);
+      if (prize) addToBinder({ card: prize.card, psa: psaById(prize.psa).id, finish: prize.finish, mutation: prize.mutation });
+      notes.push(`<b>Loto gagné</b> ${escapeAttr(prize?.card.name || "Carte")} ${prize ? psaById(prize.psa).label : ""}${prize?.mutation ? ` ${mutationById(prize.mutation).label}` : ""} • dans ton inventaire`);
     } else if (mail.kind === "duel") {
       if (mail.duel) settleDuel(mail.duel);
     } else if (mail.kind === "flipinfo") {
