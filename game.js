@@ -641,7 +641,7 @@ function cardValue(card) {
   return Number(card.price) || 0;
 }
 
-// Bonus XP: +5 niveaux max a chaque prestige (10 de base). Reduction boosters reste a 10.
+// (Ancien Bonus XP: ECONOMY_UPGRADES est vide, plus utilise.)
 function economyMaxLevel(upgradeId) {
   return upgradeId === "xpBoost" ? 10 + 5 * Math.max(0, state.prestige || 0) : 10;
 }
@@ -5794,7 +5794,7 @@ function renderPrestige() {
   if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
   if (ui.prestigeDescription) {
     ui.prestigeDescription.textContent = ready
-      ? "Prestige remet ton niveau, ton XP, ta collection, tes meilleurs boosters et vide tes incubateurs et ton argent. En échange, tes incubateurs produisent plus et le Bonus XP monte de 5 niveaux de plus, pour toujours."
+      ? "Le Prestige te remet au niveau 1, mais tu gardes tes cartes, ton argent, tes incubateurs et tes labos. En échange, tes incubateurs produisent plus et tu gagnes plus d'XP, pour toujours."
       : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur permanent sur tes incubateurs.`;
   }
   if (ui.prestigeCurrent) ui.prestigeCurrent.textContent = state.prestige;
@@ -10531,7 +10531,6 @@ function renderPrestigeView() {
     <div class="px-gains">
       <article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>
       <article><i>${icon("chart")}</i><b>x${prestigeXpMultiplier(p).toLocaleString("fr-FR")} → x${prestigeXpMultiplier(p + 1).toLocaleString("fr-FR")}</b><span>XP gagnée</span></article>
-      <article><i>${icon("chart")}</i><b>${10 + 5 * p} → ${10 + 5 * (p + 1)} niv.</b><span>Bonus XP maximum</span></article>
       ${moneyMode ? "" : `<article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>`}
       ${newSets.length ? `<article class="px-gain-sets"><i>${icon("cards")}</i><b>${newSets.length} séries</b><span>${newSets.map((set) => escapeAttr(set.name)).join(", ")}</span></article>` : ""}
       <article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>
@@ -10567,9 +10566,9 @@ function renderPrestigeView() {
       <ul>
         <li><b>Mutations</b> : chaque prestige débloque 2 nouvelles mutations (onglet Mutations).</li>
         <li><b>Séries</b> : à partir du Prestige 3, chaque prestige débloque 8 séries plus chères.</li>
-        <li><b>Bonus permanents</b> : revenus des incubateurs, XP gagnée et niveau max du Bonus XP augmentent.</li>
+        <li><b>Bonus permanents</b> : revenus des incubateurs +25 % et XP gagnée +50 % à chaque prestige.</li>
       </ul>
-      <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} ${money(c).replace(",00", "")}</span>`).join("")}</p>
+      <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} • ${c >= 1e6 ? `${(c / 1e6).toLocaleString("fr-FR")} M €` : `${(c / 1e3).toLocaleString("fr-FR")} k €`}</span>`).join("")}</p>
     </section>
     ${maxed ? "" : moneyMode ? `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP (retour niveau 1)</span></div>
     <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
