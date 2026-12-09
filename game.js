@@ -1582,7 +1582,8 @@ function renderSelectedCollectionButtons() {
     ui.openPack.textContent = "Patiente…";
     ui.openTen.textContent = "x10 • patiente…";
     window.clearTimeout(state.boosterCooldownTimer);
-    state.boosterCooldownTimer = window.setTimeout(renderSelectedCollectionButtons, Math.min(1000, waitMs));
+    // Serveur: heure figee, ce compte a rebours tournerait sans fin.
+    if (!SIM) state.boosterCooldownTimer = window.setTimeout(renderSelectedCollectionButtons, Math.min(1000, waitMs));
     return;
   }
   ui.openTen.textContent = locked ? "x10 verrouillé" : tenCost === 0 ? "Ouvrir x10 gratuit" : freeCount > 0 ? `Ouvrir x10 (${freeCount} gratuit${freeCount > 1 ? "s" : ""})` : "Ouvrir x10";
@@ -4107,6 +4108,7 @@ async function openBooster(times = 1) {
   // fermer l'onglet pendant l'ouverture ne fait plus perdre les cartes.
   state.packSession = times > 1 ? { items: [], packs: 0, total: times, cost, setId: state.selectedSet.id, shown: false } : null;
   state.pendingPacks = packs.slice(1);
+  state.lastPack = [];
   state.revealPack = packs[0];
   state.revealIndex = -1;
   state.summaryMode = false;
@@ -4115,6 +4117,8 @@ async function openBooster(times = 1) {
   state.packOpeningBusy = true;
   await Promise.race([preloadRevealPack(packs[0]), wait(1800)]);
   state.packOpeningBusy = false;
+  // Ferme pendant le chargement: les cartes sont deja rangees, on ne rouvre pas ce booster.
+  if (state.revealPack !== packs[0]) return;
   startPackReveal(packs[0]);
   runWhenIdle(() => renderPack(), 0);
 }
@@ -11741,7 +11745,21 @@ function requireAccount() {
   });
 }
 
+// Garde le serveur du jeu reveille (sinon la 1re action apres une pause prend plusieurs secondes).
+function keepServerWarm() {
+  const ping = () => {
+    if (document.visibilityState === "hidden") return;
+    fetch(`${GAME_API}?action=warm`, { cache: "no-store" }).catch(() => {});
+  };
+  ping();
+  window.setInterval(ping, 3 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") ping();
+  });
+}
+
 async function connectServerGame() {
+  keepServerWarm();
   // Securite: si un formulaire est parti "a l'ancienne", on retire pseudo/mot de passe de l'adresse.
   if (/[?&](name|password)=/.test(window.location.search)) window.history.replaceState(null, "", window.location.pathname);
   setupAccountUi();
