@@ -9751,9 +9751,9 @@ const DUNGEON_SLOTS = 3;
 const DUNGEON_TEAM_MAX = 5;
 const DUNGEON_BOOSTER_CHOICES = [1, 5, 10, 20, 50];
 const DUNGEON_BASE_MS = 4 * 60 * 1000; // equipe "a niveau" = 4 min par booster
-const DUNGEON_MIN_MS = 45 * 1000;
+const DUNGEON_MIN_MS = 18 * 1000;
 const DUNGEON_CARD_FULL = 100; // une carte "pleine" vaut 100 boosters de la serie
-const DUNGEON_MAX_MS = 12 * 60 * 1000;
+const DUNGEON_MAX_MS = 8 * 60 * 1000;
 const dungeonUi = { slot: null, setId: "", boosters: 10, team: [], query: "" };
 
 function dungeonUnlocked() {
@@ -9780,7 +9780,7 @@ function dungeonTeamScore(items, set) {
   return items.slice(0, DUNGEON_TEAM_MAX).reduce((sum, item) => sum + (item ? dungeonCardScore(item, set) : 0), 0);
 }
 function dungeonPerBoosterMs(items, set) {
-  // 0 point = 12 min par booster, 5 points = 45 s (chaque point divise le temps par ~1,74).
+  // 0 point = 8 min par booster, 5 points = 18 s (chaque point divise le temps par ~1,93).
   const ratio = dungeonTeamScore(items, set) / DUNGEON_TEAM_MAX;
   return Math.round(DUNGEON_MAX_MS * (DUNGEON_MIN_MS / DUNGEON_MAX_MS) ** ratio);
 }
@@ -9977,7 +9977,7 @@ function renderDungeons() {
     <section class="dg-hero">
       <span class="px-kicker">Prestige ${DUNGEON_PRESTIGE} • Donjons</span>
       <h2>Donjons</h2>
-      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures sont mises d'office). Tu paies les boosters au départ. Au retour, ils sont tous ouverts d'un coup, avec le résumé des cartes de la plus rare à la moins rare. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide : chaque carte compte pour 1/5 de la force (une carte qui vaut 100 boosters de la série est au max). De 12 min à 45 s par booster. Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
+      <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures sont mises d'office). Tu paies les boosters au départ. Au retour, ils sont tous ouverts d'un coup, avec le résumé des cartes de la plus rare à la moins rare. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide : chaque carte compte pour 1/5 de la force (une carte qui vaut 100 boosters de la série est au max). De 8 min à 18 s par booster (50 boosters en 15 min avec une équipe au max). Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
     </section>
     <div class="dg-slots">${slots}</div>
     ${dungeonUi.slot !== null && !runs[dungeonUi.slot] ? renderDungeonSetup() : ""}`;
