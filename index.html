@@ -8,10 +8,11 @@
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
-    <link rel="stylesheet" href="styles.css?v=glass-20261210s" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261210s" />
+    <link rel="stylesheet" href="styles.css?v=glass-20261210t" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261210t" />
     <link rel="stylesheet" href="noel.css?v=noel-17" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
+    <link rel="stylesheet" href="mobile.css?v=m14" />
   </head>
   <body>
     <main class="app-shell">
@@ -603,8 +604,8 @@
         <h3 id="perfModalTitle">Mode d'affichage</h3>
         <p class="perf-intro"></p>
         <div class="perf-options">
-          <button type="button" data-perf="normal"><b>Normal</b><span>Animations, reflets holo, effets de verre. Pour un PC correct.</span></button>
-          <button type="button" data-perf="low"><b>Low perf</b><span>Aucune animation, aucun flou ni ombre, ouvertures instantanées. Pour les petits PC.</span></button>
+          <button type="button" data-perf="normal"><b>Normal</b><span>Animations, reflets holo, effets de verre. Pour un PC ou un téléphone récent.</span></button>
+          <button type="button" data-perf="low"><b>Low perf</b><span>Aucune animation, aucun flou ni ombre, ouvertures instantanées. Pour les petits PC et les vieux téléphones.</span></button>
         </div>
       </div>
     </div>
@@ -622,7 +623,7 @@
       <div class="reveal-burst"></div>
       <div id="revealCounter" class="reveal-counter">1/10</div>
       <div id="revealStage" class="reveal-stage"></div>
-      <div class="tap-hint">Appuie pour révéler la suite</div>
+      <div class="tap-hint">Appuie pour révéler la suite<span class="tap-hint-mobile"> · maintiens pour aller vite</span></div>
     </div>
 
     <div id="upgradeOverlay" class="upgrade-overlay hidden" aria-live="polite">
@@ -630,6 +631,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261210s" defer></script>
+    <script src="game.js?v=glass-20261210t" defer></script>
   </body>
 </html>

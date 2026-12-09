@@ -1,0 +1,205 @@
+/* ============================================================
+   Telephone: corrections de mise en page (charge en dernier).
+   ============================================================ */
+
+/* Loto: "Personne n'est encore inscrit" prenait la colonne de 12 px des lignes joueurs. */
+.loto-players .flip-empty {
+  display: block !important;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  /* ----- Booster: le paquet au-dessus, les boutons en dessous (plus de boutons ecrases) ----- */
+  html body .pack-zone {
+    grid-template-columns: minmax(0, 1fr) !important;
+    justify-items: center !important;
+    gap: 14px !important;
+    min-height: 0 !important;
+  }
+  html body .pack-zone .pack-card {
+    width: min(58vw, 230px) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 5 / 8;
+    justify-self: center !important;
+  }
+  html body .pack-controls {
+    width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    gap: 10px !important;
+    align-items: stretch !important;
+  }
+  html body .pack-controls #openPack,
+  html body .pack-controls #openTen {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 54px !important;
+    height: auto !important;
+    border-radius: 16px !important;
+    white-space: normal !important;
+    writing-mode: horizontal-tb !important;
+    font-size: 15px !important;
+    padding: 10px 12px !important;
+  }
+  html body .pack-controls #packPriceNote,
+  html body .pack-controls #moneyError {
+    grid-column: 1 / -1 !important;
+    text-align: center !important;
+    width: 100% !important;
+  }
+}
+
+/* ----- Menu de tous les onglets (telephone) ----- */
+.nav-menu-button { display: none; }
+.nav-sheet.hidden { display: none !important; }
+.nav-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(8, 6, 30, .55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.nav-sheet-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(180deg, #2b2a8f, #1b1a63);
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, .35);
+  animation: nav-sheet-in .22s ease-out;
+}
+@keyframes nav-sheet-in { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.nav-sheet-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: #fff; font-size: 17px; }
+.nav-sheet-close { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .12); color: #fff; font-size: 16px; }
+.nav-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nav-sheet-grid button {
+  position: relative;
+  min-height: 52px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+  font: 700 13px/1.2 inherit;
+  font-family: inherit;
+}
+.nav-sheet-grid button.active { background: #fff; color: #1b1a63; }
+.nav-sheet-grid button.has-news::after { content: ""; position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: #ff4f8b; }
+
+@media (max-width: 760px) {
+  html body .sidebar .app-tabs { grid-column: 1 / 4 !important; min-width: 0; }
+  html body .nav-menu-button {
+    display: inline-flex;
+    grid-column: 4;
+    grid-row: 2;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    background: rgba(255, 255, 255, .12);
+    color: #fff;
+  }
+  /* Argent visible en entier sous l'XP (au lieu de "XP • ...") */
+  html body .profile-strip span { white-space: normal !important; overflow: visible !important; line-height: 1.25 !important; }
+}
+
+.tap-hint-mobile { display: none; }
+@media (hover: none) and (pointer: coarse) { .tap-hint-mobile { display: inline; } }
+/* Pas de menu "copier/enregistrer l'image" quand on maintient le doigt sur une carte */
+#revealOverlay, #revealOverlay img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Fenetre "Mode d'affichage" (1er lancement): elle s'ouvrait derriere le jeu, impossible a fermer. */
+html body #perfModal { z-index: 100001 !important; }
+
+@media (max-width: 760px) {
+  /* Incubateurs: bouton d'amelioration sur 2 lignes au lieu de "Ni... 115 €" */
+  html body .inc-level-button {
+    display: grid !important;
+    grid-template-columns: auto auto !important;
+    justify-content: center !important;
+    align-items: center !important;
+    height: auto !important;
+    min-height: 46px !important;
+    row-gap: 2px !important;
+    column-gap: 5px !important;
+    padding: 6px 8px !important;
+    line-height: 1.15 !important;
+  }
+  html body .inc-level-button svg { width: 13px !important; height: 13px !important; }
+  html body .inc-level-button span { overflow: visible !important; text-overflow: clip !important; white-space: nowrap !important; font-size: 11px !important; }
+  html body .inc-level-button b { grid-column: 1 / -1 !important; text-align: center !important; font-size: 12.5px !important; }
+}
+
+@media (max-width: 760px) {
+  /* Labos de mutation: la carte prenait tout l'ecran (380 px de haut) */
+  html body .mut-lab .mut-card-art { width: min(46vw, 170px) !important; max-width: 170px !important; height: auto !important; margin: 0 auto !important; justify-self: center !important; }
+  html body .mut-lab { gap: 8px !important; padding: 12px !important; }
+  html body .mut-lab-speed button { padding: 8px 10px !important; font-size: 12px !important; min-height: 38px; }
+}
+
+@media (max-width: 760px) {
+  /* En-tete des onglets: le resume passe a la ligne au lieu d'etre ecrase contre le titre */
+  html body .view-header { flex-wrap: wrap !important; row-gap: 6px !important; column-gap: 12px !important; }
+  html body .view-header > strong { margin-left: auto !important; text-align: right !important; min-width: 0 !important; }
+}
+
+@media (max-width: 760px) {
+  /* Bonus: le tableau PSA etait coupe dans une zone qui defilait a l'interieur de la page */
+  html body .rarity-lab-panel { max-height: none !important; overflow: visible !important; }
+  /* Upgrade: la liste reste dans sa zone (elle est longue), a la hauteur de l'ecran */
+  html body .upgrade-grid { max-height: 62vh !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+}
+
+@media (max-width: 760px) {
+  /* Meilleures cartes: la recherche prend toute la largeur (colonne vide de 84 px a cote) */
+  html body .top-toolbar { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+@media (max-width: 760px) {
+  /* Succes: le badge passe sous le texte (le texte n'avait que 110 px de large) */
+  html body .achievement-card {
+    grid-template-columns: 44px minmax(0, 1fr) !important;
+    column-gap: 12px !important;
+    row-gap: 6px !important;
+    padding: 12px !important;
+    align-items: start !important;
+  }
+  html body .achievement-card .medal-badge { width: 44px !important; height: 44px !important; grid-row: 1 / span 2; }
+  html body .achievement-card > div { min-width: 0 !important; }
+  html body .achievement-card .ach-state { grid-column: 2 !important; justify-self: start !important; }
+}
+
+/* Roue des boosters au doigt: le glissement vertical fait defiler la page (avant il etait capte par la roue). */
+@media (hover: none) and (pointer: coarse) {
+  html body .ring-stage { touch-action: pan-y !important; }
+}
+
+/* Fenetres (fiche carte, compte, choix d'incubateur): au-dessus de l'en-tete collant (z 500)
+   et de l'ecran d'ouverture (z 999). Avant: z 20, cachees sous l'en-tete sur telephone. */
+html body .card-modal { z-index: 1500 !important; }
+html body #perfModal { z-index: 100001 !important; }
+html body .upgrade-overlay,
+html body .flip-picker,
+html body .flip-overlay { z-index: 1400 !important; }
+
+/* Onglets: apres l'animation d'entree, plus aucune transformation. Sinon les fenetres "fixed" a l'interieur
+   (choix de carte des Mutations, du Combat...) se calaient sur l'onglet et non sur l'ecran: invisibles sur telephone. */
+html body .view-panel.active { transform: none; animation-fill-mode: backwards !important; }
+
+@media (max-width: 760px) {
+  /* Ouverture de booster: texte d'aide centre en bas */
+  html body .reveal-overlay .tap-hint { left: 0 !important; right: 0 !important; width: auto !important; text-align: center !important; padding: 0 16px calc(10px + env(safe-area-inset-bottom)) !important; transform: none !important; }
+}
+
+/* Table PSA: la barre de valeur des hautes notes (x5) depassait de sa case */
+html body .psa-bar { overflow: hidden !important; }

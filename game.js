@@ -1222,7 +1222,7 @@ function openPerfModal(firstLaunch = false) {
   if (!modal) return;
   const current = readPerfChoice() || "normal";
   modal.querySelector(".perf-intro").textContent = firstLaunch
-    ? "Choisis comment le jeu tourne sur ton PC. Tu pourras changer à tout moment avec le bouton sous ton profil."
+    ? "Choisis comment le jeu tourne sur ton appareil. Tu pourras changer à tout moment avec le bouton sous ton profil."
     : "Change le mode d'affichage. Le choix est gardé sur cet appareil.";
   modal.querySelectorAll("[data-perf]").forEach((button) => button.classList.toggle("is-current", !firstLaunch && button.dataset.perf === current));
   modal.classList.remove("hidden");
@@ -11208,16 +11208,19 @@ function setupBoosterRingInput(root) {
   }, { passive: false });
   stage.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
-    boosterRing.drag = { y: event.clientY, start: boosterRing.target, moved: false, id: event.pointerId, lastY: event.clientY, lastT: performance.now(), v: 0 };
+    // Telephone: glisser a gauche/droite tourne la roue, glisser vers le haut/bas fait defiler la page.
+    const touch = event.pointerType === "touch";
+    boosterRing.drag = { touch, x: event.clientX, y: event.clientY, start: boosterRing.target, moved: false, id: event.pointerId, lastY: touch ? event.clientX : event.clientY, lastT: performance.now(), v: 0 };
   });
   window.addEventListener("pointermove", (event) => {
     const drag = boosterRing.drag;
     if (!drag || drag.id !== event.pointerId) return;
-    const dy = event.clientY - drag.y;
+    const pos = drag.touch ? event.clientX : event.clientY;
+    const dy = pos - (drag.touch ? drag.x : drag.y);
     if (Math.abs(dy) > 6) drag.moved = true;
     const now = performance.now();
-    drag.v = (event.clientY - drag.lastY) / Math.max(1, now - drag.lastT);
-    drag.lastY = event.clientY;
+    drag.v = (pos - drag.lastY) / Math.max(1, now - drag.lastT);
+    drag.lastY = pos;
     drag.lastT = now;
     boosterRing.target = drag.start - dy / unit();
     ringAnimate();
@@ -11316,10 +11319,53 @@ function switchView(view) {
   const tabView = view === "sets" ? "opener" : view; // "Toutes les series" fait partie de l'onglet Booster
   ui.tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.view === tabView));
   ui.panels.forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
+  // Telephone: l'onglet choisi reste visible dans la barre qui defile.
+  const activeTab = [...ui.tabs].find((tab) => tab.classList.contains("active") && tab.closest(".app-tabs"));
+  const bar = activeTab?.closest(".app-tabs");
+  if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: activeTab.offsetLeft - (bar.clientWidth - activeTab.offsetWidth) / 2, behavior: "smooth" });
   nextFrame(() => renderActiveView(view));
 }
 
 ui.tabs.forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
+
+// Telephone: bouton "Menu" qui affiche tous les onglets d'un coup (la barre ne montre que 4 onglets).
+function setupMobileMenu() {
+  const nav = document.querySelector(".app-tabs");
+  if (!nav || document.querySelector(".nav-menu-button")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "nav-menu-button";
+  button.setAttribute("aria-label", "Tous les onglets");
+  button.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`;
+  nav.insertAdjacentElement("afterend", button);
+  const sheet = document.createElement("div");
+  sheet.className = "nav-sheet hidden";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-label", "Tous les onglets");
+  document.body.appendChild(sheet);
+  const close = () => sheet.classList.add("hidden");
+  button.addEventListener("click", () => {
+    const tabs = [...nav.querySelectorAll(".tab-button")].filter((tab) => !tab.hidden && getComputedStyle(tab).display !== "none");
+    sheet.innerHTML = `<div class="nav-sheet-card">
+      <header><strong>Onglets</strong><button type="button" class="nav-sheet-close" aria-label="Fermer">✕</button></header>
+      <div class="nav-sheet-grid">${tabs.map((tab) => `<button type="button" data-goto-view="${tab.dataset.view}" class="${tab.classList.contains("active") ? "active" : ""} ${tab.classList.contains("has-news") ? "has-news" : ""}">${escapeAttr(tab.textContent.trim())}</button>`).join("")}</div>
+    </div>`;
+    sheet.classList.remove("hidden");
+  });
+  sheet.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-goto-view]");
+    if (target) {
+      switchView(target.dataset.gotoView);
+      window.scrollTo({ top: 0 });
+      return close();
+    }
+    if (event.target === sheet || event.target.closest(".nav-sheet-close")) close();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+}
+setupMobileMenu();
 document.querySelectorAll("[data-view-back]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.viewBack)));
 
 ui.collectionList?.addEventListener("click", (event) => {
@@ -11726,8 +11772,40 @@ ui.revealOverlay?.addEventListener("click", (event) => {
     sellSummaryPack();
     return;
   }
+  if (Date.now() < holdRevealSuppressClickUntil) return; // le doigt vient de faire un defilement rapide
   revealNextFullScreen({ fromButton: Boolean(event.target.closest(".ps-next")) });
 });
+
+// Telephone: doigt maintenu sur l'ecran = defilement rapide des cartes (comme Espace maintenu sur PC).
+let holdRevealTimer = 0;
+let holdRevealActive = false;
+let holdRevealSuppressClickUntil = 0;
+function stopHoldReveal() {
+  clearTimeout(holdRevealTimer);
+  clearInterval(holdRevealTimer);
+  holdRevealTimer = 0;
+  if (holdRevealActive) holdRevealSuppressClickUntil = Date.now() + 400;
+  holdRevealActive = false;
+  if (!state.walkoutPlaying) state.walkoutHoldBlock = false;
+}
+ui.revealOverlay?.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "mouse") return;
+  if (event.target.closest("button, a, [data-wish], [data-sell-summary]")) return;
+  stopHoldReveal();
+  state.walkoutHoldBlock = false;
+  holdRevealTimer = setTimeout(() => {
+    holdRevealActive = true;
+    revealNextFullScreen();
+    holdRevealTimer = setInterval(() => {
+      // On s'arrete sur le dernier resume (rien a ouvrir apres), on traverse les resumes intermediaires du x10.
+      if (!ui.revealOverlay || ui.revealOverlay.classList.contains("hidden") || (state.summaryMode && !state.pendingPacks.length)) return stopHoldReveal();
+      if (state.walkoutHoldBlock) return; // la grosse animation se joue en entier
+      revealNextFullScreen();
+    }, 110);
+  }, 380);
+});
+["pointerup", "pointercancel", "pointerleave"].forEach((type) => ui.revealOverlay?.addEventListener(type, stopHoldReveal));
+ui.revealOverlay?.addEventListener("contextmenu", (event) => event.preventDefault());
 
 document.addEventListener("keydown", (event) => {
   if (event.code !== "Space") return;
