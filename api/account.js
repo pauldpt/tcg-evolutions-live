@@ -40,6 +40,6 @@ export default async function handler(req, res) {
   } catch (error) {
     const known = error instanceof AccountError;
     if (!known) console.error(error);
-    return send(res, known ? error.status : 500, { error: known ? error.message : "Erreur serveur." });
+    return send(res, known ? error.status : 500, { error: known ? error.message : "Erreur serveur.", ...(known ? error.extra || {} : {}) });
   }
 }

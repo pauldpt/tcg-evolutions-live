@@ -25,9 +25,24 @@ const SAVE_VERSION = 5;
 const SAVE_SEASON = 2;
 // Remise a zero d'un compte precis (decidee par le serveur): saison minimale imposee a ce compte.
 const FORCED_SEASON_KEY = "tcg-evolutions-forced-season";
+// La saison imposee est rangee PAR COMPTE: avant, elle valait pour tout le navigateur et effacait
+// la partie des autres comptes connectes sur le meme appareil.
+function forcedSeasonKey() {
+  try {
+    const account = JSON.parse(window.localStorage.getItem("tcg-evolutions-account") || "null");
+    const name = String(account?.name || "").trim().toLowerCase();
+    return name ? `${FORCED_SEASON_KEY}:${name}` : "";
+  } catch {
+    return "";
+  }
+}
 function requiredSeason() {
   let forced = 0;
-  try { forced = Number(window.localStorage.getItem(FORCED_SEASON_KEY)) || 0; } catch { forced = 0; }
+  try {
+    window.localStorage.removeItem(FORCED_SEASON_KEY); // ancienne cle commune a tout le navigateur
+    const key = forcedSeasonKey();
+    forced = key ? Number(window.localStorage.getItem(key)) || 0 : 0;
+  } catch { forced = 0; }
   return Math.max(SAVE_SEASON, forced);
 }
 // Anti-spam: petite attente obligatoire apres chaque ouverture (x1 comme x10).
@@ -9676,6 +9691,7 @@ async function accountRequest(action, { method = "GET", body } = {}) {
   if (!response.ok) {
     const failure = new Error(data.error || `Erreur ${response.status}`);
     failure.status = response.status;
+    failure.restored = Boolean(data.restored);
     throw failure;
   }
   applyForcedSeason(data.season);
@@ -9686,10 +9702,19 @@ async function accountRequest(action, { method = "GET", body } = {}) {
 function applyForcedSeason(season) {
   const wanted = Number(season) || 0;
   if (wanted <= requiredSeason()) return;
+  const key = forcedSeasonKey();
+  if (!key) return;
   try {
     const raw = window.localStorage.getItem(SAVE_KEY);
+    // La partie de cet appareil est deja de la bonne saison: on retient juste la saison, rien a effacer.
+    let localSeason = 0;
+    try { localSeason = Number(JSON.parse(raw || "null")?.season) || 0; } catch { localSeason = 0; }
+    if (localSeason >= wanted) {
+      window.localStorage.setItem(key, String(wanted));
+      return;
+    }
     if (raw) window.localStorage.setItem(`${SAVE_KEY}-season${requiredSeason()}`, raw);
-    window.localStorage.setItem(FORCED_SEASON_KEY, String(wanted));
+    window.localStorage.setItem(key, String(wanted));
     window.localStorage.removeItem(SAVE_KEY);
     window.localStorage.removeItem(LEGACY_SAVE_KEY);
   } catch {
@@ -9752,6 +9777,8 @@ async function uploadAccountSave({ force = false } = {}) {
     setAccountStatus("saved");
   } catch (error) {
     if (error.status === 401) return accountExpired();
+    // Partie restauree par l'admin sur le compte: on la recharge directement (jamais l'inverse).
+    if (error.status === 409 && error.restored) return downloadAccountSave();
     if (error.status === 409) return promptAccountConflict();
     setAccountStatus("error", error.message);
     throw error;
