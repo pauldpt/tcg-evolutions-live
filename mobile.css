@@ -143,6 +143,7 @@ html body #perfModal { z-index: 100001 !important; }
     padding: 6px 8px !important;
     line-height: 1.15 !important;
   }
+  html body .inc-level-button span em { font-size: 10.5px !important; }
   html body .inc-level-button svg { width: 13px !important; height: 13px !important; }
   html body .inc-level-button span { overflow: visible !important; text-overflow: clip !important; white-space: nowrap !important; font-size: 11px !important; }
   html body .inc-level-button b { grid-column: 1 / -1 !important; text-align: center !important; font-size: 12.5px !important; }

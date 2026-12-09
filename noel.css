@@ -1547,20 +1547,19 @@ html body .tab-button.events-tab-button.is-event-live:not(.active) {
 
 /* Bannière d'annonce qui défile en bas de l'écran */
 .event-marquee {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; cursor: pointer; overflow: hidden;
-  padding: 14px 0; color: #111; font-weight: 900; font-size: clamp(1rem, 2.6vw, 1.45rem); letter-spacing: .02em;
-  background: linear-gradient(90deg, var(--ev-color, #ffd84d), color-mix(in srgb, var(--ev-color, #ffd84d) 70%, #fff), var(--ev-color, #ffd84d));
-  box-shadow: 0 -8px 40px color-mix(in srgb, var(--ev-color, #ffd84d) 60%, transparent);
-  border-top: 2px solid rgba(255, 255, 255, .7);
-  animation: evMarqueeIn .45s cubic-bezier(.2, .9, .3, 1.2) both;
-  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; cursor: pointer; overflow: hidden; contain: layout paint;
+  padding: 7px 0; color: #111; font-weight: 800; font-size: clamp(.82rem, 1.8vw, 1rem); letter-spacing: .01em;
+  background: var(--ev-color, #ffd84d); border-top: 1px solid rgba(255, 255, 255, .6);
+  animation: evMarqueeIn .35s ease-out both;
+  padding-bottom: calc(7px + env(safe-area-inset-bottom, 0px));
 }
-.event-marquee.leaving { animation: evMarqueeOut .6s ease-in both; }
-.event-marquee-track { display: flex; width: max-content; white-space: nowrap; animation: evMarqueeScroll 11s linear infinite; }
-.event-marquee-track span { padding-right: 90px; }
-@keyframes evMarqueeIn { from { transform: translateY(110%); } to { transform: none; } }
-@keyframes evMarqueeOut { to { transform: translateY(110%); opacity: 0; } }
-@keyframes evMarqueeScroll { from { transform: translateX(100vw); } to { transform: translateX(-66%); } }
+.event-marquee.leaving { animation: evMarqueeOut .4s ease-in both; }
+.event-marquee-track { display: flex; width: max-content; white-space: nowrap; will-change: transform; animation: evMarqueeScroll 12s linear infinite; }
+.event-marquee-track span { padding-right: 60px; }
+@keyframes evMarqueeIn { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes evMarqueeOut { to { transform: translate3d(0, 100%, 0); opacity: 0; } }
+@keyframes evMarqueeScroll { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-25%, 0, 0); } }
+html.low-perf:not(#lp) .event-marquee-track { animation: evMarqueeScroll 12s linear infinite !important; }
 html body .tab-button.active:not(:disabled):hover { background: #fff !important; color: var(--x-blue) !important; }
 /* Compte obligatoire */
 .account-gate-note { display: none; }

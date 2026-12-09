@@ -5761,7 +5761,7 @@ function renderSleeves() {
           ${card ? `<button type="button" class="ghost-button inc-remove" data-inc-remove="${index}" aria-label="Retirer la carte" title="Retirer">${icon("cross")}</button>` : ""}
         </div>
         ${card ? `<button type="button" class="inc-level-button" data-inc-upgrade="${index}" ${!canUpgrade || state.coins < sleeveUpgradeCost(slot) ? "disabled" : ""}>
-          ${icon("bolt")}<span>${slot.level >= MAX_SLEEVE_LEVEL ? "Niveau max" : `Niv. ${slot.level + 1} (x${sleeveMultiplierAt(slot.level + 1).toLocaleString("fr-FR")})`}</span>${slot.level >= MAX_SLEEVE_LEVEL ? "" : `<b>${money(sleeveUpgradeCost(slot))}</b>`}
+          ${icon("bolt")}<span>${slot.level >= MAX_SLEEVE_LEVEL ? "Niveau max" : `Niv. ${slot.level + 1}<em>x${sleeveMultiplierAt(slot.level + 1).toLocaleString("fr-FR")}</em>`}</span>${slot.level >= MAX_SLEEVE_LEVEL ? "" : `<b>${money(sleeveUpgradeCost(slot))}</b>`}
         </button>` : ""}
         <div hidden>
         </div>
@@ -9902,11 +9902,11 @@ function announceGameEvent(ev) {
   bar.className = "event-marquee";
   bar.style.setProperty("--ev-color", t.color);
   const text = `${t.icon} ÉVÉNEMENT : ${t.label.toUpperCase()} pendant ${Math.round(t.ms / 60000)} min ! ${t.desc}`;
-  bar.innerHTML = `<div class="event-marquee-track"><span>${text}</span><span aria-hidden="true">${text}</span><span aria-hidden="true">${text}</span></div>`;
+  bar.innerHTML = `<div class="event-marquee-track"><span>${text}</span>${`<span aria-hidden="true">${text}</span>`.repeat(3)}</div>`;
   bar.addEventListener("click", () => { bar.remove(); switchView("events"); });
   document.body.appendChild(bar);
-  window.setTimeout(() => bar.classList.add("leaving"), 11500);
-  window.setTimeout(() => bar.remove(), 12200);
+  window.setTimeout(() => bar.classList.add("leaving"), 15500);
+  window.setTimeout(() => bar.remove(), 16000);
 }
 
 function updateEventTab(now = eventNow()) {
