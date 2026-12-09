@@ -11522,6 +11522,17 @@ const AH_DURATIONS = [
 ];
 const AH_DEPOSIT_RATE = 0.015;
 const AH_BID_STEP = 0.05;
+const AH_PRICE_MIN_RATE = 0.5;
+const AH_PRICE_MAX_RATE = 2;
+
+function ahPriceBounds(item) {
+  const ref = Math.round(itemFinalValue(item) * 100) / 100;
+  return {
+    ref,
+    lo: Math.max(0.01, Math.round(ref * AH_PRICE_MIN_RATE * 100) / 100),
+    hi: Math.max(0.01, Math.round(ref * AH_PRICE_MAX_RATE * 100) / 100)
+  };
+}
 let ahApiBase = AH_API;
 
 function loadAhSave(raw = {}, legacyMarket = null) {
@@ -11736,7 +11747,10 @@ async function ahPost(uid) {
   const buyout = Math.round(Number(form.querySelector("[data-ah-buyout]")?.value || 0) * 100) / 100;
   const hours = state.ah.sellHours;
   const deposit = ahDeposit(item, hours);
+  const bounds = ahPriceBounds(item);
   if (!(startBid >= 0.01)) return setAhMessage("Mise à prix invalide.");
+  if (startBid < bounds.lo || startBid > bounds.hi) return setAhMessage(`La mise à prix doit être entre ${creditMoney(bounds.lo)} et ${creditMoney(bounds.hi)} (50 à 200 % de la cote).`);
+  if (buyout && buyout > bounds.hi) return setAhMessage(`L'achat immédiat ne peut pas dépasser ${creditMoney(bounds.hi)} (200 % de la cote).`);
   if (buyout && buyout < startBid) return setAhMessage("L'achat immédiat doit être au moins égal à la mise à prix.");
   if (state.coins < deposit) return setAhMessage(`Il faut ${creditMoney(deposit)} de dépôt.`);
   const nonce = randomId("n-");
@@ -11750,7 +11764,7 @@ async function ahPost(uid) {
   setAhMessage("Mise en vente...");
   renderAh();
   try {
-    await ahRequest("post", { method: "POST", body: { cardId: item.card.id, psa: pending.psa, finish: item.finish, mutation: item.mutation || "", startBid, buyout, hours, deposit, nonce, name: playerName() } });
+    await ahRequest("post", { method: "POST", body: { cardId: item.card.id, psa: pending.psa, finish: item.finish, mutation: item.mutation || "", startBid, buyout, hours, deposit, ref: bounds.ref, nonce, name: playerName() } });
     state.ah.pendingPosts = state.ah.pendingPosts.filter((entry) => entry.nonce !== nonce);
     setAhMessage(`${item.card.name} mis aux enchères pour ${hours} h.`);
     showToast(`<strong>Mis en vente</strong><span>${escapeAttr(item.card.name)} ${psaLabel(item)} • dépôt ${creditMoney(deposit)}</span>`);
@@ -11967,6 +11981,8 @@ function renderAhSell() {
     const market = ahMarketPrice(selected.card.id, psaById(selected.psa).id);
     const base = market || ref;
     const deposit = ahDeposit(selected, ah.sellHours);
+    const bounds = ahPriceBounds(selected);
+    const clampPrice = (value) => Math.min(bounds.hi, Math.max(bounds.lo, value));
     const competitors = ah.listings.filter((listing) => listing.c === selected.card.id && listing.p === psaById(selected.psa).id && listing.bo).map((listing) => listing.bo).sort((a, b) => a - b);
     form = `
       <div class="market-sell-form">
@@ -11975,9 +11991,10 @@ function renderAhSell() {
           <strong>${escapeAttr(selected.card.name)} • ${psaLabel(selected)}${selected.mutation ? ` • ${escapeAttr(mutationById(selected.mutation)?.label || "")} ×${mutationById(selected.mutation)?.mult || 1}` : ""}</strong>
           <small>Cote ${money(ref)}${market ? ` • prix HDV ${money(market)}` : " • pas encore vendue à l'HDV"}${competitors.length ? ` • moins cher en vente: ${money(competitors[0])}` : ""} • vendeur PNJ: ${money(quickSellValue(selected))}</small>
           <div class="ah-sell-grid">
-            <label class="stake-control"><span>Mise à prix</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-ah-start value="${Math.max(0.01, base * 0.8).toFixed(2)}" /><b>€</b></label>
-            <label class="stake-control"><span>Achat immédiat</span><input type="number" min="0" step="0.01" inputmode="decimal" data-ah-buyout value="${Math.max(0.01, competitors.length ? competitors[0] - 0.01 : base).toFixed(2)}" /><b>€</b></label>
+            <label class="stake-control"><span>Mise à prix</span><input type="number" min="${bounds.lo.toFixed(2)}" max="${bounds.hi.toFixed(2)}" step="0.01" inputmode="decimal" data-ah-start value="${clampPrice(base * 0.8).toFixed(2)}" /><b>€</b></label>
+            <label class="stake-control"><span>Achat immédiat</span><input type="number" min="0" max="${bounds.hi.toFixed(2)}" step="0.01" inputmode="decimal" data-ah-buyout value="${clampPrice(competitors.length ? competitors[0] - 0.01 : base).toFixed(2)}" /><b>€</b></label>
           </div>
+          <small class="ah-price-range">Prix autorisé : ${money(bounds.lo)} à ${money(bounds.hi)} (50 à 200 % de la cote)</small>
           <div class="market-quick-prices" role="group" aria-label="Durée">
             ${AH_DURATIONS.map((duration) => `<button type="button" class="ghost-button ${duration.hours === ah.sellHours ? "active" : ""}" data-ah-hours="${duration.hours}">${duration.label}</button>`).join("")}
           </div>

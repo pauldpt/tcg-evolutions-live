@@ -9,7 +9,13 @@ const A = "p-aaaaaaaaaaaa", B = "p-bbbbbbbbbbbb", C = "p-cccccccccccc";
 for (const pid of [A, B, C]) await ah.authenticate(pid, `${pid}-secret-key-123456`);
 await assert.rejects(ah.authenticate(A, "mauvaise-cle-123456789"), /refusée/);
 
-const { listing } = await ah.post(A, { cardId: "sv03.5-006", psa: "psa10", startBid: 10, buyout: 50, hours: 12, name: "Alice", deposit: 1 });
+const { listing } = await ah.post(A, { cardId: "sv03.5-006", psa: "psa10", startBid: 10, buyout: 40, hours: 12, name: "Alice", deposit: 1, ref: 20 });
+// Prix bornés à 50–200 % de la cote.
+await assert.rejects(ah.post(A, { cardId: "sv03.5-009", psa: "psa9", startBid: 500, hours: 12, name: "Alice", ref: 20 }), /Mise à prix entre/);
+await assert.rejects(ah.post(A, { cardId: "sv03.5-009", psa: "psa9", startBid: 5, hours: 12, name: "Alice", ref: 20 }), /Mise à prix entre/);
+await assert.rejects(ah.post(A, { cardId: "sv03.5-009", psa: "psa9", startBid: 20, buyout: 41, hours: 12, name: "Alice", ref: 20 }), /Achat immédiat max/);
+await assert.rejects(ah.post(A, { cardId: "sv03.5-009", psa: "psa9", startBid: 10, hours: 12, name: "Alice" }), /Cote/);
+await assert.rejects(ah.post(A, { cardId: "sv03.5-009", psa: "psa9", startBid: 5000, hours: 12, name: "Alice", ref: 5000, deposit: 1 }), /incohérente/);
 await assert.rejects(ah.bid(A, { id: listing.id, amount: 20 }), /propre/);
 await ah.bid(B, { id: listing.id, amount: 10, name: "Bob" });
 await assert.rejects(ah.bid(C, { id: listing.id, amount: 10.2 }), /minimum/);
@@ -31,7 +37,7 @@ assert.equal(mine.mail[0].kind, "sold");
 assert.equal(mine.mail[0].gold, 11.45);
 
 // Achat immediat + ack du courrier.
-const second = (await ah.post(A, { cardId: "sv03.5-007", psa: "psa6", startBid: 2, buyout: 5, hours: 24, name: "Alice" })).listing;
+const second = (await ah.post(A, { cardId: "sv03.5-007", psa: "psa6", startBid: 2, buyout: 5, hours: 24, name: "Alice", ref: 4 })).listing;
 await assert.rejects(ah.buyout(B, { id: second.id, price: 4 }), /prix/);
 await ah.buyout(B, { id: second.id, price: 5, name: "Bob" });
 await assert.rejects(ah.buyout(C, { id: second.id, price: 5 }), /plus en vente/);
@@ -42,7 +48,7 @@ await ah.ackMail(B, { ids: mine.mail.map((m) => m.id) });
 assert.equal((await ah.mine(B)).mail.length, 0);
 
 // Expiration sans enchere -> carte rendue au vendeur.
-const third = (await ah.post(A, { cardId: "sv03.5-008", psa: "psa3", startBid: 1, hours: 12, name: "Alice" })).listing;
+const third = (await ah.post(A, { cardId: "sv03.5-008", psa: "psa3", startBid: 1, hours: 12, name: "Alice", ref: 2 })).listing;
 clock += 13 * 3600e3;
 await ah.browse();
 assert.ok((await ah.mine(A)).mail.some((m) => m.kind === "expired" && m.cardId === "sv03.5-008"));
