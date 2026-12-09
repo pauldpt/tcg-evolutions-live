@@ -1213,7 +1213,7 @@ html body .upgrade-dupes.active { color: #04351d; background: linear-gradient(18
 .px-explain .px-prices span { padding: 3px 9px; border-radius: 999px; background: rgba(255, 215, 106, .14); border: 1px solid rgba(255, 215, 106, .35); font-weight: 800; font-size: 12px; white-space: nowrap; }
 .px-explain .px-prices span.is-done { opacity: .45; text-decoration: line-through; }
 
-/* Donjons (v96) */
+/* Expéditions (v96) */
 .dungeon-view .prestige-body { display: grid; gap: 14px; }
 .dg-hero { display: grid; gap: 6px; padding: 18px; border-radius: 24px; background: linear-gradient(135deg, rgba(120, 60, 200, .35), rgba(20, 16, 70, .55)); border: 1px solid rgba(255, 255, 255, .14); }
 .dg-hero h2 { margin: 0; font-size: 26px; font-weight: 900; }
@@ -1257,7 +1257,7 @@ html body .upgrade-dupes.active { color: #04351d; background: linear-gradient(18
 .admin-code button { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: #ffd84d; color: #1b1a63; font-weight: 900; }
 .admin-code-list { display: block; padding: 0 12px 12px; font-size: 11px; line-height: 1.5; opacity: .85; }
 .flip-name.is-account span { font-size: 13px; }
-/* Resume du donjon: boutons en haut, toujours visibles */
+/* Resume du expédition: boutons en haut, toujours visibles */
 .pack-recap.is-dungeon .dg-recap-actions { position: sticky; top: 0; z-index: 5; justify-content: stretch; padding: 8px 0; background: linear-gradient(#141238 70%, transparent); }
 .pack-recap.is-dungeon .dg-recap-actions button { flex: 1 1 0; }
 

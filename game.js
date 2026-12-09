@@ -2102,7 +2102,7 @@ function lockedItemUids() {
   return locked;
 }
 
-// Cartes occupees ailleurs qu'en incubateur (labo de mutation, donjon): interdites dans les incubateurs.
+// Cartes occupees ailleurs qu'en incubateur (labo de mutation, expédition): interdites dans les incubateurs.
 function busyOutsideSleeves() {
   const busy = new Set();
   (state.mutationLabs || []).forEach((lab) => {
@@ -5340,7 +5340,7 @@ function ensureSleeves() {
   const busy = busyOutsideSleeves();
   state.sleeves.forEach((slot) => {
     if (!slot?.cardId) return;
-    // Carte deja dans un labo de mutation / un donjon: elle sort de l'incubateur (pas de double usage).
+    // Carte deja dans un labo de mutation / une expédition: elle sort de l'incubateur (pas de double usage).
     if (slot.itemUid && busy.has(slot.itemUid)) {
       slot.cardId = "";
       slot.itemUid = "";
@@ -5658,7 +5658,7 @@ function equipSleeve(slotIndex, itemUid) {
     .flatMap((entry) => sortedInventoryItems(entry))
     .find((item) => item.uid === itemUid);
   if (!selectedItem) return;
-  if (busyOutsideSleeves().has(selectedItem.uid)) return showToast("<strong>Carte occupée</strong><span>Elle est dans un labo de mutation ou en donjon.</span>");
+  if (busyOutsideSleeves().has(selectedItem.uid)) return showToast("<strong>Carte occupée</strong><span>Elle est dans un labo de mutation ou en expédition.</span>");
   const duplicatePsa = state.sleeves.some((otherSlot, index) => {
     if (index === slotIndex) return false;
     const otherItem = sleeveItem(otherSlot);
@@ -9743,8 +9743,8 @@ function tickMutations() {
   });
 }
 
-/* ----- Donjons (Prestige 4) -----
-   On envoie une equipe de cartes dans un donjon (une serie deja debloquee) pour ramener N boosters gratuits.
+/* ----- Expéditions (Prestige 4) -----
+   On envoie une equipe de cartes en expédition (une serie deja debloquee) pour ramener N boosters gratuits.
    Duree = N x temps par booster. Plus l'equipe vaut cher par rapport au prix du booster de la serie, plus c'est rapide. */
 const DUNGEON_PRESTIGE = 4;
 const DUNGEON_SLOTS = 3;
@@ -9834,10 +9834,10 @@ function startDungeon() {
   const runs = ensureDungeons();
   if (slot === null || runs[slot]) return;
   const set = collectionById(dungeonUi.setId);
-  if (!set || !isSetUnlocked(set)) return showToast("<strong>Donjon</strong><span>Choisis une série débloquée.</span>");
+  if (!set || !isSetUnlocked(set)) return showToast("<strong>Expédition</strong><span>Choisis une série débloquée.</span>");
   const locked = lockedItemUids();
   const team = dungeonUi.team.map(findInventoryItem).filter((item) => item && !locked.has(item.uid)).slice(0, DUNGEON_TEAM_MAX);
-  if (!team.length) return showToast("<strong>Donjon</strong><span>Mets au moins une carte dans l'équipe.</span>");
+  if (!team.length) return showToast("<strong>Expédition</strong><span>Mets au moins une carte dans l'équipe.</span>");
   const boosters = clamp(Math.round(Number(dungeonUi.boosters) || 1), 1, 50);
   const cost = dungeonCost(set, boosters);
   if (state.coins < cost) {
@@ -9863,7 +9863,7 @@ function collectDungeon(slot) {
   const run = runs[slot];
   if (!run || Date.now() < run.endsAt) return;
   if (state.revealPack.length || state.summaryMode || state.packOpeningBusy) {
-    return showToast("<strong>Donjon</strong><span>Finis d'abord l'ouverture en cours.</span>");
+    return showToast("<strong>Expédition</strong><span>Finis d'abord l'ouverture en cours.</span>");
   }
   const set = collectionById(run.setId);
   runs[slot] = null; // l'equipe revient (les cartes ne sont plus bloquees)
@@ -9877,7 +9877,7 @@ function collectDungeon(slot) {
   renderDungeons();
 }
 
-// Boosters des donjons: tout est ouvert d'un coup, puis un resume trie de la plus rare a la moins rare (puis par prix).
+// Boosters des expéditions: tout est ouvert d'un coup, puis un resume trie de la plus rare a la moins rare (puis par prix).
 function openFreePacks(set, count, paid = 0) {
   const items = [];
   for (let i = 0; i < count; i += 1) {
@@ -9910,13 +9910,13 @@ function renderDungeonRecap(items, set, packs, paid = 0) {
   const sellable = summarySellableValue(items);
   ui.revealOverlay.classList.remove("hidden", "is-walkout");
   ui.revealOverlay.classList.add("is-summary");
-  ui.revealCounter.textContent = "Donjon";
+  ui.revealCounter.textContent = "Expédition";
   ui.revealStage.innerHTML = `
     <div class="pack-recap is-session is-dungeon">
       <header class="ps-head">
         <div>
           <span class="ps-kicker">${escapeAttr(set.displayName || set.name)} • ${packs} booster${packs > 1 ? "s" : ""} • ${items.length} cartes</span>
-          <strong>Butin du donjon</strong>
+          <strong>Butin de l'expédition</strong>
         </div>
         <div class="ps-total"><b>${creditMoney(value)}</b>${paid ? `<small class="${value >= paid ? "is-up" : "is-down"}">${value >= paid ? "+" : "−"}${creditMoney(Math.abs(value - paid))} vs ${creditMoney(paid)} payés</small>` : ""}</div>
       </header>
@@ -9951,20 +9951,20 @@ function renderDungeons() {
   const body = document.getElementById("dungeonBody");
   if (!body || !state.data) return;
   if (!dungeonUnlocked()) {
-    body.innerHTML = `<section class="dg-hero"><span class="px-kicker">Donjons</span><h2>Débloqué au Prestige ${DUNGEON_PRESTIGE}</h2><p>Envoie tes meilleures cartes en expédition pour ramener des boosters.</p></section>`;
+    body.innerHTML = `<section class="dg-hero"><span class="px-kicker">Expéditions</span><h2>Débloqué au Prestige ${DUNGEON_PRESTIGE}</h2><p>Envoie tes meilleures cartes en expédition pour ramener des boosters.</p></section>`;
     return;
   }
   const runs = ensureDungeons();
   const now = Date.now();
   const slots = runs.map((run, index) => {
     if (!run) {
-      return `<article class="dg-slot is-empty"><span class="dg-num">Donjon ${index + 1}</span><p>Libre</p><button type="button" class="flip-cta" data-dg-setup="${index}">Préparer une expédition</button></article>`;
+      return `<article class="dg-slot is-empty"><span class="dg-num">Expédition ${index + 1}</span><p>Libre</p><button type="button" class="flip-cta" data-dg-setup="${index}">Préparer une expédition</button></article>`;
     }
     const set = collectionById(run.setId);
     const done = now >= run.endsAt;
     const pct = done ? 100 : clamp((now - run.startedAt) / Math.max(1, run.endsAt - run.startedAt) * 100, 0, 100);
     return `<article class="dg-slot ${done ? "is-done" : "is-running"}">
-      <span class="dg-num">Donjon ${index + 1}</span>
+      <span class="dg-num">Expédition ${index + 1}</span>
       <div class="dg-set">${set?.logo ? `<img src="${escapeAttr(set.logo)}" alt="" loading="lazy" />` : ""}<strong>${escapeAttr(set?.name || run.setId)}</strong><small>${run.boosters} booster${run.boosters > 1 ? "s" : ""} • équipe ${money(run.power)}</small></div>
       <div class="dg-team">${dungeonTeamThumbs(run.team)}</div>
       <div class="mut-progress"><i data-dg-bar="${index}" style="width:${pct.toFixed(1)}%"></i></div>
@@ -9975,8 +9975,8 @@ function renderDungeons() {
   }).join("");
   body.innerHTML = `
     <section class="dg-hero">
-      <span class="px-kicker">Prestige ${DUNGEON_PRESTIGE} • Donjons</span>
-      <h2>Donjons</h2>
+      <span class="px-kicker">Prestige ${DUNGEON_PRESTIGE} • Expéditions</span>
+      <h2>Expéditions</h2>
       <p>Choisis une série que tu as débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (tes meilleures sont mises d'office). Tu paies les boosters au départ. Au retour, ils sont tous ouverts d'un coup, avec le résumé des cartes de la plus rare à la moins rare. Plus ton équipe vaut cher par rapport au prix du booster, plus l'expédition est rapide : chaque carte compte pour 1/5 de la force (une carte qui vaut 100 boosters de la série est au max). De 8 min à 18 s par booster (50 boosters en 15 min avec une équipe au max). Les cartes parties sont bloquées jusqu'au retour, puis reviennent.</p>
     </section>
     <div class="dg-slots">${slots}</div>
@@ -9998,7 +9998,7 @@ function renderDungeonSetup() {
   const candidates = dungeonCandidates();
   return `
     <section class="dg-setup">
-      <header class="flip-section-head"><div><span class="flip-kicker">Donjon ${dungeonUi.slot + 1}</span><strong>Préparer l'expédition</strong></div><button type="button" class="ghost-button" data-dg-cancel>Annuler</button></header>
+      <header class="flip-section-head"><div><span class="flip-kicker">Expédition ${dungeonUi.slot + 1}</span><strong>Préparer l'expédition</strong></div><button type="button" class="ghost-button" data-dg-cancel>Annuler</button></header>
       <label class="dg-field"><span>Série (booster ramené)</span>
         <select data-dg-set>${sets.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === set?.id ? "selected" : ""}>${escapeAttr(item.name)} • ${boosterPriceLabel(item)}</option>`).join("")}</select>
       </label>
@@ -10047,7 +10047,7 @@ function tickDungeons() {
     tab.classList.toggle("has-news", runs.some((run) => run && Date.now() >= run.endsAt));
   }
   if (finished) {
-    showToast("<strong>Expédition terminée !</strong><span>Va dans l'onglet Donjons récupérer tes boosters.</span>", { kind: "income" });
+    showToast("<strong>Expédition terminée !</strong><span>Va dans l'onglet Expéditions récupérer tes boosters.</span>", { kind: "income" });
     saveGame();
     if (activeView() === "dungeon") renderDungeons();
   }
@@ -10194,7 +10194,7 @@ function renderPrestigeView() {
       <ul>
         <li><b>Mutations</b> : chaque prestige débloque 2 nouvelles mutations (onglet Mutations).</li>
         <li><b>Séries</b> : à partir du Prestige 3, chaque prestige débloque 8 séries plus chères.</li>
-        <li><b>Donjons</b> : débloqués au Prestige 4. Envoie tes meilleures cartes ramener des boosters.</li>
+        <li><b>Expéditions</b> : débloquées au Prestige 4. Envoie tes meilleures cartes ramener des boosters.</li>
         <li><b>Bonus permanents</b> : revenus des incubateurs, XP gagnée et niveau max du Bonus XP augmentent.</li>
       </ul>
       <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} ${money(c).replace(",00", "")}</span>`).join("")}</p>
@@ -10950,13 +10950,13 @@ function isCodeAdmin() {
   return isAdminAccount() || String(state.account?.name || "").toLowerCase() === "paul";
 }
 const ADMIN_CODES = {
-  PRESTIGE4: "Passer au Prestige 4 (donjons débloqués)",
+  PRESTIGE4: "Passer au Prestige 4 (expéditions débloquées)",
   "PRESTIGE+": "Prestige +1",
   "PRESTIGE-": "Prestige −1",
   ARGENT: "+10 000 000 €",
   NIVEAU75: "Niveau 75",
   CARTES: "+108 cartes (dont mutées)",
-  DONJONS: "Finir tous les donjons en cours",
+  EXPEDITIONS: "Finir toutes les expéditions en cours",
   MUTATIONS: "Finir toutes les mutations en cours"
 };
 function runAdminCode(raw) {
@@ -10969,7 +10969,7 @@ function runAdminCode(raw) {
   if (code === "ARGENT") addCoins(10_000_000);
   if (code === "NIVEAU75") adminSetLevel(MAX_LEVEL_BEFORE_PRESTIGE);
   if (code === "CARTES") adminGiveCards();
-  if (code === "DONJONS") (state.dungeons || []).forEach((run) => { if (run) run.endsAt = Math.min(run.endsAt, Date.now()); });
+  if (code === "EXPEDITIONS") (state.dungeons || []).forEach((run) => { if (run) run.endsAt = Math.min(run.endsAt, Date.now()); });
   if (code === "MUTATIONS") (state.mutationLabs || []).forEach((lab) => { if (lab.itemUid && lab.endsAt) lab.endsAt = Date.now(); });
   ensureMutationLabs();
   touchBinder();
