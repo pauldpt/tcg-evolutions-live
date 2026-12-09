@@ -948,7 +948,7 @@ async function init() {
 }
 
 function pickDefaultCollection() {
-  return pricedCollections().filter((item) => unlockLevel(item) <= state.level).sort((a, b) => {
+  return pricedCollections().filter((item) => isSetUnlocked(item)).sort((a, b) => {
     const scoreA = (a.pullable || a.images) * 3 + a.priced + a.cards;
     const scoreB = (b.pullable || b.images) * 3 + b.priced + b.cards;
     return scoreB - scoreA;
@@ -1101,7 +1101,7 @@ function renderCollections() {
     if (sort === "priceAsc") return priceA - priceB || a.name.localeCompare(b.name, "fr");
     if (sort === "priceDesc") return priceB - priceA || a.name.localeCompare(b.name, "fr");
     if (sort === "owned") return ownedInSet(b.id) / Math.max(1, b.cards) - ownedInSet(a.id) / Math.max(1, a.cards);
-    if (sort === "unlocked") return unlockLevel(a) - unlockLevel(b) || a.name.localeCompare(b.name, "fr");
+    if (sort === "unlocked") return unlockRank(a) - unlockRank(b) || a.name.localeCompare(b.name, "fr");
     if (sort === "cards") return b.cards - a.cards;
     return a.name.localeCompare(b.name, "fr");
   });
@@ -1109,16 +1109,15 @@ function renderCollections() {
   ui.collectionList.innerHTML = collections.map((item) => {
     const active = item.id === state.selectedSet?.id ? "active" : "";
     const logo = item.logo || item.symbol || "";
-    const required = unlockLevel(item);
-    const locked = required > state.level;
+    const locked = !isSetUnlocked(item);
     return `
       <button class="collection-card ${active} ${locked ? "locked" : ""}" type="button" data-set="${item.id}" ${locked ? "aria-disabled=\"true\"" : ""}>
         <span class="set-mark">${logo ? `<img src="${logo}" alt="" loading="lazy" />` : item.id.slice(0, 3).toUpperCase()}</span>
         <span class="set-copy">
           <strong>${item.displayName || item.name}</strong>
-          <small>${locked ? `Débloqué niv. ${required}` : `${ownedInSet(item.id)}/${item.cards} obtenues`}</small>
+          <small>${locked ? `Débloqué : ${unlockLabel(item)}` : `${ownedInSet(item.id)}/${item.cards} obtenues`}</small>
         </span>
-        <em>${locked ? `Niv. ${required}` : boosterPriceLabel(item)}</em>
+        <em>${locked ? unlockLabel(item) : boosterPriceLabel(item)}</em>
       </button>
     `;
   }).join("");
@@ -1131,7 +1130,7 @@ function renderSelectedCollection(options = {}) {
   const pullable = state.pullableCardsBySet.get(set.id) || [];
   const cost = effectiveBoosterCost(set);
   const setStats = statsForSet(set.id);
-  ui.setMeta.textContent = `${ownedInSet(set.id)}/${cards.length} collection • niv. ${unlockLevel(set)} • booster ${boosterPriceLabel(set)}`;
+  ui.setMeta.textContent = `${ownedInSet(set.id)}/${cards.length} collection • ${unlockLabel(set)} • booster ${boosterPriceLabel(set)}`;
   ui.setTitle.textContent = set.displayName || set.name;
   ui.packSet.textContent = "";
   ui.packArt.style.setProperty("--pack-hue", `${hashHue(set.id)}deg`);
@@ -1394,7 +1393,7 @@ function pricedCollections() {
 }
 
 function unlockedCollectionsCount() {
-  return pricedCollections().filter((collection) => unlockLevel(collection) <= state.level).length;
+  return pricedCollections().filter((collection) => isSetUnlocked(collection)).length;
 }
 
 function playableCards() {
@@ -1436,7 +1435,7 @@ function hasEnoughImages(collection) {
 
 function cheapestCollection() {
   return pricedCollections()
-    .filter((collection) => unlockLevel(collection) <= state.level)
+    .filter((collection) => isSetUnlocked(collection))
     .sort((a, b) => boosterCost(a) - boosterCost(b) || a.name.localeCompare(b.name, "fr"))[0] || null;
 }
 
@@ -1544,7 +1543,7 @@ function renderSelectedCollectionButtons() {
   const pullable = state.pullableCardsBySet.get(set.id) || [];
   const cost = effectiveBoosterCost(set);
   const tenCost = effectiveBoosterCost(set, 10);
-  const locked = unlockLevel(set) > state.level;
+  const locked = !isSetUnlocked(set);
   const freeCount = freeBoosterCount(set.id);
   const waitMs = Math.max(0, (state.boosterCooldownUntil || 0) - Date.now());
   ui.openPack.disabled = pullable.length < 4 || locked;
@@ -1552,7 +1551,7 @@ function renderSelectedCollectionButtons() {
   const emergency = isEmergencyFreeBooster(set);
   const cooldown = isCheapestCollection(set) && !emergency ? freeBoosterReadyIn() : 0;
   ui.openPack.textContent = locked
-    ? `Niveau ${unlockLevel(set)} requis`
+    ? unlockLabel(set, { long: true })
     : freeCount > 0 || emergency
       ? "Ouvrir gratuit"
       : `Ouvrir • ${money(cost)}`;
@@ -1743,15 +1742,15 @@ function renderCollectionSeries() {
 function renderCollectionDexSet(set) {
   const cards = state.cardsBySet.get(set.id) || [];
   const logo = set.logo || set.symbol || "";
-  const locked = unlockLevel(set) > state.level;
+  const locked = !isSetUnlocked(set);
   return `
     <button class="collection-card dex-set-card ${locked ? "locked" : ""}" type="button" data-dex-set="${set.id}">
       <span class="set-mark">${logo ? `<img src="${logo}" alt="" loading="lazy" />` : set.id.slice(0, 3).toUpperCase()}</span>
       <span class="set-copy">
         <strong>${set.displayName || set.name}</strong>
-        <small>${locked ? `Débloqué niv. ${unlockLevel(set)}` : `${ownedInSet(set.id)}/${cards.length} obtenues`}</small>
+        <small>${locked ? `Débloqué : ${unlockLabel(set)}` : `${ownedInSet(set.id)}/${cards.length} obtenues`}</small>
       </span>
-      <em>${locked ? `Niv. ${unlockLevel(set)}` : ""}</em>
+      <em>${locked ? unlockLabel(set) : ""}</em>
     </button>
   `;
 }
@@ -1760,7 +1759,7 @@ function compareCollectionDexSets(a, b) {
   const sort = state.fullCollectionSort || "level";
   if (sort === "owned") return ownedInSet(b.id) / Math.max(1, b.cards) - ownedInSet(a.id) / Math.max(1, a.cards);
   if (sort === "cards") return b.cards - a.cards;
-  if (sort === "level") return unlockLevel(a) - unlockLevel(b) || a.name.localeCompare(b.name, "fr");
+  if (sort === "level") return unlockRank(a) - unlockRank(b) || a.name.localeCompare(b.name, "fr");
   return (a.displayName || a.name).localeCompare(b.displayName || b.name, "fr");
 }
 
@@ -2032,7 +2031,7 @@ function queueCoinBurst(value) {
 
 function renderBattle() {
   if (!ui.battleSet) return;
-  const sets = pricedCollections().filter((set) => unlockLevel(set) <= state.level);
+  const sets = pricedCollections().filter((set) => isSetUnlocked(set));
   const current = ui.battleSet.value || state.selectedSet?.id || sets[0]?.id || "";
   ui.battleSet.innerHTML = sets.map((set) => `
     <option value="${set.id}" ${set.id === current ? "selected" : ""}>${set.displayName || set.name}</option>
@@ -4048,7 +4047,7 @@ async function openBooster(times = 1) {
     return;
   }
 
-  if (unlockLevel(state.selectedSet) > state.level) return;
+  if (!isSetUnlocked(state.selectedSet)) return;
   const waitMs = (state.boosterCooldownUntil || 0) - Date.now();
   if (waitMs > 0) {
     showToast(`<strong>Doucement !</strong><span>Prochain booster dans ${Math.ceil(waitMs / 1000)} s.</span>`);
@@ -4987,12 +4986,44 @@ function computePsa10Count() {
   return total;
 }
 
+// Deblocage des series dans l'ordre croissant du prix du booster:
+// les moins cheres s'etalent du niveau 1 au niveau 75, les plus cheres se debloquent
+// avec les Prestiges 3 a 8 (SETS_PER_PRESTIGE series a chaque prestige).
+const PRESTIGE_SET_FIRST = 3;
+const SETS_PER_PRESTIGE = 8;
+function setUnlockPlan() {
+  if (!state.data) return { rank: new Map(), levelCount: 1 };
+  return memoStatic("setUnlockPlan", () => {
+    const sorted = pricedCollections().slice().sort((a, b) => boosterCost(a) - boosterCost(b) || a.name.localeCompare(b.name, "fr"));
+    const prestigeSlots = (PRESTIGE_MAX - PRESTIGE_SET_FIRST + 1) * SETS_PER_PRESTIGE;
+    const levelCount = Math.max(2, sorted.length - prestigeSlots);
+    return { rank: new Map(sorted.map((item, index) => [item.id, index])), levelCount };
+  });
+}
+function unlockRank(collection) {
+  return setUnlockPlan().rank.get(collection?.id) ?? 1e6;
+}
+function unlockPrestige(collection) {
+  const { levelCount } = setUnlockPlan();
+  const rank = unlockRank(collection);
+  if (rank === 1e6 || rank < levelCount) return 0;
+  return Math.min(PRESTIGE_MAX, PRESTIGE_SET_FIRST + Math.floor((rank - levelCount) / SETS_PER_PRESTIGE));
+}
 function unlockLevel(collection) {
-  const indexes = memoStatic("collectionIndex", () => new Map((state.data?.collections || []).map((item, index) => [item.id, index])));
-  const index = indexes.get(collection?.id) ?? 0;
-  // Series etalees du niveau 1 au niveau 75.
-  const total = Math.max(2, state.data?.collections?.length || 2);
-  return Math.max(1, Math.min(SETS_UNLOCK_MAX_LEVEL, 1 + Math.round(index / (total - 1) * (SETS_UNLOCK_MAX_LEVEL - 1))));
+  const { levelCount } = setUnlockPlan();
+  const rank = unlockRank(collection);
+  if (rank >= levelCount) return SETS_UNLOCK_MAX_LEVEL;
+  return Math.max(1, Math.min(SETS_UNLOCK_MAX_LEVEL, 1 + Math.round(rank / (levelCount - 1) * (SETS_UNLOCK_MAX_LEVEL - 1))));
+}
+function isSetUnlocked(collection) {
+  const prestige = unlockPrestige(collection);
+  if (prestige) return (state.prestige || 0) >= prestige;
+  return unlockLevel(collection) <= state.level;
+}
+function unlockLabel(collection, { long = false } = {}) {
+  const prestige = unlockPrestige(collection);
+  if (prestige) return long ? `Prestige ${prestige} requis` : `Prestige ${prestige}`;
+  return long ? `Niveau ${unlockLevel(collection)} requis` : `Niv. ${unlockLevel(collection)}`;
 }
 
 function collectionById(setId) {
@@ -8538,7 +8569,7 @@ function renderDuels() {
 function renderDuelCreator() {
   const q = normalize(duelUi.query || "");
   const sets = pricedCollections()
-    .filter((set) => unlockLevel(set) <= state.level && boosterCost(set) > 0)
+    .filter((set) => isSetUnlocked(set) && boosterCost(set) > 0)
     .filter((set) => !q || normalize(set.name).includes(q))
     .sort((a, b) => boosterCost(b) - boosterCost(a))
     .slice(0, 80);
@@ -9177,6 +9208,7 @@ function renderPrestigeView() {
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 120);
   const moneyMode = isMoneyPrestige(p);
+  const newSets = pricedCollections().filter((set) => unlockPrestige(set) === p + 1).sort((a, b) => unlockRank(a) - unlockRank(b));
   const cost = moneyPrestigeCost(p);
   const levelPct = moneyMode ? Math.min(100, Math.floor(state.coins / cost * 100)) : Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
   const nextIncome = 1 + (p + 1) * 0.25;
@@ -9185,6 +9217,7 @@ function renderPrestigeView() {
       <article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>
       <article><i>${icon("chart")}</i><b>${10 + 5 * p} → ${10 + 5 * (p + 1)} niv.</b><span>Bonus XP maximum</span></article>
       ${moneyMode ? "" : `<article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>`}
+      ${newSets.length ? `<article class="px-gain-sets"><i>${icon("cards")}</i><b>${newSets.length} séries</b><span>${newSets.map((set) => escapeAttr(set.name)).join(", ")}</span></article>` : ""}
       <article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>
     </div>`;
   const path = Array.from({ length: PRESTIGE_MAX }, (_, index) => {
@@ -10930,7 +10963,7 @@ function ringRefreshSoon() {
 }
 
 function ringCollections() {
-  return pricedCollections().slice().sort((a, b) => unlockLevel(a) - unlockLevel(b) || a.name.localeCompare(b.name, "fr"));
+  return pricedCollections().slice().sort((a, b) => unlockRank(a) - unlockRank(b) || a.name.localeCompare(b.name, "fr"));
 }
 
 function ringWrap(index) {
@@ -10940,8 +10973,8 @@ function ringWrap(index) {
 
 function ringPackHtml(set) {
   if (!set) return "";
-  const locked = unlockLevel(set) > state.level;
-  return `<span class="ring-pack-shine"></span>${set.logo ? `<img src="${escapeAttr(set.logo)}" alt="" decoding="async" draggable="false" />` : ""}<b>${escapeAttr(set.name)}</b><small>${locked ? `🔒 Niv. ${unlockLevel(set)}` : boosterPriceLabel(set)}</small>`;
+  const locked = !isSetUnlocked(set);
+  return `<span class="ring-pack-shine"></span>${set.logo ? `<img src="${escapeAttr(set.logo)}" alt="" decoding="async" draggable="false" />` : ""}<b>${escapeAttr(set.name)}</b><small>${locked ? `🔒 ${unlockLabel(set)}` : boosterPriceLabel(set)}</small>`;
 }
 
 function buildBoosterRing() {
@@ -10986,7 +11019,7 @@ function ringFill(node, index, force) {
     node.dataset.key = key;
     node.dataset.ringIndex = String(index);
     node.innerHTML = ringPackHtml(boosterRing.list[index]);
-    node.classList.toggle("is-locked", unlockLevel(boosterRing.list[index]) > state.level);
+    node.classList.toggle("is-locked", !isSetUnlocked(boosterRing.list[index]));
     node.classList.toggle("is-selected", id === state.selectedSet?.id);
   }
 }
@@ -11119,7 +11152,7 @@ function ringScheduleSelect() {
   boosterRing.settleTimer = window.setTimeout(() => {
     if (boosterRing.drag || Math.abs(boosterRing.target - boosterRing.pos) > 0.01) return;
     const set = boosterRing.list[ringWrap(Math.round(boosterRing.pos))];
-    if (!set || set.id === state.selectedSet?.id || unlockLevel(set) > state.level) return;
+    if (!set || set.id === state.selectedSet?.id || !isSetUnlocked(set)) return;
     if (state.packOpeningBusy || state.awaitingPackOpen || state.revealPack?.length) return;
     selectBoosterSet(set, { stay: true });
     boosterRing.nodes.forEach((node) => node.classList.toggle("is-selected", node.dataset.ringIndex === String(ringWrap(Math.round(boosterRing.pos)))));
@@ -11176,7 +11209,7 @@ function setupBoosterRingInput(root) {
     const slotIndex = Number(pack.dataset.ringIndex);
     const set = boosterRing.list[slotIndex];
     if (!pack.classList.contains("is-center")) return ringGoToIndex(slotIndex);
-    if (set && unlockLevel(set) > state.level) return showToast(`<strong>${escapeAttr(set.name)}</strong><span>Débloqué au niveau ${unlockLevel(set)}.</span>`);
+    if (set && !isSetUnlocked(set)) return showToast(`<strong>${escapeAttr(set.name)}</strong><span>${unlockLabel(set, { long: true })}.</span>`);
     if (set && set.id !== state.selectedSet?.id) selectBoosterSet(set, { stay: true });
   });
   root.addEventListener("keydown", (event) => {
@@ -11258,7 +11291,7 @@ ui.collectionList?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-set]");
   if (!button) return;
   const collection = state.data.collections.find((item) => item.id === button.dataset.set);
-  if (!collection || unlockLevel(collection) > state.level) return;
+  if (!collection || !isSetUnlocked(collection)) return;
   selectBoosterSet(collection);
 });
 
