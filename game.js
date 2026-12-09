@@ -17,8 +17,8 @@ function requiredSeason() {
   try { forced = Number(window.localStorage.getItem(FORCED_SEASON_KEY)) || 0; } catch { forced = 0; }
   return Math.max(SAVE_SEASON, forced);
 }
-// Anti-spam: attente obligatoire apres chaque ouverture (4 s par booster, donc 40 s apres un x10).
-const BOOSTER_COOLDOWN_MS = 4000;
+// Anti-spam: petite attente obligatoire apres chaque ouverture (x1 comme x10).
+const BOOSTER_COOLDOWN_MS = 1500;
 const STARTING_CREDITS = 250;
 // Economie: un booster coute un peu moins que sa valeur marche moyenne,
 // mais la revente instantanee au shop ne rend que QUICK_SELL_RATE de la valeur.
@@ -1535,8 +1535,8 @@ function renderSelectedCollectionButtons() {
   if (waitMs > 0 && !locked && !revealing) {
     ui.openPack.disabled = true;
     ui.openTen.disabled = true;
-    ui.openPack.textContent = `Attends ${Math.ceil(waitMs / 1000)} s`;
-    ui.openTen.textContent = `x10 dans ${Math.ceil(waitMs / 1000)} s`;
+    ui.openPack.textContent = "Patiente…";
+    ui.openTen.textContent = "x10 • patiente…";
     window.clearTimeout(state.boosterCooldownTimer);
     state.boosterCooldownTimer = window.setTimeout(renderSelectedCollectionButtons, Math.min(1000, waitMs));
     return;
@@ -4040,7 +4040,7 @@ async function openBooster(times = 1) {
   if (times - freeUsed > 0 && isEmergencyFreeBooster(state.selectedSet)) state.lastFreeBoosterAt = Date.now();
   state.coins = Math.max(0, Math.round((state.coins - cost) * 100) / 100);
   if (cost > 0) queueCoinBurst(-cost);
-  state.boosterCooldownUntil = Date.now() + BOOSTER_COOLDOWN_MS * times;
+  state.boosterCooldownUntil = Date.now() + BOOSTER_COOLDOWN_MS;
   const packs = [];
   for (let i = 0; i < times; i += 1) {
     const pack = generatePack(state.selectedSet.id);
@@ -4623,6 +4623,8 @@ function closeRevealOverlay() {
   state.walkoutPlaying = false;
   state.walkout = null;
   state.packSession = null;
+  // Le cooldown repart a la fermeture du resume: 1,5 s avant de pouvoir relancer.
+  state.boosterCooldownUntil = Math.max(state.boosterCooldownUntil || 0, Date.now() + BOOSTER_COOLDOWN_MS);
   ui.revealOverlay.classList.add("hidden");
   ui.revealOverlay.classList.remove("is-summary", "is-walkout");
   state.summaryMode = false;
@@ -5982,7 +5984,7 @@ function loadSave() {
       window.setTimeout(() => showToast("<strong>Nouvelle saison</strong><span>Tout le monde repart de zéro : nouveaux taux de drop, Prestige au niveau 75.</span>", { kind: "income" }), 2500);
       return;
     }
-    state.boosterCooldownUntil = Math.min(Date.now() + BOOSTER_COOLDOWN_MS * 10, Number(save.boosterCooldownUntil) || 0);
+    state.boosterCooldownUntil = Math.min(Date.now() + BOOSTER_COOLDOWN_MS, Number(save.boosterCooldownUntil) || 0);
     state.opened = save.opened || 0;
     state.level = Math.max(1, save.level || 1);
     state.xp = save.xp || 0;
