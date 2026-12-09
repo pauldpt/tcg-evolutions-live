@@ -244,6 +244,7 @@ const ui = {
   cardTypeFilter: document.getElementById("cardTypeFilter"),
   cardRarityFilter: document.getElementById("cardRarityFilter"),
   cardDuplicateFilter: document.getElementById("cardDuplicateFilter"),
+  cardMutationFilter: document.getElementById("cardMutationFilter"),
   sellFilteredDupes: document.getElementById("sellFilteredDupes"),
   binderGrid: document.getElementById("binderGrid"),
   fullCollectionSearch: document.getElementById("fullCollectionSearch"),
@@ -363,6 +364,7 @@ const state = {
   cardTypeFilter: "",
   cardRarityFilter: "",
   cardDuplicateFilter: "",
+  cardMutationFilter: "",
   fullCollectionFilter: "",
   fullCollectionSort: "level",
   collectionSetId: "",
@@ -1636,6 +1638,7 @@ function compareBinderEntries(a, b) {
   if (sort === "priceDesc") return itemFinalValue(bestInventoryItem(b)) - itemFinalValue(bestInventoryItem(a)) || a.card.name.localeCompare(b.card.name, "fr");
   if (sort === "type") return cardTypeLabel(a.card).localeCompare(cardTypeLabel(b.card), "fr") || a.card.name.localeCompare(b.card.name, "fr");
   if (sort === "name") return a.card.name.localeCompare(b.card.name, "fr");
+  if (sort === "mutation") return entryMutationRank(b) - entryMutationRank(a) || itemFinalValue(bestInventoryItem(b)) - itemFinalValue(bestInventoryItem(a)) || a.card.name.localeCompare(b.card.name, "fr");
   return effectiveRarityScore(b.card) - effectiveRarityScore(a.card) || itemFinalValue(bestInventoryItem(b)) - itemFinalValue(bestInventoryItem(a));
 }
 
@@ -1664,6 +1667,21 @@ function matchesCardRarityFilter(card) {
   if (filter === "rainbow") return rarity.includes("rainbow") || rarity.includes("arc") || rarity.includes("secret");
   if (filter === "hyper") return rarity.includes("hyper") || rarity.includes("gold") || rarity.includes("couronne");
   return true;
+}
+
+// Meilleure mutation possedee pour cette carte (-1 = aucune).
+function entryMutationRank(entry) {
+  const items = Array.isArray(entry?.items) ? entry.items : [];
+  return items.reduce((best, item) => (item?.mutation && MUTATION_INDEX.has(item.mutation) ? Math.max(best, MUTATION_INDEX.get(item.mutation)) : best), -1);
+}
+
+function matchesMutationFilter(entry) {
+  const filter = state.cardMutationFilter;
+  if (!filter) return true;
+  const hasMutation = (Array.isArray(entry.items) ? entry.items : []).some((item) => item?.mutation);
+  if (filter === "any") return hasMutation;
+  if (filter === "none") return !hasMutation;
+  return (Array.isArray(entry.items) ? entry.items : []).some((item) => item?.mutation === filter);
 }
 
 function matchesDuplicateFilter(entry) {
@@ -2158,7 +2176,8 @@ function filteredBinderEntries() {
     .filter((entry) => !query || normalize(entry.card.name).includes(query) || normalize(entry.card.setName).includes(query))
     .filter((entry) => matchesCardTypeFilter(entry.card))
     .filter((entry) => matchesCardRarityFilter(entry.card))
-    .filter((entry) => matchesDuplicateFilter(entry));
+    .filter((entry) => matchesDuplicateFilter(entry))
+    .filter((entry) => matchesMutationFilter(entry));
 }
 
 function sellFilteredDuplicates() {
@@ -12401,6 +12420,14 @@ ui.cardRarityFilter?.addEventListener("change", (event) => {
   state.cardRarityFilter = event.target.value;
   renderBinder();
 });
+
+if (ui.cardMutationFilter) {
+  ui.cardMutationFilter.insertAdjacentHTML("beforeend", MUTATIONS.map((m) => `<option value="${m.id}">${m.label}</option>`).join(""));
+  ui.cardMutationFilter.addEventListener("change", (event) => {
+    state.cardMutationFilter = event.target.value;
+    renderBinder();
+  });
+}
 
 ui.cardDuplicateFilter?.addEventListener("change", (event) => {
   state.cardDuplicateFilter = event.target.value;

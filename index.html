@@ -38,22 +38,21 @@
         <nav class="app-tabs" aria-label="Navigation">
           <button class="tab-button active" type="button" data-view="opener">Booster</button>
           <button class="tab-button" type="button" data-view="inventory">Inventaire</button>
-          <button class="tab-button" type="button" data-view="collection">Cartes</button>
-          <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
-          <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
-          <button class="tab-button loto-tab-button" type="button" data-view="loto">Loto</button>
           <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
           <button class="tab-button" type="button" data-view="mutation" hidden>Mutations</button>
+          <button class="tab-button loto-tab-button" type="button" data-view="loto">Loto</button>
           <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
+          <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
+          <button class="tab-button" type="button" data-view="dungeon" hidden>Donjons</button>
           <button class="tab-button" type="button" data-view="rarityLab">PSA</button>
+          <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
           <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
+          <button class="tab-button" type="button" data-view="collection">Cartes</button>
           <button class="tab-button top-tab-button" type="button" data-view="top">Meilleures cartes</button>
           <button class="tab-button prestige-tab-button" type="button" data-view="prestige">Prestige</button>
-          <button class="tab-button" type="button" data-view="dungeon" hidden>Donjons</button>
           <button class="tab-button" type="button" data-view="achievements">Succès</button>
-          <button class="tab-button" type="button" data-view="profile">Profil</button>
           <button class="tab-button" type="button" data-view="leaderboard">Classement</button>
-          <button class="tab-button" type="button" data-view="history">Historique</button>
+          <button class="tab-button" type="button" data-view="profile">Profil</button>
         </nav>
       </aside>
 
@@ -167,6 +166,12 @@
             <option value="priceAsc">Prix ↑</option>
             <option value="priceDesc">Prix ↓</option>
             <option value="name">Nom</option>
+            <option value="mutation">Mutations</option>
+          </select>
+          <select id="cardMutationFilter" aria-label="Filtre par mutation">
+            <option value="">Toutes mutations</option>
+            <option value="any">Mutées seulement</option>
+            <option value="none">Sans mutation</option>
           </select>
           <select id="cardTypeFilter" aria-label="Filtre par type">
             <option value="">Tous types</option>
@@ -664,6 +669,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261211a" defer></script>
+    <script src="game.js?v=glass-20261211b" defer></script>
   </body>
 </html>
