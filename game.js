@@ -59,7 +59,7 @@ const SELL_DUPLICATE_BONUS = QUICK_SELL_RATE;
 const FREE_BOOSTER_COOLDOWN_MS = 10 * 60 * 1000;
 const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
-const SLEEVE_HOURLY_RATE = 0.045; // v100: revenus des incubateurs divises par 2 (0,09 -> 0,045)
+const SLEEVE_HOURLY_RATE = 0.03; // v114: 3 %/h de la valeur de la carte (avant 4,5 %)
 const BASE_INCUBATORS = 4;
 const MAX_INCUBATORS = 20;
 const INCUBATOR_UNLOCK_BASE = 150;
@@ -9408,22 +9408,22 @@ function setupFavorites() {
 // Chaque prestige remet le niveau a 1 et vide la collection, sauf N cartes choisies (N = numero du prestige),
 // et debloque 2 mutations. Quand toutes les mutations sont debloquees, plus de prestige possible.
 const MUTATIONS = [
-  { id: "gold", label: "Gold", mult: 1.25, chance: 0.85 },
-  { id: "diamond", label: "Diamond", mult: 1.5, chance: 0.77 },
-  { id: "bloodrot", label: "Bloodrot", mult: 2, chance: 0.7 },
-  { id: "candy", label: "Candy", mult: 4, chance: 0.63 },
-  { id: "lava", label: "Lava", mult: 6, chance: 0.57 },
-  { id: "galaxy", label: "Galaxy", mult: 7, chance: 0.52 },
-  { id: "yinyang", label: "Yin Yang", mult: 7.5, chance: 0.48 },
-  { id: "radioactive", label: "Radioactive", mult: 8.5, chance: 0.44 },
-  { id: "cursed", label: "Cursed", mult: 9, chance: 0.4 },
-  { id: "rainbow", label: "Rainbow", mult: 10, chance: 0.36 },
-  { id: "divine", label: "Divine", mult: 10, chance: 0.33 },
-  { id: "cyber", label: "Cyber", mult: 11, chance: 0.3 },
-  { id: "phantom", label: "Phantom", mult: 12, chance: 0.26 },
-  { id: "crystal", label: "Crystal", mult: 13, chance: 0.22 },
-  { id: "eclipse", label: "Eclipse", mult: 14, chance: 0.19 },
-  { id: "hacker", label: "Hacker", mult: 15, chance: 0.16 }
+  { id: "gold", label: "Gold", mult: 1.25, chance: 0.9 },
+  { id: "diamond", label: "Diamond", mult: 1.5, chance: 0.82 },
+  { id: "bloodrot", label: "Bloodrot", mult: 2, chance: 0.75 },
+  { id: "candy", label: "Candy", mult: 4, chance: 0.68 },
+  { id: "lava", label: "Lava", mult: 6, chance: 0.62 },
+  { id: "galaxy", label: "Galaxy", mult: 7, chance: 0.57 },
+  { id: "yinyang", label: "Yin Yang", mult: 7.5, chance: 0.53 },
+  { id: "radioactive", label: "Radioactive", mult: 8.5, chance: 0.49 },
+  { id: "cursed", label: "Cursed", mult: 9, chance: 0.45 },
+  { id: "rainbow", label: "Rainbow", mult: 10, chance: 0.41 },
+  { id: "divine", label: "Divine", mult: 10, chance: 0.38 },
+  { id: "cyber", label: "Cyber", mult: 11, chance: 0.35 },
+  { id: "phantom", label: "Phantom", mult: 12, chance: 0.31 },
+  { id: "crystal", label: "Crystal", mult: 13, chance: 0.27 },
+  { id: "eclipse", label: "Eclipse", mult: 14, chance: 0.24 },
+  { id: "hacker", label: "Hacker", mult: 15, chance: 0.21 }
 ];
 const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, index]));
 const MUTATIONS_PER_PRESTIGE = 2;
@@ -9559,8 +9559,23 @@ const MUTATION_PRICES = {
   gold: 10, diamond: 20, bloodrot: 40, candy: 100, lava: 500, galaxy: 800, yinyang: 1000, radioactive: 1300,
   cursed: 1600, rainbow: 2500, divine: 3000, cyber: 4000, phantom: 5000, crystal: 6500, eclipse: 8000, hacker: 10000
 };
-function mutationCost(mutation) {
-  return mutation ? MUTATION_PRICES[mutation.id] || 0 : 0;
+// v114: le prix suit aussi la valeur de la carte (cote x PSA, sans mutation): max(prix fixe, % de la valeur).
+const MUTATION_VALUE_RATES = {
+  gold: 0.04, diamond: 0.04, bloodrot: 0.06, candy: 0.12, lava: 0.1, galaxy: 0.05, yinyang: 0.05, radioactive: 0.05,
+  cursed: 0.05, rainbow: 0.05, divine: 0.05, cyber: 0.05, phantom: 0.05, crystal: 0.05, eclipse: 0.05, hacker: 0.05
+};
+function mutationBaseValue(item) {
+  if (!item?.card) return 0;
+  return cardValue(item.card) * psaById(item.psa).multiplier;
+}
+function mutationCost(mutation, item = null) {
+  if (!mutation) return 0;
+  const fixed = MUTATION_PRICES[mutation.id] || 0;
+  const scaled = mutationBaseValue(item) * (MUTATION_VALUE_RATES[mutation.id] || 0);
+  return Math.round(Math.max(fixed, scaled) * 100) / 100;
+}
+function mutationPriceLabel(mutation) {
+  return `${money(mutationCost(mutation))} min • ${Math.round((MUTATION_VALUE_RATES[mutation.id] || 0) * 100)} %`;
 }
 
 function startMutation(labIndex, uid) {
@@ -9571,7 +9586,7 @@ function startMutation(labIndex, uid) {
   if (isItemLocked(uid) || state.tradeSelected.includes(uid)) return;
   const target = nextMutationFor(item);
   if (!target) return showToast("<strong>Mutation max</strong><span>Cette carte a déjà la meilleure mutation débloquée. Prestige pour en débloquer d'autres.</span>");
-  const cost = mutationCost(target);
+  const cost = mutationCost(target, item);
   if (state.coins < cost) {
     pulseNoMoney();
     return showToast(`<strong>Pas assez d'argent</strong><span>Tenter ${target.label} coûte ${money(cost)}.</span>`);
@@ -9630,10 +9645,11 @@ function retryMutationLab(index) {
   const lab = state.mutationLabs?.[index];
   if (!lab || !lab.result) return;
   const uid = lab.itemUid;
-  const next = nextMutationFor(findInventoryItem(uid));
-  if (next && state.coins < mutationCost(next)) {
+  const retryItem = findInventoryItem(uid);
+  const next = nextMutationFor(retryItem);
+  if (next && state.coins < mutationCost(next, retryItem)) {
     pulseNoMoney();
-    return showToast(`<strong>Pas assez d'argent</strong><span>Tenter ${next.label} coûte ${money(mutationCost(next))}.</span>`);
+    return showToast(`<strong>Pas assez d'argent</strong><span>Tenter ${next.label} coûte ${money(mutationCost(next, retryItem))}.</span>`);
   }
   Object.assign(lab, { itemUid: "", target: "", endsAt: 0, result: null });
   startMutation(index, uid);
@@ -9679,12 +9695,12 @@ function renderMutations() {
     <li class="${index < unlocked ? "is-open" : "is-locked"}">
       <span class="mut-chip mutc-${mutation.id}">${mutation.label}</span>
       <b>×${mutation.mult.toLocaleString("fr-FR")}</b>
-      <small>${index < unlocked ? `${Math.round(mutation.chance * 100)} % • ${money(mutationCost(mutation))}` : `Prestige ${Math.floor(index / MUTATIONS_PER_PRESTIGE) + 1}`}</small>
+      <small>${index < unlocked ? `${Math.round(mutation.chance * 100)} % • ${mutationPriceLabel(mutation)}` : `Prestige ${Math.floor(index / MUTATIONS_PER_PRESTIGE) + 1}`}</small>
     </li>`).join("");
   const labs = state.mutationLabs.map((lab, index) => {
     const item = lab.itemUid ? findInventoryItem(lab.itemUid) : null;
     if (!item) {
-      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button><small class="mut-price-hint">Payant : de ${money(mutationCost({ id: "gold" }))} à ${money(mutationCost({ id: "hacker" }))} selon la mutation visée</small>${mutationLabSpeedHtml(index)}</article>`;
+      return `<article class="mut-lab is-empty"><span class="mut-lab-num">Labo ${index + 1}</span><button type="button" class="flip-cta" data-mut-open="${index}">Mettre une carte</button><small class="mut-price-hint">Payant : un % de la valeur de la carte (prix minimum de ${money(mutationCost({ id: "gold" }))} à ${money(mutationCost({ id: "hacker" }))})</small>${mutationLabSpeedHtml(index)}</article>`;
     }
     const target = mutationById(lab.target);
     if (lab.result) {
@@ -9696,7 +9712,7 @@ function renderMutations() {
           ${mutationCardHtml(item)}
           <div class="mut-lab-actions">
             <button type="button" class="ghost-button" data-mut-collect="${index}">Récupérer</button>
-            ${next ? `<button type="button" class="flip-cta" data-mut-retry="${index}">Tenter ${next.label} (${Math.round(next.chance * 100)} %) • ${money(mutationCost(next))}</button>` : ""}
+            ${next ? `<button type="button" class="flip-cta" data-mut-retry="${index}">Tenter ${next.label} (${Math.round(next.chance * 100)} %) • ${money(mutationCost(next, item))}</button>` : ""}
           </div>
           ${mutationLabSpeedHtml(index)}
         </article>`;
@@ -9730,17 +9746,17 @@ function renderMutationPicker() {
     <div class="flip-picker" data-mut-picker>
       <div class="flip-picker-card">
         <header><div><strong>Choisir une carte à muter</strong><small>Labo ${state.mutationPicker + 1}</small></div><button type="button" class="ghost-button" data-mut-close>Fermer</button></header>
-        <p class="flip-rule">Seules les cartes qui peuvent encore monter sont listées. <b>Le prix est payé dès que tu choisis la carte</b> : il dépend de la mutation visée (affiché sur chaque carte).</p>
-        <div class="mut-price-list">${MUTATIONS.slice(0, unlockedMutationCount()).map((m) => `<span class="mut-chip mutc-${m.id}">${m.label} <b>${money(mutationCost(m))}</b></span>`).join("")}</div>
+        <p class="flip-rule">Seules les cartes qui peuvent encore monter sont listées. <b>Le prix est payé dès que tu choisis la carte</b> : il dépend de la mutation visée et de la valeur de la carte (affiché sur chaque carte).</p>
+        <div class="mut-price-list">${MUTATIONS.slice(0, unlockedMutationCount()).map((m) => `<span class="mut-chip mutc-${m.id}">${m.label} <b>${mutationPriceLabel(m)}</b></span>`).join("")}</div>
         <input type="search" class="flip-search" data-mut-search placeholder="Chercher une carte..." value="${escapeAttr(state.mutationQuery || "")}" autocomplete="off" />
         <div class="flip-pick-grid">${items.map((item) => {
           const next = nextMutationFor(item);
-          const cost = mutationCost(next);
+          const cost = mutationCost(next, item);
           return `<button type="button" class="flip-pick ${state.coins < cost ? "is-poor" : ""}" data-mut-pick="${item.uid}">
             <span class="mut-pick-art${item.mutation ? ` has-tag mutc-${item.mutation}` : ""}">${thumbImageTag(item.card)}${item.mutation ? mutationBadge(item, { short: true }) : ""}</span>
             <i class="mut-price-pill">${money(cost)}</i>
             <span>${escapeAttr(item.card.name)}</span>
-            <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %) • ${money(mutationCost(next))}</small>
+            <small>${psaById(item.psa).label} ${mutationBadge(item, { short: true })} → ${next.label} (${Math.round(next.chance * 100)} %) • ${money(cost)}</small>
           </button>`;
         }).join("") || `<p class="flip-empty">Aucune carte disponible.</p>`}</div>
         <footer></footer>
