@@ -10132,10 +10132,10 @@ function tickMutations() {
   });
 }
 
-/* ----- Événements aléatoires (toutes les 25 min, les mêmes pour tout le monde) -----
-   Une fenêtre de 25 min commence à chaque multiple de 25 min (heure serveur du loto). L'événement démarre au début
+/* ----- Événements aléatoires (toutes les 15 min, les mêmes pour tout le monde) -----
+   Une fenêtre de 15 min commence à chaque multiple de 15 min (heure serveur du loto). L'événement démarre au début
    de la fenêtre. Le type est tiré par cycles de 5 (chaque événement passe une fois par cycle, jamais deux fois de suite). */
-const EVENT_PERIOD_MS = 25 * 60 * 1000;
+const EVENT_PERIOD_MS = 15 * 60 * 1000;
 const GAME_EVENTS = [
   { id: "xp", icon: "⭐", label: "Double XP", short: "XP x2", ms: 2 * 60 * 1000, color: "#ffd84d", desc: "Toute l'XP gagnée (boosters, casino, combats) est doublée." },
   { id: "income", icon: "💰", label: "Double revenus", short: "Revenus x2", ms: 2 * 60 * 1000, color: "#46dc8c", desc: "Les incubateurs produisent deux fois plus vite." },
@@ -10289,7 +10289,7 @@ function renderEvents() {
     <section class="dg-hero">
       <span class="px-kicker">Événements</span>
       <h2>Événements aléatoires</h2>
-      <p>Toutes les 25 min, un événement tiré au hasard se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
+      <p>Toutes les 15 min, un événement tiré au hasard se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
     </section>
     ${live}
     <section class="ev-block">
