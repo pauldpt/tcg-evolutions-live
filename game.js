@@ -2295,12 +2295,25 @@ function showCardInfo(card, options = {}) {
                 <em>${money(entry ? duplicateSellValueForEntry(entry) : sellValue * (count - 1))}</em>
               </button>
             </div>
-          ` : `<small class="locked-sale">Aucun doublon du même PSA vendable</small>`}
+          ` : ""}
+          ${selectedUid ? (() => {
+            const busy = itemBusyInfo(selectedUid);
+            const last = count <= 1;
+            const notes = [busy ? `${busy.label} : ${busy.warn}` : "", last ? "Dernier exemplaire : la carte quittera ta collection." : ""].filter(Boolean);
+            return `
+            <div class="sell-actions sell-one">
+              <button type="button" class="sell-copy ${busy || last ? "is-risky" : ""}" data-sell-uid="${escapeAttr(selectedUid)}">
+                <b>Vendre cet exemplaire (${selectedPsa.label})</b>
+                <em>${money(quickSellValue(selectedItem))}</em>
+              </button>
+            </div>
+            ${notes.length ? `<small class="sell-note">${notes.join(" ")}</small>` : ""}`;
+          })() : ""}
         </div>
       ` : count ? `
         <div class="sell-panel modal-sell-panel">
           <span>Possédées: x${count}</span>
-          <small class="locked-sale">${allowSell ? "Exemplaire unique invendable" : "Carte consultable seulement"}</small>
+          <small class="locked-sale">Carte consultable seulement</small>
         </div>
       ` : ""}
     </div>
@@ -2415,6 +2428,92 @@ function sellCard(cardId, amount = 1) {
   if (state.binder.has(cardId)) showCardInfo(entry.card);
   else ui.cardModal.classList.add("hidden");
   refreshHeavyViews();
+}
+
+// ---------- Vente d'un exemplaire precis (meme unique / occupe) ----------
+// Economie: toujours QUICK_SELL_RATE (70 %) de la valeur, comme les doublons.
+// Carte occupee: incubateur -> argent stocke encaisse avant; labo en cours -> mutation (et ses frais) perdue;
+// expedition -> la carte quitte l'equipe et le bonus de l'expedition est recalcule sans elle.
+function itemBusyInfo(uid) {
+  if (!uid) return null;
+  const sleeve = (state.sleeves || []).findIndex((slot) => slot?.itemUid === uid);
+  if (sleeve >= 0) return { kind: "incubator", index: sleeve, label: `Incubateur ${sleeve + 1}`, warn: "L'argent stocké sera encaissé." };
+  const lab = (state.mutationLabs || []).findIndex((entry) => entry?.itemUid === uid);
+  if (lab >= 0) {
+    const done = Boolean(state.mutationLabs[lab].result);
+    return { kind: "lab", index: lab, label: `Labo ${lab + 1}`, warn: done ? "Le labo sera libéré." : "La mutation en cours sera perdue (frais non remboursés)." };
+  }
+  const run = (state.dungeons || []).findIndex((entry) => entry?.team?.includes(uid));
+  if (run >= 0) return { kind: "expedition", index: run, label: `Expédition ${run + 1}`, warn: "L'expédition continue sans elle (bonus recalculé)." };
+  if (state.tradeSelected.includes(uid)) return { kind: "trade", label: "Offre de trade", warn: "Elle sera retirée de l'offre." };
+  return null;
+}
+
+function releaseBusyItem(uid) {
+  const busy = itemBusyInfo(uid);
+  if (!busy) return true;
+  if (busy.kind === "trade") {
+    if (localLiveConfirmed()) {
+      showToast("<strong>Vente impossible</strong><span>Annule ta confirmation de trade avant de vendre cette carte.</span>");
+      return false;
+    }
+    state.tradeSelected = state.tradeSelected.filter((entry) => entry !== uid);
+    scheduleLiveOfferSync();
+    return true;
+  }
+  if (busy.kind === "incubator") {
+    accrueSleeveIncome(Date.now());
+    const slot = state.sleeves[busy.index];
+    const amount = Math.floor((Number(slot.stored) || 0) * 100) / 100;
+    if (amount >= 0.01) {
+      slot.stored = Math.max(0, slot.stored - amount);
+      state.sleeveLifetimeEarned += amount;
+      addCoins(amount);
+    }
+    slot.cardId = "";
+    slot.itemUid = "";
+    return true;
+  }
+  if (busy.kind === "lab") {
+    Object.assign(state.mutationLabs[busy.index], { itemUid: "", target: "", endsAt: 0, result: null });
+    return true;
+  }
+  if (busy.kind === "expedition") {
+    const run = state.dungeons[busy.index];
+    run.team = run.team.filter((entry) => entry !== uid);
+    const set = collectionById(run.setId);
+    const team = run.team.map(findInventoryItem).filter(Boolean);
+    if (set) run.bonus = Math.min(Number(run.bonus) || 0, dungeonBonus(team, set, run.boosters));
+    run.power = Math.round(dungeonTeamPower(team) * 100) / 100;
+    return true;
+  }
+  return true;
+}
+
+function sellInventoryItem(uid) {
+  const item = findInventoryItem(uid);
+  if (!item) return 0;
+  const entry = state.binder.get(item.card.id);
+  if (!entry) return 0;
+  if (!releaseBusyItem(uid)) return 0;
+  const value = quickSellValue(item);
+  removeItemsByUid(entry, new Set([uid]));
+  addCoins(value);
+  touchBinder();
+  saveGame();
+  renderPlayer();
+  showToast(`<strong>Carte vendue</strong><span>${escapeAttr(item.card.name)} (${psaLabel(item)}) : <b>+${money(value)}</b></span>`, { kind: "income" });
+  refreshHeavyViews();
+  const view = activeView();
+  if (view === "sleeves") renderSleeves();
+  if (view === "mutation") renderMutations();
+  if (view === "dungeon") renderDungeons();
+  return value;
+}
+
+// Vente sensible (dernier exemplaire, favori, carte occupee): 2e clic pour confirmer.
+function needsSellConfirm(item) {
+  return Boolean(itemBusyInfo(item.uid)) || ownedCount(item.card.id) <= 1 || isFav(item.card.id);
 }
 
 function filteredBinderEntries() {
@@ -13376,6 +13475,28 @@ ui.cardModal?.addEventListener("click", (event) => {
       state.modalItemIndex = (state.modalItemIndex + Number(copyNav.dataset.cardCopyDir) + total) % total;
       showCardInfo(card);
     }
+    return;
+  }
+  const sellOne = event.target.closest("[data-sell-uid]");
+  if (sellOne) {
+    const uid = sellOne.dataset.sellUid;
+    const item = findInventoryItem(uid);
+    if (!item) return;
+    if (needsSellConfirm(item) && !sellOne.classList.contains("is-confirm")) {
+      sellOne.classList.add("is-confirm");
+      sellOne.querySelector("b").textContent = "Confirmer la vente ?";
+      window.setTimeout(() => {
+        if (!sellOne.isConnected || !sellOne.classList.contains("is-confirm")) return;
+        sellOne.classList.remove("is-confirm");
+        sellOne.querySelector("b").textContent = `Vendre cet exemplaire (${psaLabel(item)})`;
+      }, 4000);
+      return;
+    }
+    const cardId = item.card.id;
+    if (!sellInventoryItem(uid)) return;
+    const card = state.cardsById.get(cardId);
+    if (state.binder.has(cardId) && card) showCardInfo(card);
+    else ui.cardModal.classList.add("hidden");
     return;
   }
   const sellButton = event.target.closest("[data-sell-card]");

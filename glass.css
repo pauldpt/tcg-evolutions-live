@@ -3863,3 +3863,9 @@ html.low-perf:not(#lp) .slot-strip { will-change: auto; }
 html.low-perf:not(#lp) body .has-mut { box-shadow: 0 0 0 2px var(--mc), 0 0 16px color-mix(in srgb, var(--mc) 55%, transparent) !important; }
 html.low-perf:not(#lp) body .has-mut.mut-tier-8, html.low-perf:not(#lp) body .has-mut.mut-tier-9, html.low-perf:not(#lp) body .has-mut.mut-tier-10, html.low-perf:not(#lp) body .has-mut.mut-tier-11,
 html.low-perf:not(#lp) body .has-mut.mut-tier-12, html.low-perf:not(#lp) body .has-mut.mut-tier-13, html.low-perf:not(#lp) body .has-mut.mut-tier-14, html.low-perf:not(#lp) body .has-mut.mut-tier-15 { box-shadow: 0 0 0 3px var(--mc), 0 0 34px color-mix(in srgb, var(--mc) 85%, transparent) !important; }
+
+/* v128: vente d'un exemplaire precis */
+html body .sell-actions.sell-one { grid-template-columns: 1fr; margin-top: 6px; }
+html body .sell-actions button.sell-copy.is-risky { border-color: rgba(255, 170, 60, 0.55); }
+html body .sell-actions button.sell-copy.is-confirm { background: rgba(230, 70, 60, 0.85); border-color: #ff6b5e; color: #fff; }
+html body .sell-note { display: block; margin-top: 6px; font-size: 0.78rem; line-height: 1.35; color: #ffc27a; }
