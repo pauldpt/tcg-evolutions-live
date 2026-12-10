@@ -222,7 +222,7 @@ html body .psa-bar { overflow: hidden !important; }
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background: linear-gradient(170deg, rgba(26, 44, 210, .97), rgba(10, 16, 110, .97)) !important;
-    grid-template-columns: auto minmax(0, 1fr) auto auto !important;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto !important;
     grid-template-rows: auto !important;
     gap: 6px !important;
     padding: calc(6px + env(safe-area-inset-top)) 8px 6px !important;
@@ -234,7 +234,7 @@ html body .psa-bar { overflow: hidden !important; }
   html body .profile-strip .avatar { width: 30px !important; height: 30px !important; font-size: 13px !important; }
   html body .profile-strip strong { font-size: 12px !important; line-height: 1.15 !important; white-space: nowrap !important; display: block; }
   html body .profile-strip span { font-size: 10.5px !important; line-height: 1.2 !important; }
-  html body #accountButton, html body #perfButton { width: 38px !important; height: 38px !important; border-radius: 12px !important; }
+  html body #accountButton, html body #perfButton, html body #saveButton { width: 38px !important; height: 38px !important; border-radius: 12px !important; }
 
   /* Barre du bas: Booster, Inventaire, Incubateurs, Combat + "Plus" */
   html body .sidebar .app-tabs {

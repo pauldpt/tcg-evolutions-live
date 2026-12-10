@@ -829,6 +829,7 @@ const ICON_PATHS = {
   crown: '<path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z"/><path d="M6 20h12"/>',
   user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
   bolt: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/>',
   tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.6"/>',
   spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
@@ -6538,7 +6539,9 @@ function flushSave() {
   };
   try {
     writeSignedSave(JSON.stringify({ ...save, signed: 1 }));
+    state.localSaveError = "";
   } catch (error) {
+    state.localSaveError = error?.message || "stockage du navigateur plein ou bloqué";
     console.warn("Sauvegarde impossible", error);
   }
   queueCloudSync();
@@ -11809,6 +11812,31 @@ function renderAccountChip() {
   chip.innerHTML = `${icon("user")}<span><b>${escapeAttr(state.account.name)}</b><small>${labels[state.accountStatus || "idle"]}</small></span><i class="account-dot"></i>`;
 }
 
+// Bouton "Sauvegarder": force la sauvegarde locale + l'envoi sur le compte, et dit clairement si ca rate.
+async function manualSave() {
+  const button = document.getElementById("saveButton");
+  if (!state.account) return openAccountModal("register");
+  if (state.manualSaving) return;
+  state.manualSaving = true;
+  button?.classList.add("is-saving");
+  try {
+    flushSave();
+    if (state.saveTampered) throw new Error("Partie locale invalide : recharge la page pour récupérer celle du compte.");
+    for (let i = 0; i < 40 && state.accountUploading; i += 1) await new Promise((r) => window.setTimeout(r, 250));
+    state.account.dirty = true;
+    await uploadAccountSave();
+    if (!state.account) return;
+    if (state.account.dirty) throw new Error(state.accountStatusMessage || "Le serveur n'a pas confirmé la sauvegarde.");
+    const local = state.localSaveError ? ` (copie locale impossible : ${state.localSaveError})` : "";
+    showToast(`<strong>Partie sauvegardée</strong><span>Envoyée sur le compte ${escapeAttr(state.account.name)}${escapeAttr(local)}.</span>`);
+  } catch (error) {
+    showToast(`<strong>Sauvegarde ratée</strong><span>${escapeAttr(error?.message || "Erreur réseau")} — réessaie dans un instant.</span>`);
+  } finally {
+    state.manualSaving = false;
+    button?.classList.remove("is-saving");
+  }
+}
+
 function accountExpired() {
   state.account = null;
   writeAccount();
@@ -11855,6 +11883,7 @@ function renderAccountModal(message = "") {
       </div>
       <p class="account-hint">Ta partie est envoyée automatiquement sur ton compte. Connecte-toi avec le même pseudo sur un autre appareil pour la retrouver.</p>
       <div class="account-actions">
+        <button type="button" class="primary-button" data-account-action="save">Sauvegarder maintenant</button>
         <button type="button" class="ghost-button" data-account-action="logout">Se déconnecter</button>
       </div>
       ${message ? `<p class="account-message">${escapeAttr(message)}</p>` : ""}
@@ -11933,6 +11962,11 @@ async function initAccount() {
   state.account = readAccount();
   renderAccountChip();
   document.getElementById("accountButton")?.addEventListener("click", () => openAccountModal(state.account ? "login" : "register"));
+  const saveButton = document.getElementById("saveButton");
+  if (saveButton) {
+    saveButton.innerHTML = `${icon("save")}<span>Sauvegarder</span>`;
+    saveButton.addEventListener("click", () => manualSave());
+  }
   document.getElementById("closeAccountModal")?.addEventListener("click", closeAccountModal);
   document.getElementById("accountModal")?.addEventListener("click", async (event) => {
     if (event.target.id === "accountModal") return closeAccountModal();
@@ -11949,6 +11983,10 @@ async function initAccount() {
         const loadButton = event.target.closest("[data-account-action]");
         if (loadButton) { loadButton.disabled = true; loadButton.textContent = "Chargement de la partie..."; }
         await downloadAccountSave();
+      }
+      if (action === "save") {
+        await manualSave();
+        if (state.account && !state.account.dirty) renderAccountModal();
       }
       if (action === "overwrite") {
         flushSave();

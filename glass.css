@@ -134,7 +134,7 @@ html body .toast {
 
 html body .sidebar {
   display: grid !important;
-  grid-template-rows: auto auto auto auto minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr) !important;
   overflow: hidden !important;
 }
 
@@ -3869,3 +3869,8 @@ html body .sell-actions.sell-one { grid-template-columns: 1fr; margin-top: 6px; 
 html body .sell-actions button.sell-copy.is-risky { border-color: rgba(255, 170, 60, 0.55); }
 html body .sell-actions button.sell-copy.is-confirm { background: rgba(230, 70, 60, 0.85); border-color: #ff6b5e; color: #fff; }
 html body .sell-note { display: block; margin-top: 6px; font-size: 0.78rem; line-height: 1.35; color: #ffc27a; }
+
+/* v132: bouton Sauvegarder */
+.save-chip .ui-icon { color: #64d2ff; }
+.save-chip.is-saving { opacity: .6; pointer-events: none; }
+.save-chip.is-saving .ui-icon { animation: incFull .6s ease-in-out infinite alternate; }

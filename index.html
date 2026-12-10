@@ -9,10 +9,10 @@
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
     <link rel="stylesheet" href="styles.css?v=glass-20261210x" />
-    <link rel="stylesheet" href="glass.css?v=glass-20261211v128" />
-    <link rel="stylesheet" href="noel.css?v=noel-34" />
+    <link rel="stylesheet" href="glass.css?v=glass-20261211v132" />
+    <link rel="stylesheet" href="noel.css?v=noel-35" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
-    <link rel="stylesheet" href="mobile.css?v=m20" />
+    <link rel="stylesheet" href="mobile.css?v=m21" />
   </head>
   <body>
     <main class="app-shell">
@@ -34,6 +34,7 @@
 
         <button id="accountButton" class="account-chip is-guest" type="button"></button>
         <button id="perfButton" class="perf-chip" type="button"></button>
+        <button id="saveButton" class="perf-chip save-chip" type="button" title="Sauvegarder la partie maintenant"></button>
 
         <nav class="app-tabs" aria-label="Navigation">
           <button class="tab-button active" type="button" data-view="opener">Booster</button>
@@ -674,6 +675,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261211y6" defer></script>
+    <script src="game.js?v=glass-20261211y7" defer></script>
   </body>
 </html>
