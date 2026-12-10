@@ -5763,9 +5763,13 @@ function sleeveSlotCount() {
   return count;
 }
 
+// v152: le bonus de revenus s'arrete au Prestige 8 (x3). P9/P10 = XP seulement (+ artefacts plus tard).
+const PRESTIGE_INCOME_LAST = 8;
+function prestigeIncomeMultiplierAt(prestige) {
+  return 1 + Math.min(Math.max(0, Number(prestige) || 0), PRESTIGE_INCOME_LAST) * 0.25;
+}
 function prestigePassiveMultiplier() {
-  if (state.prestige >= 100) return 30;
-  return 1 + state.prestige * 0.25;
+  return prestigeIncomeMultiplierAt(state.prestige);
 }
 
 function sleeveItem(slot) {
@@ -5849,7 +5853,8 @@ function accrueSleeveIncome(now = Date.now(), options = {}) {
     if (hourly <= 0) return;
     const cap = incubatorCapacity(slot, hourly);
     const before = Number(slot.stored) || 0;
-    const next = Math.min(cap, before + hourly * elapsedMs / 36e5);
+    // Deja au-dessus du plafond (ancien plafond 24 h): on ne retire rien, on arrete juste de produire.
+    const next = before >= cap ? before : Math.min(cap, before + hourly * elapsedMs / 36e5);
     if (next >= cap && before + hourly * elapsedMs / 36e5 > cap) capped = true;
     slot.stored = next;
     produced += Math.max(0, next - before);
@@ -5860,8 +5865,18 @@ function accrueSleeveIncome(now = Date.now(), options = {}) {
   return produced;
 }
 
+// v152: un incubateur non recolte s'arrete apres 3 h de revenus stockes.
+const INCUBATOR_CAP_HOURS = 3;
 function incubatorCapacity(slot, hourly = sleeveHourlyGain(slot)) {
-  return hourly * OFFLINE_CAP_HOURS;
+  return hourly * INCUBATOR_CAP_HOURS;
+}
+function incubatorFullLabel(slot) {
+  const hourly = sleeveHourlyGain(slot);
+  if (!slot?.cardId || hourly <= 0) return "";
+  const left = (incubatorCapacity(slot, hourly) - (Number(slot.stored) || 0)) / hourly * 3600;
+  if (left <= 0.5) return "Plein";
+  const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), sec = Math.floor(left % 60);
+  return `Plein dans ${h ? `${h} h ${String(m).padStart(2, "0")}` : m ? `${m} min ${String(sec).padStart(2, "0")}` : `${sec} s`}`;
 }
 
 function totalIncubatorStored() {
@@ -5998,6 +6013,8 @@ function updateIncubatorCounters() {
     const slot = state.sleeves[Number(el.dataset.incStored)];
     const stored = Number(slot?.stored) || 0;
     el.textContent = incubatorStoredLabel(stored);
+    const capEl = ui.sleeveGrid.querySelector(`[data-inc-cap="${el.dataset.incStored}"]`);
+    if (capEl) capEl.textContent = incubatorFullLabel(slot);
     const box = el.closest(".incubator");
     if (box) {
       const full = stored >= incubatorCapacity(slot) - 0.005 && stored > 0;
@@ -6214,6 +6231,7 @@ function renderSleeves() {
         <div class="inc-info">
           <strong>${card ? card.name : `Incubateur ${index + 1}`}</strong>
           <span>${card ? incubatorRate(sleeveHourlyGain(slot)) : "Vide"}</span>
+          ${card ? `<em class="inc-cap" data-inc-cap="${index}">${incubatorFullLabel(slot)}</em>` : ""}
           <small>${card ? `${psaLabel(item)} • Niv. ${slot.level}/${MAX_SLEEVE_LEVEL}` : `Niv. ${slot.level}/${MAX_SLEEVE_LEVEL}`}</small>
           ${card && item.mutation ? mutationBadge(item) : ""}
         </div>
@@ -6249,7 +6267,7 @@ function renderPrestige() {
   const ready = state.level >= PRESTIGE_REQUIRED_LEVEL;
   const maxed = state.prestige >= MAX_PRESTIGE;
   const cost = prestigeCost();
-  const nextMultiplier = maxed ? prestigePassiveMultiplier() : 1 + (state.prestige + 1) * 0.25;
+  const nextMultiplier = maxed ? prestigePassiveMultiplier() : prestigeIncomeMultiplierAt(state.prestige + 1);
   if (ui.prestigeStatus) ui.prestigeStatus.textContent = ready ? `Prestige ${state.prestige}/${MAX_PRESTIGE}` : `Niveau ${PRESTIGE_REQUIRED_LEVEL} requis`;
   if (ui.prestigeLock) ui.prestigeLock.innerHTML = icon(ready ? "unlock" : "lock");
   if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
@@ -10017,7 +10035,7 @@ const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, 
 const MUTATIONS_PER_PRESTIGE = 2;
 const PRESTIGE_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const PRESTIGE_MUTATION_LAST = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
-const PRESTIGE_MAX = 10; // v151: Prestiges 9 et 10 (bonus revenus + XP, pas de nouvelle mutation)
+const PRESTIGE_MAX = 10; // v151: Prestiges 9 et 10 (XP seulement depuis v152, artefacts a venir)
 const MUTATION_LAB_MAX = 20;
 
 // Chaque labo s'ameliore separement: 10 min au niveau 1, -1 min par niveau, 2 min au niveau 9 (max).
@@ -11120,10 +11138,10 @@ function renderPrestigeView() {
   const cost = moneyPrestigeCost(p);
   const levelPct = Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
   const moneyPct = Math.min(100, Math.floor(state.coins / Math.max(1, cost) * 100));
-  const nextIncome = 1 + (p + 1) * 0.25;
+  const nextIncome = prestigeIncomeMultiplierAt(p + 1);
   const gains = maxed ? "" : `
     <div class="px-gains">
-      <article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>
+      ${p < PRESTIGE_INCOME_LAST ? `<article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>` : `<article class="px-gain-soon"><i>${icon("spark")}</i><b>Artefacts</b><span>Bientôt</span></article>`}
       <article><i>${icon("chart")}</i><b>x${prestigeXpMultiplier(p).toLocaleString("fr-FR")} → x${prestigeXpMultiplier(p + 1).toLocaleString("fr-FR")}</b><span>XP gagnée</span></article>
       ${moneyMode ? "" : `<article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>`}
       ${newSets.length ? `<article class="px-gain-sets"><i>${icon("cards")}</i><b>${newSets.length} séries</b><span>${newSets.map((set) => escapeAttr(set.name)).join(", ")}</span></article>` : ""}
@@ -11144,7 +11162,7 @@ function renderPrestigeView() {
       <div class="px-hero-text">
         <span class="px-kicker">Prestige ${p} / ${PRESTIGE_MAX}</span>
         <h2>${maxed ? "Prestige maximum" : ready ? `Prestige ${p + 1} disponible` : "Prestige"}</h2>
-        <p>${maxed ? "Prestige 10 atteint : toutes les mutations et tous les bonus sont débloqués. Tu es au sommet." : moneyMode ? `Atteins le niveau ${PRESTIGE_LEVEL} et paie ${money(cost)}. Tu repars niveau 1 mais tu gardes tout le reste.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
+        <p>${maxed ? "Prestige 10 atteint : toutes les mutations et tous les bonus sont débloqués. Prochaine étape : les Artefacts, bientôt." : moneyMode ? `Atteins le niveau ${PRESTIGE_LEVEL} et paie ${money(cost)}. Tu repars niveau 1 mais tu gardes tout le reste.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
         ${maxed ? "" : `<div class="px-level">
           <div class="px-level-bar"><i style="width:${levelPct}%"></i></div>
           <span>${state.level >= PRESTIGE_LEVEL ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
@@ -11160,8 +11178,8 @@ function renderPrestigeView() {
       <ul>
         <li><b>Mutations</b> : les Prestiges 1 à ${PRESTIGE_MUTATION_LAST} débloquent chacun 2 nouvelles mutations (onglet Mutations).</li>
         <li><b>Séries</b> : du Prestige ${PRESTIGE_SET_FIRST} au Prestige ${PRESTIGE_SET_LAST}, chaque prestige débloque 8 séries plus chères.</li>
-        <li><b>Prestiges ${PRESTIGE_MUTATION_LAST + 1} et ${PRESTIGE_MAX}</b> : uniquement les bonus permanents, pour les plus riches.</li>
-        <li><b>Bonus permanents</b> : revenus des incubateurs +25 % et XP gagnée +50 % à chaque prestige.</li>
+        <li><b>Bonus permanents</b> : revenus des incubateurs +25 % par prestige jusqu'au Prestige ${PRESTIGE_INCOME_LAST} (x${prestigeIncomeMultiplierAt(PRESTIGE_INCOME_LAST).toLocaleString("fr-FR")}), et XP gagnée +50 % à chaque prestige.</li>
+        <li><b>Prestiges ${PRESTIGE_INCOME_LAST + 1} et ${PRESTIGE_MAX}</b> : XP en plus, et bientôt les <b>Artefacts</b> (débloqués après le Prestige ${PRESTIGE_INCOME_LAST}).</li>
       </ul>
       <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} • ${c >= 1e6 ? `${(c / 1e6).toLocaleString("fr-FR")} M €` : `${(c / 1e3).toLocaleString("fr-FR")} k €`}</span>`).join("")}</p>
     </section>
@@ -11916,9 +11934,9 @@ function isAdminAccount() {
   return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname) && String(state.account?.name || "").toLowerCase() === "admin";
 }
 
-// Codes de test: compte admin local, ou compte "paul" en ligne (le proprietaire du jeu).
+// Codes de test: uniquement le compte admin en local. En ligne, rien (les modifs passent par admin.js cote serveur).
 function isCodeAdmin() {
-  return isAdminAccount() || String(state.account?.name || "").toLowerCase() === "paul";
+  return isAdminAccount();
 }
 const ADMIN_CODES = {
   PRESTIGE4: "Passer au Prestige 4",

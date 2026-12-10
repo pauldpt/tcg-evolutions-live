@@ -17,7 +17,7 @@
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
     <link rel="stylesheet" href="styles.css?v=glass-20261210x" />
     <link rel="stylesheet" href="glass.css?v=glass-20261211v137" />
-    <link rel="stylesheet" href="noel.css?v=noel-36" />
+    <link rel="stylesheet" href="noel.css?v=noel-41" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
     <link rel="stylesheet" href="mobile.css?v=m21" />
     <link rel="stylesheet" href="neo.css?v=neo-8" />
@@ -75,6 +75,7 @@
             <button class="tab-button" type="button" data-view="leaderboard">Classement</button>
             <button class="tab-button" type="button" data-view="achievements">Succès</button>
             <button class="tab-button prestige-tab-button" type="button" data-view="prestige">Prestige</button>
+            <button class="tab-button artifacts-tab-button" type="button" data-view="artifacts">Artefacts <small class="tab-soon">Prochainement</small></button>
             <button class="tab-button" type="button" data-view="profile">Profil</button>
           </div>
         </nav>
@@ -529,6 +530,16 @@
         <div id="prestigeBody" class="prestige-body"></div>
       </section>
 
+      <section class="top-view artifacts-view view-panel" data-panel="artifacts">
+        <div class="artifacts-soon">
+          <span class="artifacts-soon-icon" aria-hidden="true">✦</span>
+          <span class="artifacts-soon-kicker">Nouvelle mécanique</span>
+          <h2>Artefacts</h2>
+          <p class="artifacts-soon-tag">Prochainement</p>
+          <p>Les Artefacts se débloqueront après le Prestige 8. Reviens bientôt !</p>
+        </div>
+      </section>
+
       <section class="top-view dungeon-view view-panel" data-panel="dungeon">
         <div id="dungeonBody" class="prestige-body"></div>
       </section>
@@ -674,6 +685,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=neo-20261210i" defer></script>
+    <script src="game.js?v=neo-20261210j" defer></script>
   </body>
 </html>

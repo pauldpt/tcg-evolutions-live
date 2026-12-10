@@ -1594,3 +1594,15 @@ html body #accountModal.is-gate { z-index: 5000 !important; background: rgba(8, 
 html body #accountModal.is-gate #closeAccountModal { display: none !important; }
 #accountModal.is-gate .account-gate-note { display: block; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 204, 0, 0.16); border: 1px solid rgba(255, 204, 0, 0.5); font-weight: 700; font-size: 0.9rem; line-height: 1.35; color: #ffe27a !important; }
 .ev-upcoming article div b { display: block; white-space: nowrap; margin-top: 2px; }
+/* v152: onglet Artefacts (prochainement) + plafond incubateurs */
+.tab-button .tab-soon { display: block; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.6; line-height: 1.1; margin-top: 1px; }
+.artifacts-view .artifacts-soon { max-width: 520px; margin: 40px auto; padding: 36px 24px; text-align: center; border-radius: 22px; background: linear-gradient(160deg, rgba(120, 80, 255, 0.18), rgba(255, 200, 80, 0.1)); border: 1px solid rgba(200, 170, 255, 0.35); }
+.artifacts-soon-icon { display: block; font-size: 3rem; line-height: 1; color: #ffd76a; text-shadow: 0 0 24px rgba(255, 215, 106, 0.6); }
+.artifacts-soon-kicker { display: block; margin-top: 12px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
+.artifacts-soon h2 { margin: 6px 0 4px; font-size: 2rem; }
+.artifacts-soon-tag { display: inline-block; margin: 6px 0 14px; padding: 5px 14px; border-radius: 999px; background: rgba(255, 215, 106, 0.18); border: 1px solid rgba(255, 215, 106, 0.55); color: #ffd76a; font-weight: 800; }
+.incubator .inc-cap { display: block; font-style: normal; font-size: 0.72rem; font-weight: 700; opacity: 0.75; }
+.incubator.is-full .inc-cap { color: #ff8a6a; opacity: 1; }
+html.neo body .app-tabs .tab-button.artifacts-tab-button, html body .tab-button.artifacts-tab-button { display: inline-flex !important; flex-direction: column !important; justify-content: center; align-items: flex-start !important; line-height: 1.1; gap: 1px; }
+@media (max-width: 900px) { html.neo body .app-tabs .tab-button.artifacts-tab-button, html body .tab-button.artifacts-tab-button { align-items: center !important; } }
+html body .tab-button.artifacts-tab-button .tab-soon { display: block !important; font-size: 0.58rem; }
