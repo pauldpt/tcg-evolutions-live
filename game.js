@@ -10268,6 +10268,34 @@ function retryMutationLab(index) {
   startMutation(index, uid);
 }
 
+// Labos termines dont la carte peut encore monter: relancables d'un coup, prix total affiche sur le bouton.
+function mutationRetryAllPlan() {
+  const labs = [];
+  let total = 0;
+  (state.mutationLabs || []).forEach((lab, index) => {
+    if (!lab?.result || !lab.itemUid) return;
+    const item = findInventoryItem(lab.itemUid);
+    const next = item ? nextMutationFor(item) : null;
+    if (!next) return;
+    labs.push({ index, uid: lab.itemUid });
+    total += mutationCost(next, item);
+  });
+  return { labs, count: labs.length, total: Math.round(total * 100) / 100 };
+}
+
+function retryAllMutationLabs() {
+  const plan = mutationRetryAllPlan();
+  if (!plan.count) return;
+  if (state.coins < plan.total) {
+    pulseNoMoney();
+    return showToast(`<strong>Pas assez d'argent</strong><span>Tout relancer coûte ${money(plan.total)}.</span>`);
+  }
+  plan.labs.forEach(({ index, uid }) => {
+    Object.assign(state.mutationLabs[index], { itemUid: "", target: "", endsAt: 0, result: null });
+    startMutation(index, uid);
+  });
+}
+
 function mutationCandidates(query) {
   const q = normalize(query || "");
   const locked = lockedItemUids();
@@ -10308,7 +10336,9 @@ function renderMutations() {
     <li class="${index < unlocked ? "is-open" : "is-locked"}">
       <span class="mut-chip mutc-${mutation.id}">${mutation.label}</span>
       <b>×${mutation.mult.toLocaleString("fr-FR")}</b>
-      <small>${index < unlocked ? `${Math.round(mutation.chance * 100)} % • ${mutationPriceLabel(mutation)}` : `Prestige ${Math.floor(index / MUTATIONS_PER_PRESTIGE) + 1}`}</small>
+      ${index < unlocked
+        ? `<i class="mut-odds" style="--odds:${Math.round(mutation.chance * 100)}%"></i><small><span>${Math.round(mutation.chance * 100)} % de réussite</span><span>${Math.round((MUTATION_VALUE_RATES[mutation.id] || 0) * 100)} % de la carte</span></small>`
+        : `<small class="mut-lock">Prestige ${Math.floor(index / MUTATIONS_PER_PRESTIGE) + 1}</small>`}
     </li>`).join("");
   const labs = state.mutationLabs.map((lab, index) => {
     const item = lab.itemUid ? findInventoryItem(lab.itemUid) : null;
@@ -10343,13 +10373,43 @@ function renderMutations() {
       </article>`;
   }).join("");
   const canBuy = mutationLabCount() < MUTATION_LAB_MAX;
+  // v156: la liste des mutations en haut, et 4 regles courtes a la place du long paragraphe.
+  const fastest = Math.round(mutationDurationMs(0, LAB_LEVEL_MAX) / 60000);
+  const slowest = Math.round(mutationDurationMs(0, 1) / 60000);
+  const retryAll = mutationRetryAllPlan();
+  const stats = { run: 0, win: 0, lose: 0, free: 0 };
+  state.mutationLabs.forEach((lab) => {
+    if (!lab.itemUid || !findInventoryItem(lab.itemUid)) stats.free += 1;
+    else if (!lab.result) stats.run += 1;
+    else stats[lab.result.success ? "win" : "lose"] += 1;
+  });
   body.innerHTML = `
-    <div class="mut-intro">
-      <p>Mets une carte dans un labo: au bout du temps du labo (de 10 min à 1 min, <b>chaque labo s'améliore séparément</b>) elle tente la mutation suivante. <b>Réussite</b> = mutation supérieure. <b>Échec</b> = elle redescend d'un cran (Gold raté → normale). Plus la mutation est haute, plus c'est dur. <b>Chaque tentative se paie</b> : le prix dépend de la mutation visée (pas de la carte).</p>
-      ${canBuy ? `<button type="button" class="flip-cta" data-mut-buy>Nouveau labo (${mutationLabCount()}/${MUTATION_LAB_MAX}) • ${money(mutationLabCost())}</button>` : `<span class="mut-maxed">${MUTATION_LAB_MAX}/${MUTATION_LAB_MAX} labos</span>`}
-    </div>
+    <section class="mut-top">
+      <div class="mut-status">
+        <span class="is-run"><b>${stats.run}</b>En cours</span>
+        <span class="is-win"><b>${stats.win}</b>Réussies</span>
+        <span class="is-lose"><b>${stats.lose}</b>Ratées</span>
+        <span class="is-free"><b>${stats.free}</b>Libres</span>
+      </div>
+      <div class="mut-top-actions">
+        ${retryAll.count ? `<button type="button" class="flip-cta mut-retry-all${state.coins < retryAll.total ? " is-poor" : ""}" data-mut-retry-all>Tout relancer (${retryAll.count}) • ${money(retryAll.total)}</button>` : ""}
+        ${canBuy ? `<button type="button" class="ghost-button mut-buy" data-mut-buy>Nouveau labo (${mutationLabCount()}/${MUTATION_LAB_MAX}) • ${money(mutationLabCost())}</button>` : `<span class="mut-maxed">${MUTATION_LAB_MAX}/${MUTATION_LAB_MAX} labos</span>`}
+      </div>
+    </section>
+    <section class="mut-ladder-wrap">
+      <header class="mut-ladder-head"><span class="flip-kicker">Mutations</span><b>${unlocked}/${MUTATIONS.length} débloquées</b></header>
+      <ul class="mut-ladder">${ladder}</ul>
+    </section>
     <div class="mut-labs">${labs}</div>
-    <section class="mut-ladder-wrap"><span class="flip-kicker">Mutations (${unlocked}/${MUTATIONS.length} débloquées)</span><ul class="mut-ladder">${ladder}</ul></section>
+    <details class="mut-help">
+      <summary>Comment ça marche</summary>
+      <ul class="mut-rules">
+        <li class="is-go"><b>Essai</b><p>La carte tente la mutation suivante, en ${slowest} à ${fastest} min selon le labo.</p></li>
+        <li class="is-win"><b>Réussite</b><p>Elle monte d'un cran.</p></li>
+        <li class="is-lose"><b>Échec</b><p>Elle redescend d'un cran.</p></li>
+        <li class="is-cost"><b>Prix</b><p>Chaque essai coûte un % de la valeur de la carte.</p></li>
+      </ul>
+    </details>
     ${state.mutationPicker !== null && state.mutationPicker !== undefined ? renderMutationPicker() : ""}`;
 }
 
@@ -11337,6 +11397,7 @@ function setupPrestigeMutations() {
   const mutationView = document.querySelector(".mutation-view");
   mutationView?.addEventListener("click", (event) => {
     const target = event.target;
+    if (target.closest("[data-mut-retry-all]")) return retryAllMutationLabs();
     if (target.closest("[data-mut-buy]")) return buyMutationLab();
     const open = target.closest("[data-mut-open]");
     if (open) {

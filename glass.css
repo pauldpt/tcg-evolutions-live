@@ -3729,8 +3729,43 @@ html body .prestige2-view.active, html body .mutation-view.active { display: gri
 .prestige-go { font-size: 15px; padding: 12px 22px; }
 .mut-card-art, .mut-pick-art { position: relative; display: block; border-radius: 10px; overflow: hidden; }
 .mut-card-art img, .mut-pick-art img { display: block; width: 100%; aspect-ratio: 63/88; object-fit: cover; }
-.mut-intro { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-.mut-intro p { margin: 0; max-width: 680px; font-size: 13px; opacity: .8; line-height: 1.5; }
+.mut-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mut-rules li { --accent: #9b6bff; display: grid; gap: 2px; min-width: 0; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); border-left: 3px solid var(--accent); }
+.mut-rules li.is-win { --accent: #2ee08a; }
+.mut-rules li.is-lose { --accent: #ff5d6c; }
+.mut-rules li.is-cost { --accent: #ffc94d; }
+.mut-rules li b { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.mut-rules p { margin: 0; font-size: 12.5px; line-height: 1.35; opacity: .8; }
+html body .mut-top .flip-cta.mut-retry-all { background: #2ee08a !important; color: #06140e !important; box-shadow: 0 8px 22px rgba(46,224,138,.28) !important; }
+html body .mut-top .flip-cta.mut-retry-all.is-poor { opacity: .55; }
+.mut-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; border-radius: 18px; background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); }
+.mut-status { flex: 1 1 320px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mut-status span { --accent: #9b6bff; display: grid; justify-items: center; gap: 1px; padding: 7px 4px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; opacity: .9; }
+.mut-status b { font-size: 20px; line-height: 1.1; color: var(--accent); letter-spacing: 0; }
+.mut-status .is-win { --accent: #2ee08a; }
+.mut-status .is-lose { --accent: #ff5d6c; }
+.mut-status .is-free { --accent: rgba(255,255,255,.75); }
+.mut-top-actions { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.mut-top-actions > * { flex: 1 1 auto; }
+.mut-top .mut-buy { padding: 10px 14px; font-size: 12.5px; font-weight: 700; }
+.mut-help { border-radius: 16px; background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.07); }
+.mut-help summary { cursor: pointer; padding: 11px 14px; font-size: 12.5px; font-weight: 700; opacity: .8; list-style: none; }
+.mut-help summary::-webkit-details-marker { display: none; }
+.mut-help summary::after { content: "+"; float: right; opacity: .6; }
+.mut-help[open] summary::after { content: "–"; }
+.mut-help .mut-rules { padding: 0 10px 10px; }
+@media (max-width: 640px) {
+  .mut-top { padding: 8px; gap: 8px; }
+  .mut-status span { padding: 5px 2px; font-size: 9.5px; }
+  .mut-status b { font-size: 17px; }
+  .mut-top-actions > * { flex: 1 1 100%; }
+  .mut-ladder-wrap { padding: 10px; gap: 8px; }
+  .mut-ladder { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 136px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: none; }
+  .mut-ladder::-webkit-scrollbar { display: none; }
+  .mut-ladder li { scroll-snap-align: start; padding: 8px; }
+  .mut-rules { grid-template-columns: 1fr 1fr; }
+  .mut-rules li.is-go, .mut-rules li.is-cost { grid-column: 1 / -1; }
+}
 .mut-maxed { font-weight: 800; color: #ffd34d; }
 .mut-labs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .mut-lab { position: relative; display: grid; gap: 8px; align-content: start; padding: 12px; border-radius: 20px; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.1); min-height: 200px; }
@@ -3753,12 +3788,17 @@ html body .prestige2-view.active, html body .mutation-view.active { display: gri
 .mut-lab-speed small { opacity: .65; font-weight: 700; }
 .mut-lab-speed button { padding: 6px 8px; font-size: 11px; white-space: nowrap; }
 .mut-lab-speed .mut-speed-max { color: #ffd76a; }
-.mut-ladder-wrap { display: grid; gap: 8px; }
-.mut-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.mut-ladder li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); }
-.mut-ladder li b { justify-self: end; }
-.mut-ladder li small { grid-column: 1 / -1; font-size: 11px; opacity: .6; }
+.mut-ladder-wrap { display: grid; gap: 10px; padding: 14px; border-radius: 20px; background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); }
+.mut-ladder-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mut-ladder-head b { font-size: 12px; color: #c9b4ff; }
+.mut-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mut-ladder li { min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+.mut-ladder li b { justify-self: end; font-size: 15px; }
+.mut-ladder li small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; font-size: 10.5px; opacity: .65; min-width: 0; }
+.mut-ladder li small span { white-space: nowrap; }
+.mut-ladder .mut-odds { grid-column: 1 / -1; display: block; height: 4px; border-radius: 999px; background: linear-gradient(90deg, #2ee08a var(--odds), rgba(255,255,255,.1) var(--odds)); }
 .mut-ladder li.is-locked { opacity: .45; }
+.mut-ladder li.is-locked .mut-lock { justify-content: flex-start; }
 .prestige-tab-button.is-ready { color: #ffd34d !important; }
 
 /* ===================== Crash multijoueur ===================== */
