@@ -894,6 +894,20 @@ function creditMoney(value) {
   return safe.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 }
 
+function compactCreditMoney(value) {
+  const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
+  if (safe < 100000) return creditMoney(safe);
+  const units = [[1e12, " T €"], [1e9, " Md €"], [1e6, " M €"], [1e3, " k €"]];
+  const [div, suffix] = units.find(([d]) => safe >= d);
+  const n = safe / div;
+  return n.toLocaleString("fr-FR", { maximumFractionDigits: n < 100 ? 2 : 1 }) + suffix;
+}
+
+function setCoinsText(value) {
+  ui.coins.textContent = compactCreditMoney(value);
+  ui.coins.title = creditMoney(value);
+}
+
 function cardValue(card) {
   return Number(card.price) || 0;
 }
@@ -8448,7 +8462,39 @@ async function refreshFlip() {
   } catch (error) {
     flip.error = error.message;
   }
+  updateCombatTab();
   if (activeView() === "flip") renderFlip();
+}
+
+// Onglet Combat: pastille LIVE quand un combat est en cours (jackpot avec mises, duel ouvert, animation en cours).
+function updateCombatTab() {
+  const tab = document.querySelector('.tab-button[data-view="flip"]');
+  if (!tab) return;
+  const data = flip.data;
+  const me = flipMe();
+  const jackpotEntries = data?.jackpot?.entries || [];
+  const jackpotLive = jackpotEntries.length > 0 && (data.jackpot.endsAt || 0) > flipNow() - 15000;
+  const openDuels = data?.duels?.open || [];
+  const myDuel = openDuels.some((duel) => duel.a?.pid === me);
+  const myJackpot = jackpotLive && jackpotEntries.some((entry) => entry.pid === me);
+  const animating = Boolean(duelUi.overlay && !duelUi.overlay.finished) || Boolean(flip.spin && !flip.spin.landed);
+  const mine = myDuel || myJackpot || animating;
+  const live = mine || jackpotLive || openDuels.length > 0;
+  tab.classList.toggle("is-combat-live", live);
+  tab.classList.toggle("is-combat-mine", mine);
+  if (!live) {
+    tab.removeAttribute("data-live");
+    tab.removeAttribute("title");
+    return;
+  }
+  const parts = [];
+  if (animating) parts.push("Combat en cours");
+  if (myDuel) parts.push("ton duel attend un adversaire");
+  if (myJackpot) parts.push("tu es dans le jackpot");
+  if (!mine && openDuels.length) parts.push(`${openDuels.length} duel${openDuels.length > 1 ? "s" : ""} ouvert${openDuels.length > 1 ? "s" : ""}`);
+  if (!mine && jackpotLive) parts.push(`jackpot en cours (${jackpotEntries.length} joueur${jackpotEntries.length > 1 ? "s" : ""})`);
+  tab.dataset.live = mine ? "EN COURS" : "LIVE";
+  tab.title = parts.join(" • ");
 }
 
 // Historique perso: on note chaque coinflip / jackpot ou on a joue (dedoublonne par id), meme hors ligne.
@@ -9558,7 +9604,7 @@ function renderDuels() {
     const count = duelPackList(duel).length;
     return `
       <li class="flip-game duel-game ${mine ? "is-mine" : ""}">
-        <div class="flip-game-side"><i style="background:${FLIP_SIDE_COLORS.a}"></i><strong>${escapeAttr(duel.a.name)}${mine ? " (toi)" : ""}</strong></div>
+        <div class="flip-game-side"><i style="background:${FLIP_SIDE_COLORS.a}"></i><strong>${escapeAttr(duel.a.name)}${mine ? " (toi)" : ""}</strong>${mine ? `<span class="duel-waiting">En attente d'un adversaire…</span>` : ""}</div>
         <div class="duel-packs">${duelPacksLabel(duel.packs)}</div>
         <div class="flip-game-value"><b>${creditMoney(duel.cost)}</b><small>${count} booster${count > 1 ? "s" : ""} chacun</small></div>
         ${mine
@@ -9691,88 +9737,165 @@ function duelCardTile(item) {
   return `<span class="duel-tile ${tier}" title="${escapeAttr(item.card.name)}">${thumbImageTag(item.card)}<small>${psaById(item.psa).label}</small><b>${creditMoney(item.value)}</b></span>`;
 }
 
+function duelInitials(name) {
+  return escapeAttr(String(name || "?").trim().slice(0, 2).toUpperCase() || "?");
+}
+
 function openDuelOverlay(duel, result) {
   closeDuelOverlay();
   const root = document.createElement("div");
   root.className = "duel-overlay";
   const me = flipMe();
+  const mySide = duel.a.pid === me ? "a" : duel.b?.pid === me ? "b" : "";
+  const packCount = result.a.packs.length;
   const side = (key) => `
     <div class="duel-side duel-side-${key} ${duel[key].pid === me ? "is-me" : ""}" style="--c:${FLIP_SIDE_COLORS[key]}">
-      <header><strong>${escapeAttr(duel[key].name)}${duel[key].pid === me ? " (toi)" : ""}</strong><b data-duel-total="${key}">0,00 €</b></header>
-      <div class="duel-stage" data-duel-stage="${key}"></div>
+      <header>
+        <span class="duel-avatar">${duelInitials(duel[key].name)}</span>
+        <div class="duel-who"><strong>${escapeAttr(duel[key].name)}</strong>${duel[key].pid === me ? "<em>TOI</em>" : ""}</div>
+        <b data-duel-total="${key}">0,00 €</b>
+      </header>
+      <div class="duel-lead" data-duel-lead="${key}"></div>
+      <div class="duel-stage" data-duel-stage="${key}"><div class="duel-pack-wait">Ouverture…</div></div>
       <div class="duel-strip" data-duel-strip="${key}"></div>
     </div>`;
   root.innerHTML = `
     <div class="duel-overlay-card">
-      <div class="duel-top"><span>Duel de boosters • ${creditMoney(duel.cost)} chacun</span><button type="button" class="ghost-button" data-duel-skip>Passer</button></div>
+      <div class="duel-top">
+        <div class="duel-top-info"><span class="duel-live-dot"></span><strong>Duel de boosters</strong><small>${creditMoney(duel.cost)} chacun • pot ${creditMoney(duel.cost * 2)}</small></div>
+        <div class="duel-top-actions">
+          <button type="button" class="ghost-button duel-speed" data-duel-speed>×1</button>
+          <button type="button" class="ghost-button" data-duel-skip>Passer ⏭</button>
+        </div>
+      </div>
+      <div class="duel-progress"><span data-duel-pack>Booster 1/${packCount}</span><i><b data-duel-progress></b></i></div>
+      <div class="duel-gauge" style="--a:${FLIP_SIDE_COLORS.a};--b:${FLIP_SIDE_COLORS.b}"><i data-duel-gauge style="width:50%"></i><span data-duel-gauge-label>50 %</span></div>
       <div class="duel-split">${side("a")}<em class="duel-vs">VS</em>${side("b")}</div>
       <div class="duel-summary" hidden></div>
     </div>`;
   document.body.appendChild(root);
+  // Repere de debut de chaque booster (cote a) pour afficher "Booster X/N".
+  const packStarts = [];
+  result.a.packs.reduce((start, pack) => (packStarts.push(start), start + pack.length), 0);
   const count = Math.max(result.a.items.length, result.b.items.length);
-  const step = Math.max(25, Math.min(420, 16000 / Math.max(1, count)));
+  const baseStep = Math.max(60, Math.min(520, 18000 / Math.max(1, count)));
   const totals = { a: 0, b: 0 };
   let index = 0;
-  const overlay = { root, duel, result, timer: 0, finished: false };
+  const overlay = { root, duel, result, timer: 0, finished: false, speed: 1 };
   duelUi.overlay = overlay;
+  updateCombatTab();
+  const $ = (selector) => root.querySelector(selector);
+  const setGauge = (a, b) => {
+    const share = a + b > 0 ? a / (a + b) : 0.5;
+    $("[data-duel-gauge]").style.width = `${(share * 100).toFixed(1)}%`;
+    $("[data-duel-gauge-label]").textContent = `${Math.round(share * 100)} % – ${100 - Math.round(share * 100)} %`;
+  };
+  const setLead = (lead, diff) => {
+    ["a", "b"].forEach((key) => {
+      const node = $(`[data-duel-lead="${key}"]`);
+      node.textContent = lead === key ? `▲ En tête de ${creditMoney(diff)}` : "";
+      $(`.duel-side-${key}`).classList.toggle("is-leading", lead === key);
+    });
+  };
   const finish = () => {
     if (overlay.finished) return;
     overlay.finished = true;
-    window.clearInterval(overlay.timer);
+    window.clearTimeout(overlay.timer);
     ["a", "b"].forEach((key) => {
-      root.querySelector(`[data-duel-total="${key}"]`).textContent = creditMoney(result[key].total);
-      root.querySelector(`[data-duel-strip="${key}"]`).innerHTML = [...result[key].items].sort((x, y) => y.value - x.value).slice(0, 12).map(duelCardTile).join("");
-      root.querySelector(`.duel-side-${key}`).classList.toggle("is-winner", result.winner === key);
-      root.querySelector(`.duel-side-${key}`).classList.toggle("is-loser", result.winner !== key && result.winner !== "tie");
+      $(`[data-duel-total="${key}"]`).textContent = creditMoney(result[key].total);
+      $(`[data-duel-strip="${key}"]`).innerHTML = [...result[key].items].sort((x, y) => y.value - x.value).slice(0, 12).map(duelCardTile).join("");
+      const best = [...result[key].items].sort((x, y) => y.value - x.value)[0];
+      $(`[data-duel-stage="${key}"]`).innerHTML = best ? `<div class="duel-big ${best.value >= 40 ? "is-hit" : ""}">${duelCardTile(best)}<span class="duel-best-label">Meilleure carte</span></div>` : "";
+      $(`.duel-side-${key}`).classList.toggle("is-winner", result.winner === key);
+      $(`.duel-side-${key}`).classList.toggle("is-loser", result.winner !== key && result.winner !== "tie");
+      $(`.duel-side-${key}`).classList.remove("is-leading");
+      $(`[data-duel-lead="${key}"]`).textContent = result.winner === key ? "👑 Vainqueur" : "";
     });
-    const mySide = duel.a.pid === me ? "a" : duel.b.pid === me ? "b" : "";
+    setGauge(result.a.total, result.b.total);
+    $("[data-duel-progress]").style.width = "100%";
+    $("[data-duel-pack]").textContent = `${packCount} booster${packCount > 1 ? "s" : ""} ouverts de chaque côté`;
+    root.classList.add("is-done");
     const pot = result.a.total + result.b.total;
-    const best = (key) => [...result[key].items].sort((x, y) => y.value - x.value)[0];
-    const verdict = result.winner === "tie" ? "Égalité parfaite: chacun garde ses cartes."
-      : !mySide ? `${escapeAttr(duel[result.winner].name)} rafle tout (${creditMoney(pot)}).`
-      : result.winner === mySide ? `Tu gagnes ! +${result.a.items.length + result.b.items.length} cartes (${creditMoney(pot)})`
-      : `Perdu… ${escapeAttr(duel[result.winner].name)} rafle tes cartes.`;
-    const summary = root.querySelector(".duel-summary");
+    const diff = Math.abs(result.a.total - result.b.total);
+    const won = mySide && result.winner === mySide;
+    const lost = mySide && result.winner !== mySide && result.winner !== "tie";
+    root.classList.toggle("is-won", Boolean(won));
+    root.classList.toggle("is-lost", Boolean(lost));
+    const title = result.winner === "tie" ? "Égalité parfaite"
+      : !mySide ? `${escapeAttr(duel[result.winner].name)} gagne`
+      : won ? "Victoire !" : "Défaite…";
+    const sub = result.winner === "tie" ? "Chacun garde ses cartes."
+      : !mySide ? `Il rafle ${result.a.items.length + result.b.items.length} cartes (${creditMoney(pot)}).`
+      : won ? `Tu rafles ${result.a.items.length + result.b.items.length} cartes pour ${creditMoney(pot)} (mise ${creditMoney(duel.cost)}).`
+      : `${escapeAttr(duel[result.winner].name)} gagne de ${creditMoney(diff)} et rafle tes cartes.`;
+    const summary = $(".duel-summary");
     summary.hidden = false;
     summary.innerHTML = `
-      <p class="flip-verdict ${mySide ? (result.winner === mySide ? "is-won" : result.winner === "tie" ? "" : "is-lost") : ""}">${verdict}</p>
+      <div class="duel-verdict ${won ? "is-won" : lost ? "is-lost" : ""}"><strong>${title}</strong><span>${sub}</span></div>
       <div class="duel-recap">
-        ${["a", "b"].map((key) => `<span style="--c:${FLIP_SIDE_COLORS[key]}"><b>${escapeAttr(duel[key].name)}</b><em>${creditMoney(result[key].total)}</em><small>${result[key].items.length} cartes • top: ${escapeAttr(best(key)?.card.name || "-")} (${creditMoney(best(key)?.value || 0)})</small></span>`).join("")}
+        ${["a", "b"].map((key) => {
+          const top = [...result[key].items].sort((x, y) => y.value - x.value).slice(0, 3);
+          return `<span class="${result.winner === key ? "is-winner" : ""}" style="--c:${FLIP_SIDE_COLORS[key]}"><b>${result.winner === key ? "👑 " : ""}${escapeAttr(duel[key].name)}</b><em>${creditMoney(result[key].total)}</em><small>${result[key].items.length} cartes • top : ${top.map((item) => `${escapeAttr(item.card.name)} (${creditMoney(item.value)})`).join(", ") || "-"}</small></span>`;
+        }).join("")}
       </div>
-      <button type="button" class="flip-cta" data-duel-close>Fermer</button>`;
-    root.querySelector("[data-duel-skip]").hidden = true;
+      <div class="duel-summary-actions"><button type="button" class="flip-cta" data-duel-close>Fermer</button></div>`;
+    $("[data-duel-skip]").hidden = true;
+    $("[data-duel-speed]").hidden = true;
+    updateCombatTab();
   };
   overlay.finish = finish;
-  overlay.timer = window.setInterval(() => {
+  const tick = () => {
+    if (overlay.finished) return;
     if (index >= count) return finish();
+    let hit = false;
     ["a", "b"].forEach((key) => {
       const item = result[key].items[index];
       if (!item) return;
       totals[key] += item.value;
-      root.querySelector(`[data-duel-total="${key}"]`).textContent = creditMoney(totals[key]);
-      const stage = root.querySelector(`[data-duel-stage="${key}"]`);
-      stage.innerHTML = `<div class="duel-big ${item.value >= 40 ? "is-hit" : ""}">${duelCardTile(item)}</div>`;
-      const strip = root.querySelector(`[data-duel-strip="${key}"]`);
+      $(`[data-duel-total="${key}"]`).textContent = creditMoney(totals[key]);
+      const big = item.value >= 40;
+      if (big) hit = true;
+      $(`[data-duel-stage="${key}"]`).innerHTML = `<div class="duel-big ${big ? "is-hit" : ""}">${duelCardTile(item)}${big ? `<span class="duel-hit-label">${item.value >= 200 ? "ÉNORME !" : "GROS TIRAGE"}</span>` : ""}</div>`;
+      const sideNode = $(`.duel-side-${key}`);
+      if (big) {
+        sideNode.classList.remove("is-flash");
+        void sideNode.offsetWidth;
+        sideNode.classList.add("is-flash");
+      }
+      const strip = $(`[data-duel-strip="${key}"]`);
       strip.insertAdjacentHTML("afterbegin", duelCardTile(item));
       while (strip.children.length > 14) strip.lastElementChild.remove();
     });
     const lead = totals.a > totals.b ? "a" : totals.b > totals.a ? "b" : "";
-    root.querySelector(".duel-side-a").classList.toggle("is-leading", lead === "a");
-    root.querySelector(".duel-side-b").classList.toggle("is-leading", lead === "b");
+    setLead(lead, Math.abs(totals.a - totals.b));
+    setGauge(totals.a, totals.b);
+    const pack = packStarts.filter((start) => start <= index).length || 1;
+    $("[data-duel-pack]").textContent = `Booster ${pack}/${packCount} • carte ${index + 1}/${count}`;
+    $("[data-duel-progress]").style.width = `${((index + 1) / count * 100).toFixed(1)}%`;
     index += 1;
-  }, step);
+    // Petite pause sur les gros tirages pour les savourer.
+    overlay.timer = window.setTimeout(tick, (baseStep * (hit ? 2.4 : 1)) / overlay.speed);
+  };
+  overlay.timer = window.setTimeout(tick, 500);
   root.addEventListener("click", (event) => {
     if (event.target.closest("[data-duel-skip]")) finish();
     if (event.target.closest("[data-duel-close]")) closeDuelOverlay();
+    const speed = event.target.closest("[data-duel-speed]");
+    if (speed) {
+      overlay.speed = overlay.speed >= 4 ? 1 : overlay.speed * 2;
+      speed.textContent = `×${overlay.speed}`;
+    }
   });
 }
 
 function closeDuelOverlay() {
   const overlay = duelUi.overlay;
   if (!overlay) return;
-  window.clearInterval(overlay.timer);
+  overlay.finished = true;
+  window.clearTimeout(overlay.timer);
   overlay.root.remove();
   duelUi.overlay = null;
+  updateCombatTab();
 }
 
 function setupDuels() {
@@ -12849,7 +12972,7 @@ function animateCoins(target) {
   if (!ui.coins) return;
   if (coinDisplayValue === null || isLowPerf() || Math.abs(target - coinDisplayValue) < 0.005) {
     coinDisplayValue = target;
-    ui.coins.textContent = creditMoney(target);
+    setCoinsText(target);
     return;
   }
   const from = coinDisplayValue;
@@ -12860,7 +12983,7 @@ function animateCoins(target) {
     const t = Math.min(1, (time - start) / duration);
     const eased = 1 - (1 - t) ** 3;
     coinDisplayValue = from + (target - from) * eased;
-    ui.coins.textContent = creditMoney(coinDisplayValue);
+    setCoinsText(coinDisplayValue);
     if (t < 1) coinAnimFrame = window.requestAnimationFrame(step);
   };
   coinAnimFrame = window.requestAnimationFrame(step);
@@ -13341,7 +13464,7 @@ function setupPoleNav() {
       group.classList.toggle("is-solo", visibleTabs(group).length < 2);
       const button = bar.querySelector(`[data-pole="${group.dataset.pole}"]`);
       button?.classList.toggle("active", group === current);
-      button?.classList.toggle("has-news", !!group.querySelector(".tab-button.has-news:not([hidden]):not(.active), .tab-button.is-event-live:not([hidden]):not(.active)"));
+      button?.classList.toggle("has-news", !!group.querySelector(".tab-button.has-news:not([hidden]):not(.active), .tab-button.is-event-live:not([hidden]):not(.active), .tab-button.is-combat-live:not([hidden]):not(.active)"));
     });
   };
   new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
