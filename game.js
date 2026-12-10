@@ -9766,22 +9766,22 @@ function setupFavorites() {
 // Chaque prestige remet le niveau a 1 et vide la collection, sauf N cartes choisies (N = numero du prestige),
 // et debloque 2 mutations. Quand toutes les mutations sont debloquees, plus de prestige possible.
 const MUTATIONS = [
-  { id: "gold", label: "Gold", mult: 1.25, chance: 0.9 },
-  { id: "diamond", label: "Diamond", mult: 1.5, chance: 0.82 },
-  { id: "bloodrot", label: "Bloodrot", mult: 2, chance: 0.75 },
-  { id: "candy", label: "Candy", mult: 4, chance: 0.68 },
-  { id: "lava", label: "Lava", mult: 6, chance: 0.62 },
-  { id: "galaxy", label: "Galaxy", mult: 7, chance: 0.57 },
-  { id: "yinyang", label: "Yin Yang", mult: 7.5, chance: 0.53 },
-  { id: "radioactive", label: "Radioactive", mult: 8.5, chance: 0.49 },
-  { id: "cursed", label: "Cursed", mult: 9, chance: 0.45 },
-  { id: "rainbow", label: "Rainbow", mult: 10, chance: 0.41 },
-  { id: "divine", label: "Divine", mult: 10, chance: 0.38 },
-  { id: "cyber", label: "Cyber", mult: 11, chance: 0.35 },
-  { id: "phantom", label: "Phantom", mult: 12, chance: 0.31 },
-  { id: "crystal", label: "Crystal", mult: 13, chance: 0.27 },
-  { id: "eclipse", label: "Eclipse", mult: 14, chance: 0.24 },
-  { id: "hacker", label: "Hacker", mult: 15, chance: 0.21 }
+  { id: "gold", label: "Gold", mult: 1.25, chance: 0.95 },
+  { id: "diamond", label: "Diamond", mult: 1.5, chance: 0.87 },
+  { id: "bloodrot", label: "Bloodrot", mult: 2, chance: 0.8 },
+  { id: "candy", label: "Candy", mult: 4, chance: 0.73 },
+  { id: "lava", label: "Lava", mult: 6, chance: 0.67 },
+  { id: "galaxy", label: "Galaxy", mult: 7, chance: 0.62 },
+  { id: "yinyang", label: "Yin Yang", mult: 7.5, chance: 0.58 },
+  { id: "radioactive", label: "Radioactive", mult: 8.5, chance: 0.54 },
+  { id: "cursed", label: "Cursed", mult: 9, chance: 0.5 },
+  { id: "rainbow", label: "Rainbow", mult: 10, chance: 0.46 },
+  { id: "divine", label: "Divine", mult: 10, chance: 0.43 },
+  { id: "cyber", label: "Cyber", mult: 11, chance: 0.4 },
+  { id: "phantom", label: "Phantom", mult: 12, chance: 0.36 },
+  { id: "crystal", label: "Crystal", mult: 13, chance: 0.32 },
+  { id: "eclipse", label: "Eclipse", mult: 14, chance: 0.29 },
+  { id: "hacker", label: "Hacker", mult: 15, chance: 0.26 }
 ];
 const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, index]));
 const MUTATIONS_PER_PRESTIGE = 2;
