@@ -5667,8 +5667,8 @@ function cardXp(card) {
   return Math.max(1, Math.round(1 + score * 0.75 + rareBonus + Math.min(12, Math.log2(cardValue(card) + 1) * 1.4)));
 }
 
-// Bonus d'XP global (boosters, casino, combats): x3 pour tout le monde.
-const GLOBAL_XP_BOOST = 3;
+// Bonus d'XP global (boosters, casino, combats): x1,5 pour tout le monde (divisé par 2 le 10/12/2026).
+const GLOBAL_XP_BOOST = 1.5;
 function xpMultipliers() {
   return XP_GAIN_MULTIPLIER * GLOBAL_XP_BOOST * (1 + economyBonus("xpBoost") / 100) * prestigeXpMultiplier() * eventXpMultiplier();
 }
