@@ -1835,3 +1835,29 @@ html.low-perf .chat-panel, html.low-perf .chat-peek { transition: none; }
 }
 @keyframes evChipIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes evChipOut { to { opacity: 0; transform: translateY(10px); } }
+
+/* Incubateurs: avec un gros prix, "Niv. X" était coupé en "Niv...".
+   Le prix passe à la ligne s'il ne tient pas, le niveau reste toujours lisible. */
+html body .inc-level-button {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  column-gap: 8px !important;
+  row-gap: 2px !important;
+  height: auto !important;
+  min-height: 44px !important;
+  padding: 6px 12px !important;
+}
+html body .inc-level-button span {
+  flex: 1 0 auto !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+html body .inc-level-button b {
+  flex: 0 1 auto !important;
+  margin-left: auto !important;
+  white-space: nowrap !important;
+  grid-column: auto !important;
+}

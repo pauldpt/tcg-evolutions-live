@@ -12400,8 +12400,10 @@ async function ahPost(uid) {
   if (isItemLocked(uid)) return setAhMessage("Cette carte est dans un incubateur.");
   if (state.tradeSelected.includes(uid)) return setAhMessage("Cette carte est dans une offre de trade.");
   const form = ui.marketBody;
-  const startBid = Math.round(Number(form.querySelector("[data-ah-start]")?.value) * 100) / 100;
-  const buyout = Math.round(Number(form.querySelector("[data-ah-buyout]")?.value || 0) * 100) / 100;
+  const startBid = parseAhPrice(form.querySelector("[data-ah-start]")?.value);
+  const buyoutRaw = String(form.querySelector("[data-ah-buyout]")?.value || "").trim();
+  const buyout = buyoutRaw ? parseAhPrice(buyoutRaw) : 0;
+  if (!(buyout >= 0)) return setAhMessage("Prix d'achat immédiat invalide.");
   const hours = state.ah.sellHours;
   const deposit = ahDeposit(item, hours);
   const bounds = ahPriceBounds(item);
@@ -12414,7 +12416,7 @@ async function ahPost(uid) {
   removeItemsByUid(state.binder.get(item.card.id), new Set([uid]));
   addCoins(-deposit);
   state.ah.pendingPosts.push(pending);
-  state.ah.sellUid = "";
+  state.ah.sellUid = ""; state.ah.priceDraft = null;
   flushSave();
   renderCoins();
   setAhMessage("Mise en vente...");
@@ -12545,7 +12547,21 @@ function renderAh() {
   if (ui.marketMessage) ui.marketMessage.textContent = ah.message || "";
   if (ah.tab === "history") ah.tab = "browse";
   const html = ah.tab === "sell" ? renderAhSell() : ah.tab === "mine" ? renderAhMine() : renderAhBrowse() + renderAhRecent();
+  const focused = document.activeElement;
+  const focusKey = focused && ui.marketBody.contains(focused) ? ["data-ah-start", "data-ah-buyout", "data-market-filter"].find((a) => focused.hasAttribute(a)) : "";
+  const caret = focusKey ? [focused.selectionStart, focused.selectionEnd] : null;
   ui.marketBody.innerHTML = html;
+  if (focusKey) {
+    const input = ui.marketBody.querySelector(`input[${focusKey}]`);
+    input?.focus();
+    try { if (caret && caret[0] != null) input?.setSelectionRange(caret[0], caret[1]); } catch {}
+  }
+}
+
+// Prix saisi: accepte "457,10", "457.10", "1 200" etc.
+function parseAhPrice(value) {
+  const n = Number(String(value ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 }
 
 function ahCardHtml(item, body, extraClass = "") {
@@ -12640,6 +12656,7 @@ function renderAhSell() {
     const deposit = ahDeposit(selected, ah.sellHours);
     const bounds = ahPriceBounds(selected);
     const clampPrice = (value) => Math.min(bounds.hi, Math.max(bounds.lo, value));
+    const draft = ah.priceDraft?.uid === selected.uid ? ah.priceDraft : {};
     const competitors = ah.listings.filter((listing) => listing.c === selected.card.id && listing.p === psaById(selected.psa).id && listing.bo).map((listing) => listing.bo).sort((a, b) => a - b);
     form = `
       <div class="market-sell-form">
@@ -12648,8 +12665,8 @@ function renderAhSell() {
           <strong>${escapeAttr(selected.card.name)} • ${psaLabel(selected)}${selected.mutation ? ` • ${escapeAttr(mutationById(selected.mutation)?.label || "")} ×${mutationById(selected.mutation)?.mult || 1}` : ""}</strong>
           <small>Cote ${money(ref)}${market ? ` • prix HDV ${money(market)}` : " • pas encore vendue à l'HDV"}${competitors.length ? ` • moins cher en vente: ${money(competitors[0])}` : ""} • vendeur PNJ: ${money(quickSellValue(selected))}</small>
           <div class="ah-sell-grid">
-            <label class="stake-control"><span>Mise à prix</span><input type="number" min="${bounds.lo.toFixed(2)}" max="${bounds.hi.toFixed(2)}" step="0.01" inputmode="decimal" data-ah-start value="${clampPrice(base * 0.8).toFixed(2)}" /><b>€</b></label>
-            <label class="stake-control"><span>Achat immédiat</span><input type="number" min="0" max="${bounds.hi.toFixed(2)}" step="0.01" inputmode="decimal" data-ah-buyout value="${clampPrice(competitors.length ? competitors[0] - 0.01 : base).toFixed(2)}" /><b>€</b></label>
+            <label class="stake-control"><span>Mise à prix</span><input type="text" inputmode="decimal" autocomplete="off" maxlength="14" data-ah-start value="${escapeAttr(draft.start ?? clampPrice(base * 0.8).toFixed(2))}" /><b>€</b></label>
+            <label class="stake-control"><span>Achat immédiat</span><input type="text" inputmode="decimal" autocomplete="off" maxlength="14" data-ah-buyout value="${escapeAttr(draft.buy ?? clampPrice(competitors.length ? competitors[0] - 0.01 : base).toFixed(2))}" /><b>€</b></label>
           </div>
           <small class="ah-price-range">Prix libre : mets le prix que tu veux.</small>
           <div class="market-quick-prices" role="group" aria-label="Durée">
@@ -12737,6 +12754,12 @@ function setupAhEvents() {
     renderAh();
   });
   ui.marketBody?.addEventListener("input", (event) => {
+    if (event.target.matches("[data-ah-start], [data-ah-buyout]")) {
+      const uid = state.ah.sellUid;
+      if (state.ah.priceDraft?.uid !== uid) state.ah.priceDraft = { uid };
+      state.ah.priceDraft[event.target.hasAttribute("data-ah-start") ? "start" : "buy"] = event.target.value;
+      return;
+    }
     if (event.target.matches("[data-market-filter]")) {
       state.ah.filter = event.target.value;
       window.clearTimeout(state.ah.filterTimer);
@@ -12768,7 +12791,7 @@ function setupAhEvents() {
   ui.marketBody?.addEventListener("click", (event) => {
     const bidButton = event.target.closest("[data-ah-bid]");
     if (bidButton) return ahBid(bidButton.dataset.ahBid);
-    const buyButton = event.target.closest("[data-ah-buyout]");
+    const buyButton = event.target.closest("button[data-ah-buyout]");
     if (buyButton) return ahBuyout(buyButton.dataset.ahBuyout);
     const pick = event.target.closest("[data-market-pick]");
     if (pick) {
