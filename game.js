@@ -2296,19 +2296,18 @@ function showCardInfo(card, options = {}) {
               </button>
             </div>
           ` : ""}
-          ${selectedUid ? (() => {
+          ${selectedUid && count > 1 ? (() => {
             const busy = itemBusyInfo(selectedUid);
-            const last = count <= 1;
-            const notes = [busy ? `${busy.label} : ${busy.warn}` : "", last ? "Dernier exemplaire : la carte quittera ta collection." : ""].filter(Boolean);
+            const notes = [busy ? `${busy.label} : ${busy.warn}` : ""].filter(Boolean);
             return `
             <div class="sell-actions sell-one">
-              <button type="button" class="sell-copy ${busy || last ? "is-risky" : ""}" data-sell-uid="${escapeAttr(selectedUid)}">
+              <button type="button" class="sell-copy ${busy ? "is-risky" : ""}" data-sell-uid="${escapeAttr(selectedUid)}">
                 <b>Vendre cet exemplaire (${selectedPsa.label})</b>
                 <em>${money(quickSellValue(selectedItem))}</em>
               </button>
             </div>
             ${notes.length ? `<small class="sell-note">${notes.join(" ")}</small>` : ""}`;
-          })() : ""}
+          })() : count <= 1 ? `<small class="locked-sale">Exemplaire unique invendable</small>` : ""}
         </div>
       ` : count ? `
         <div class="sell-panel modal-sell-panel">
@@ -2494,7 +2493,7 @@ function sellInventoryItem(uid) {
   const item = findInventoryItem(uid);
   if (!item) return 0;
   const entry = state.binder.get(item.card.id);
-  if (!entry) return 0;
+  if (!entry || entry.count <= 1) return 0; // le dernier exemplaire reste invendable
   if (!releaseBusyItem(uid)) return 0;
   const value = quickSellValue(item);
   removeItemsByUid(entry, new Set([uid]));
@@ -2513,7 +2512,7 @@ function sellInventoryItem(uid) {
 
 // Vente sensible (dernier exemplaire, favori, carte occupee): 2e clic pour confirmer.
 function needsSellConfirm(item) {
-  return Boolean(itemBusyInfo(item.uid)) || ownedCount(item.card.id) <= 1 || isFav(item.card.id);
+  return Boolean(itemBusyInfo(item.uid)) || isFav(item.card.id);
 }
 
 function filteredBinderEntries() {
