@@ -128,21 +128,22 @@
       <div class="card">
         <div class="toolbar">
           <input id="search" placeholder="Chercher un joueur" value="${esc(filter)}" />
-          <span class="muted">${total} compte(s)</span>
+          <span class="muted">${total} compte(s) · ${money((overview?.accounts || []).reduce((sum, p) => sum + (Number(p.coins) || 0), 0))} en circulation</span>
         </div>
         <div class="table-wrap"><table>
-          <thead><tr><th>Joueur</th><th class="num">Niveau</th><th class="num">Prestige</th><th class="num">Valeur</th><th class="num">Boosters</th><th>Dernière sauvegarde</th><th class="num">Taille</th><th>État</th></tr></thead>
+          <thead><tr><th>Joueur</th><th class="num">Niveau</th><th class="num">Prestige</th><th class="num">Argent</th><th class="num">Valeur</th><th class="num">Boosters</th><th>Dernière sauvegarde</th><th class="num">Taille</th><th>État</th></tr></thead>
           <tbody>${list.map((p) => `
             <tr class="click" data-player="${esc(p.id)}">
               <td><b>${esc(p.name)}</b></td>
               <td class="num">${int(p.level)}</td>
               <td class="num">${int(p.prestige)}</td>
+              <td class="num">${p.coins == null ? "—" : money(p.coins)}</td>
               <td class="num">${money(p.value)}</td>
               <td class="num">${p.opened == null ? "—" : int(p.opened)}</td>
               <td title="${esc(date(p.savedAt))}">${ago(p.savedAt)}</td>
               <td class="num">${kb(p.size)}</td>
               <td>${p.banned ? '<span class="tag bad">Suspendu</span>' : ""}${p.listed ? "" : '<span class="tag warn">Hors classement</span>'}${p.season > 2 ? `<span class="tag info">Saison ${p.season}</span>` : ""}${p.adminAt ? '<span class="tag good">Modifié admin</span>' : p.restored ? '<span class="tag good">Restauré</span>' : ""}</td>
-            </tr>`).join("") || '<tr><td colspan="8" class="muted">Aucun joueur.</td></tr>'}</tbody>
+            </tr>`).join("") || '<tr><td colspan="9" class="muted">Aucun joueur.</td></tr>'}</tbody>
         </table></div>
       </div>`;
     const search = $("search");

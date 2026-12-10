@@ -356,7 +356,12 @@ const SETS_UNLOCK_MAX_LEVEL = 75;
 const MAX_LEVEL_BEFORE_PRESTIGE = SETS_UNLOCK_MAX_LEVEL;
 const MAX_PRESTIGE = 100;
 const SLEEVE_GAIN_DIVISOR = 24;
-const PRESTIGE_REQUIRED_LEVEL = SETS_UNLOCK_MAX_LEVEL;
+// v155: a partir du Prestige 6, il faut le niveau 100 (au lieu de 75) pour passer le prestige suivant.
+const PRESTIGE_HIGH_FROM = 6;
+const PRESTIGE_HIGH_LEVEL = 100;
+function maxLevelCap(prestige = state?.prestige) {
+  return (Number(prestige) || 0) >= PRESTIGE_HIGH_FROM ? PRESTIGE_HIGH_LEVEL : SETS_UNLOCK_MAX_LEVEL;
+}
 const ACHIEVEMENT_DEFINITIONS = [
   { id: "first_booster", tier: "Débutant", medal: "bronze", title: "Premier Booster", description: "Ouvrir 1 booster", reward: "100€" },
   { id: "novice_collector", tier: "Débutant", medal: "bronze", title: "Collectionneur Novice", description: "Posséder 25 cartes différentes", reward: "500€ + Booster x10" },
@@ -1334,7 +1339,7 @@ function renderPlayer() {
   const next = xpForLevel(state.level + 1) - xpForLevel(state.level);
   const current = state.xp - xpForLevel(state.level);
   ui.playerLevel.textContent = state.level;
-  const atMax = state.level >= (state.levelCap || MAX_LEVEL_BEFORE_PRESTIGE);
+  const atMax = state.level >= maxLevelCap();
   ui.playerXp.textContent = atMax ? next : Math.min(next, Math.max(0, current));
   ui.nextXp.textContent = next;
   renderCoins();
@@ -1362,7 +1367,7 @@ function renderPrestigeTab() {
 function legacyRenderPrestigeTab() {
   const tab = [...ui.tabs].find((item) => item.dataset.view === "prestige");
   if (!tab) return;
-  const unlocked = state.level >= PRESTIGE_REQUIRED_LEVEL;
+  const unlocked = state.level >= maxLevelCap();
   tab.disabled = !unlocked;
   tab.classList.toggle("locked", !unlocked);
   tab.textContent = "Prestige";
@@ -5733,13 +5738,13 @@ function addXp(amount) {
 
 function syncLevelFromXp() {
   state.level = 1;
-  const cap = MAX_LEVEL_BEFORE_PRESTIGE;
+  const cap = maxLevelCap();
   while (state.level < cap && state.xp >= xpForLevel(state.level + 1)) state.level += 1;
-  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+  state.levelCap = maxLevelCap();
 }
 
 function nextLevelCapForLevel(level) {
-  return Math.min(MAX_LEVEL_BEFORE_PRESTIGE, Math.max(10, Math.ceil(Math.max(1, level) / 10) * 10));
+  return Math.min(maxLevelCap(), Math.max(10, Math.ceil(Math.max(1, level) / 10) * 10));
 }
 
 function normalizeSleeves(raw = []) {
@@ -6116,7 +6121,7 @@ function prestigeCost() {
 }
 
 function payLevelGate() {
-  if (state.level < PRESTIGE_REQUIRED_LEVEL || state.prestige >= MAX_PRESTIGE) return;
+  if (state.level < maxLevelCap() || state.prestige >= MAX_PRESTIGE) return;
   const cost = levelGateCost();
   if (state.coins < cost) return pulseNoMoney();
   state.coins -= cost;
@@ -6126,7 +6131,7 @@ function payLevelGate() {
   state.level = 1;
   state.rewardedLevel = 1;
   state.xp = 0;
-  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+  state.levelCap = maxLevelCap();
   state.binder = new Map();
   {
     const stored = Math.floor(totalIncubatorStored() * 100) / 100;
@@ -6264,17 +6269,17 @@ function renderSleeves() {
 }
 
 function renderPrestige() {
-  const ready = state.level >= PRESTIGE_REQUIRED_LEVEL;
+  const ready = state.level >= maxLevelCap();
   const maxed = state.prestige >= MAX_PRESTIGE;
   const cost = prestigeCost();
   const nextMultiplier = maxed ? prestigePassiveMultiplier() : prestigeIncomeMultiplierAt(state.prestige + 1);
-  if (ui.prestigeStatus) ui.prestigeStatus.textContent = ready ? `Prestige ${state.prestige}/${MAX_PRESTIGE}` : `Niveau ${PRESTIGE_REQUIRED_LEVEL} requis`;
+  if (ui.prestigeStatus) ui.prestigeStatus.textContent = ready ? `Prestige ${state.prestige}/${MAX_PRESTIGE}` : `Niveau ${maxLevelCap()} requis`;
   if (ui.prestigeLock) ui.prestigeLock.innerHTML = icon(ready ? "unlock" : "lock");
-  if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${PRESTIGE_REQUIRED_LEVEL}`;
+  if (ui.prestigeTitle) ui.prestigeTitle.textContent = ready ? "Prestige prêt" : `Prestige disponible au niveau ${maxLevelCap()}`;
   if (ui.prestigeDescription) {
     ui.prestigeDescription.textContent = ready
       ? "Le Prestige te remet au niveau 1, mais tu gardes tes cartes, ton argent, tes incubateurs et tes labos. En échange, tes incubateurs produisent plus et tu gagnes plus d'XP, pour toujours."
-      : `Monte niveau ${PRESTIGE_REQUIRED_LEVEL} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur permanent sur tes incubateurs.`;
+      : `Monte niveau ${maxLevelCap()} pour débloquer le Prestige. Il sert à relancer la progression avec un meilleur multiplicateur permanent sur tes incubateurs.`;
   }
   if (ui.prestigeCurrent) ui.prestigeCurrent.textContent = state.prestige;
   if (ui.prestigeBonus) ui.prestigeBonus.textContent = `x${prestigePassiveMultiplier().toLocaleString("fr-FR", { maximumFractionDigits: 2 })}`;
@@ -6282,7 +6287,7 @@ function renderPrestige() {
   if (ui.prestigeButton) {
     ui.prestigeButton.disabled = !ready || maxed || state.coins < cost;
     ui.prestigeButton.textContent = !ready
-      ? `Niveau ${PRESTIGE_REQUIRED_LEVEL} requis`
+      ? `Niveau ${maxLevelCap()} requis`
       : maxed
         ? "Prestige max"
         : `Prestige ${state.prestige + 1} • ${money(cost)}`;
@@ -6831,9 +6836,11 @@ function loadSave() {
       ? save.combatBets.filter((bet) => bet?.status === "open").reduce((sum, bet) => sum + (Number(bet.stake) || 0), 0)
       : 0;
     if (combatRefund > 0) state.coins = Math.round((state.coins + combatRefund) * 100) / 100;
-    state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+    state.levelCap = maxLevelCap();
     state.rewardedLevel = Math.max(Number(save.rewardedLevel) || 1, state.level);
     state.prestige = Math.max(0, Math.min(PRESTIGE_MAX, Number(save.prestige) || 0));
+    syncLevelFromXp(); // le niveau max depend du prestige (100 a partir du P6)
+    state.rewardedLevel = Math.max(state.rewardedLevel, state.level);
     state.mutationLabCount = Number(save.mutationLabCount) || 1;
     state.mutationLabs = Array.isArray(save.mutationLabs) ? save.mutationLabs.filter((lab) => lab && typeof lab === "object").slice(0, MUTATION_LAB_MAX) : [];
     state.dungeonSlots = clamp(Math.round(Number(save.dungeonSlots) || DUNGEON_SLOTS), DUNGEON_SLOTS, DUNGEON_SLOTS_MAX);
@@ -6946,7 +6953,7 @@ function clearSession() {
   state.ah.paid = {};
   state.ah.pendingPosts = [];
   touchBinder();
-  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+  state.levelCap = maxLevelCap();
   state.prestige = 0;
   state.mutationLabs = [];
   state.mutationLabCount = 1;
@@ -10033,7 +10040,6 @@ const MUTATIONS = [
 ];
 const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, index]));
 const MUTATIONS_PER_PRESTIGE = 2;
-const PRESTIGE_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const PRESTIGE_MUTATION_LAST = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
 const PRESTIGE_MAX = 10; // v151: Prestiges 9 et 10 (aucun bonus depuis v153, artefacts a venir)
 const MUTATION_LAB_MAX = 20;
@@ -10294,7 +10300,7 @@ function renderMutations() {
   if (!body || !state.data) return;
   ensureMutationLabs();
   if ((state.prestige || 0) < 1) {
-    body.innerHTML = `<div class="top-empty"><strong>Mutations verrouillées</strong><span>Fais ton premier Prestige (niveau ${PRESTIGE_LEVEL}) pour débloquer les mutations.</span></div>`;
+    body.innerHTML = `<div class="top-empty"><strong>Mutations verrouillées</strong><span>Fais ton premier Prestige (niveau ${maxLevelCap()}) pour débloquer les mutations.</span></div>`;
     return;
   }
   const unlocked = unlockedMutationCount();
@@ -10384,10 +10390,10 @@ function tickMutations() {
   });
 }
 
-/* ----- Événements aléatoires (toutes les 10 min, les mêmes pour tout le monde) -----
-   Une fenêtre de 10 min commence à chaque multiple de 10 min (heure serveur du loto). L'événement démarre au début
+/* ----- Événements aléatoires (toutes les 15 min, les mêmes pour tout le monde) -----
+   Une fenêtre de 15 min commence à chaque multiple de 15 min (heure serveur du loto). L'événement démarre au début
    de la fenêtre. Le type est tiré par cycles de 5 (chaque événement passe une fois par cycle, jamais deux fois de suite). */
-const EVENT_PERIOD_MS = 10 * 60 * 1000;
+const EVENT_PERIOD_MS = 15 * 60 * 1000; // v155: un evenement toutes les 15 min
 const GAME_EVENTS = [
   { id: "xp", icon: "⭐", label: "Double XP", short: "XP x2", ms: 2 * 60 * 1000, color: "#ffd84d", desc: "Toute l'XP gagnée (boosters, casino, combats) est doublée." },
   { id: "income", icon: "💰", label: "Double revenus", short: "Revenus x2", ms: 2 * 60 * 1000, color: "#46dc8c", desc: "Les incubateurs produisent deux fois plus vite." },
@@ -10551,7 +10557,7 @@ function renderEvents() {
     <section class="dg-hero">
       <span class="px-kicker">Événements</span>
       <h2>Événements aléatoires</h2>
-      <p>Un bonus surprise toutes les 10 min, pour tout le monde en même temps. Ça dure 2 à 5 min, et les bonus mutation/expédition tournent même hors ligne.</p>
+      <p>Un bonus surprise toutes les 15 min, pour tout le monde en même temps. Ça dure 2 à 5 min, et les bonus mutation/expédition tournent même hors ligne.</p>
     </section>
     ${live}
     <section class="ev-block">
@@ -11110,8 +11116,8 @@ function moneyPrestigeCost(p = state.prestige || 0) {
 function canPrestige() {
   if ((state.prestige || 0) >= PRESTIGE_MAX) return false;
   // Prestige = niveau 75 + payer le prix. On repart niveau 1 mais on garde tout le reste.
-  if (isMoneyPrestige()) return state.level >= PRESTIGE_LEVEL && state.coins >= moneyPrestigeCost();
-  return state.level >= PRESTIGE_LEVEL;
+  if (isMoneyPrestige()) return state.level >= maxLevelCap() && state.coins >= moneyPrestigeCost();
+  return state.level >= maxLevelCap();
 }
 
 function renderPrestigeView() {
@@ -11136,7 +11142,7 @@ function renderPrestigeView() {
   const moneyMode = isMoneyPrestige(p);
   const newSets = pricedCollections().filter((set) => unlockPrestige(set) === p + 1).sort((a, b) => unlockRank(a) - unlockRank(b));
   const cost = moneyPrestigeCost(p);
-  const levelPct = Math.min(100, Math.round(state.level / PRESTIGE_LEVEL * 100));
+  const levelPct = Math.min(100, Math.round(state.level / maxLevelCap() * 100));
   const moneyPct = Math.min(100, Math.floor(state.coins / Math.max(1, cost) * 100));
   const nextIncome = prestigeIncomeMultiplierAt(p + 1);
   const gains = maxed ? "" : `
@@ -11162,10 +11168,10 @@ function renderPrestigeView() {
       <div class="px-hero-text">
         <span class="px-kicker">Prestige ${p} / ${PRESTIGE_MAX}</span>
         <h2>${maxed ? "Prestige maximum" : ready ? `Prestige ${p + 1} disponible` : "Prestige"}</h2>
-        <p>${maxed ? "Prestige 10 atteint : toutes les mutations et tous les bonus sont débloqués. Prochaine étape : les Artefacts, bientôt." : moneyMode ? `Atteins le niveau ${PRESTIGE_LEVEL} et paie ${money(cost)}. Tu repars niveau 1 mais tu gardes tout le reste.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
+        <p>${maxed ? "Prestige 10 atteint : toutes les mutations et tous les bonus sont débloqués. Prochaine étape : les Artefacts, bientôt." : moneyMode ? `Atteins le niveau ${maxLevelCap()} et paie ${money(cost)}. Tu repars niveau 1 mais tu gardes tout le reste.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
         ${maxed ? "" : `<div class="px-level">
           <div class="px-level-bar"><i style="width:${levelPct}%"></i></div>
-          <span>${state.level >= PRESTIGE_LEVEL ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
+          <span>${state.level >= maxLevelCap() ? `Niveau ${maxLevelCap()} atteint` : `Niveau ${state.level} / ${maxLevelCap()}`}</span>
           ${moneyMode ? `<div class="px-level-bar"><i style="width:${moneyPct}%"></i></div>
           <span>${money(Math.min(state.coins, cost))} / ${money(cost)}</span>` : ""}
         </div>`}
@@ -11174,7 +11180,7 @@ function renderPrestigeView() {
     ${gains}
     <section class="px-explain">
       <strong>Comment marche le Prestige ?</strong>
-      <p>Pour passer un Prestige, il faut être <b>niveau ${PRESTIGE_LEVEL}</b> et payer son prix. Tu <b>repars au niveau 1</b>, mais tu gardes tout le reste : toutes tes cartes, ton argent restant, tes incubateurs, tes labos de mutation et leurs améliorations.</p>
+      <p>Pour passer un Prestige, il faut être <b>niveau ${maxLevelCap()}</b>${(state.prestige || 0) < PRESTIGE_HIGH_FROM ? ` (niveau ${PRESTIGE_HIGH_LEVEL} à partir du Prestige ${PRESTIGE_HIGH_FROM})` : ""} et payer son prix. Tu <b>repars au niveau 1</b>, mais tu gardes tout le reste : toutes tes cartes, ton argent restant, tes incubateurs, tes labos de mutation et leurs améliorations.</p>
       <ul>
         <li><b>Mutations</b> : les Prestiges 1 à ${PRESTIGE_MUTATION_LAST} débloquent chacun 2 nouvelles mutations (onglet Mutations).</li>
         <li><b>Séries</b> : du Prestige ${PRESTIGE_SET_FIRST} au Prestige ${PRESTIGE_SET_LAST}, chaque prestige débloque 8 séries plus chères.</li>
@@ -11185,14 +11191,14 @@ function renderPrestigeView() {
     </section>
     ${maxed ? "" : moneyMode ? `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP (retour niveau 1)</span></div>
     <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Toutes tes cartes</span><span>Incubateurs et labos</span><span>Ton argent (moins ${money(cost)})</span></div>
-    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : state.level < PRESTIGE_LEVEL ? `Niveau ${PRESTIGE_LEVEL} requis` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span></div>
+    <div class="px-money-go"><button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1} • ${money(cost)}` : state.level < maxLevelCap() ? `Niveau ${maxLevelCap()} requis` : `Il te faut ${money(cost)}`}</button></div>` : `<div class="px-loses"><b>Tu perds :</b><span>Niveau et XP</span><span>Collection (sauf ${keep} carte${keep > 1 ? "s" : ""})</span><span>Tout ton argent</span></div>
     <div class="px-loses px-keeps"><b>Tu gardes :</b><span>Incubateurs, leurs améliorations et leurs cartes</span><span>Labos de mutation et leurs cartes (en cours compris)</span><span>Améliorations des labos</span></div>`}
     <ol class="px-path">${path}</ol>
     ${maxed || moneyMode ? "" : `
     <section class="prestige-keep">
       <header class="flip-section-head">
         <div><span class="flip-kicker">Avant de prestige</span><strong>Cartes à garder (${kept.length}/${keep})</strong></div>
-        <button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1}` : `Niveau ${PRESTIGE_LEVEL} requis`}</button>
+        <button type="button" class="flip-cta prestige-go" data-prestige-go ${ready ? "" : "disabled"}>${ready ? `Prestige ${p + 1}` : `Niveau ${maxLevelCap()} requis`}</button>
       </header>
       <div class="prestige-kept">${kept.map((item) => `<button type="button" class="prestige-kept-card" data-prestige-toggle="${item.uid}" title="Retirer">${mutationCardHtml(item)}</button>`).join("") || `<p class="flip-note">Choisis ${keep} carte${keep > 1 ? "s" : ""} ci-dessous.</p>`}</div>
       <input type="search" class="flip-search" data-prestige-search placeholder="Chercher une carte à garder..." value="${escapeAttr(state.prestigeQuery || "")}" autocomplete="off" />
@@ -11208,7 +11214,7 @@ function renderPrestigeView() {
 function doPrestige() {
   if (isMoneyPrestige()) {
     const cost = moneyPrestigeCost();
-    if (state.level < PRESTIGE_LEVEL) return showToast(`<strong>Prestige</strong><span>Atteins le niveau ${PRESTIGE_LEVEL} d'abord.</span>`);
+    if (state.level < maxLevelCap()) return showToast(`<strong>Prestige</strong><span>Atteins le niveau ${maxLevelCap()} d'abord.</span>`);
     if (state.coins < cost) return pulseNoMoney();
     if (!window.confirm(`Prestige ${state.prestige + 1} pour ${money(cost)}.\nTu repars au niveau 1.\nTu gardes tes cartes, ton argent restant, tes incubateurs et tes labos.\nContinuer ?`)) return;
     accrueSleeveIncome(Date.now(), { force: true });
@@ -11218,7 +11224,7 @@ function doPrestige() {
     state.level = 1;
     state.rewardedLevel = 1;
     state.xp = 0;
-    state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+    state.levelCap = maxLevelCap();
     state.prestigeKeep = [];
     if (!isSetUnlocked(state.selectedSet)) {
       const first = collectionById(pricedCollections().find((set) => isSetUnlocked(set))?.id);
@@ -11243,7 +11249,7 @@ function doPrestige() {
   state.level = 1;
   state.rewardedLevel = 1;
   state.xp = 0;
-  state.levelCap = MAX_LEVEL_BEFORE_PRESTIGE;
+  state.levelCap = maxLevelCap();
   // Les cartes posees dans les incubateurs et les labos de mutation restent (mutations en cours comprises).
   const placed = [...lockedItemUids()].map(findInventoryItem).filter(Boolean);
   const keepAll = [...new Map([...keep, ...placed].map((item) => [item.uid, item])).values()];
@@ -11956,7 +11962,7 @@ function runAdminCode(raw) {
   if (code === "PRESTIGE+") state.prestige = Math.min(PRESTIGE_MAX, (state.prestige || 0) + 1);
   if (code === "PRESTIGE-") state.prestige = Math.max(0, (state.prestige || 0) - 1);
   if (code === "ARGENT") addCoins(10_000_000);
-  if (code === "NIVEAU75") adminSetLevel(MAX_LEVEL_BEFORE_PRESTIGE);
+  if (code === "NIVEAU75") adminSetLevel(maxLevelCap());
   if (code === "CARTES") adminGiveCards();
   if (code === "EXPEDITIONS") (state.dungeons || []).forEach((run) => { if (run) run.endsAt = Math.min(run.endsAt, Date.now()); });
   if (code === "MUTATIONS") (state.mutationLabs || []).forEach((lab) => { if (lab.itemUid && lab.endsAt) lab.endsAt = Date.now(); });
@@ -11980,7 +11986,7 @@ function adminGiveCards() {
 }
 
 function adminSetLevel(level) {
-  state.xp = xpForLevel(Math.max(1, Math.min(MAX_LEVEL_BEFORE_PRESTIGE, level)));
+  state.xp = xpForLevel(Math.max(1, Math.min(maxLevelCap(), level)));
   syncLevelFromXp();
   state.rewardedLevel = state.level; // pas de recompenses d'argent pour les niveaux donnes par l'admin
 }
@@ -11995,7 +12001,7 @@ function adminMaxOut() {
   }
   state.coins = 100_000_000;
   state.prestige = PRESTIGE_MAX;
-  adminSetLevel(MAX_LEVEL_BEFORE_PRESTIGE);
+  adminSetLevel(maxLevelCap());
   state.incubatorSlots = MAX_INCUBATORS;
   state.sleeves = normalizeSleeves(state.sleeves || []);
   ECONOMY_UPGRADES.forEach((upgrade) => state.economyUpgradeLevels.set(upgrade.id, economyMaxLevel(upgrade.id)));
@@ -12028,7 +12034,7 @@ function renderAdminPanel() {
       <button type="button" data-admin="max">Tout maxer</button>
       <button type="button" data-admin="money">+1 M €</button>
       <button type="button" data-admin="level">+10 niveaux</button>
-      <button type="button" data-admin="level100">Niveau ${MAX_LEVEL_BEFORE_PRESTIGE}</button>
+      <button type="button" data-admin="level100">Niveau ${maxLevelCap()}</button>
       <button type="button" data-admin="prestige-">Prestige −1</button>
       <button type="button" data-admin="prestige+">Prestige +1</button>
       <button type="button" data-admin="cards">+108 cartes (mutées)</button>
@@ -12054,7 +12060,7 @@ function renderAdminPanel() {
     if (action === "money") addCoins(1_000_000);
     if (action === "crash") state.coins = 0;
     if (action === "level") adminSetLevel(state.level + 10);
-    if (action === "level100") adminSetLevel(MAX_LEVEL_BEFORE_PRESTIGE);
+    if (action === "level100") adminSetLevel(maxLevelCap());
     if (action === "prestige-") state.prestige = Math.max(0, (state.prestige || 0) - 1);
     if (action === "prestige+") state.prestige = Math.min(PRESTIGE_MAX, (state.prestige || 0) + 1);
     if (action === "cards") adminGiveCards();
