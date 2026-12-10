@@ -6114,13 +6114,14 @@ function renderSleeves() {
         <button type="button" class="inc-dome" data-inc-${card || stored >= 0.01 ? "collect" : "pick"}="${index}" aria-label="${card ? `Récupérer l'argent de ${escapeAttr(card.name)}` : "Poser une carte"}">
           <span class="inc-glow" aria-hidden="true"></span>
           <span class="inc-beam" aria-hidden="true"></span>
-          ${card ? `<span class="inc-card ${psaVisualClass(item)}">${thumbImageTag(card)}</span>` : `<span class="inc-empty">${icon("plus")}<b>Poser une carte</b></span>`}
+          ${card ? `<span class="inc-card ${psaVisualClass(item)}${mutationClass(item)}">${thumbImageTag(card)}${mutationFx(item)}</span>` : `<span class="inc-empty">${icon("plus")}<b>Poser une carte</b></span>`}
           <span class="inc-pad" aria-hidden="true"><i></i></span>
         </button>
         <div class="inc-info">
           <strong>${card ? card.name : `Incubateur ${index + 1}`}</strong>
           <span>${card ? incubatorRate(sleeveHourlyGain(slot)) : "Vide"}</span>
           <small>${card ? `${psaLabel(item)} • Niv. ${slot.level}/${MAX_SLEEVE_LEVEL}` : `Niv. ${slot.level}/${MAX_SLEEVE_LEVEL}`}</small>
+          ${card && item.mutation ? mutationBadge(item) : ""}
         </div>
         <div class="inc-actions">
           <button type="button" class="ghost-button" data-inc-pick="${index}">${card ? "Changer" : "Choisir"}</button>
