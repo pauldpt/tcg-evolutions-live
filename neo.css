@@ -1977,6 +1977,6 @@ html body .duel-side.is-winner { border-color: var(--c); }
 
 /* solde du profil: ne déborde jamais, même avec un très gros montant */
 html body .profile-strip > div { min-width: 0 !important; }
-html body .profile-strip > div > span { display: block; overflow: hidden !important; text-overflow: ellipsis !important; }
+html body .profile-strip > div > span, html.neo body .profile-strip > div > span { display: block; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
 html body .profile-strip #coins { white-space: nowrap !important; }
 html body .market-balance strong, html body #casinoBalance { overflow-wrap: anywhere; min-width: 0; }
