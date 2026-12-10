@@ -613,6 +613,7 @@ const state = {
   collectionSetId: "",
   tradeFilter: "",
   upgradeFilter: "",
+  upgradeMode: "normal",
   upgradeMultiplier: 1.5,
   upgradeRange: "all",
   upgradeTargetQuery: "",
@@ -3011,6 +3012,17 @@ function renderUpgrade() {
   ui.upgradeMultiplierButtons.forEach((button) => {
     button.classList.toggle("active", button.dataset.upgradeRange === state.upgradeRange);
   });
+  document.querySelectorAll("[data-upgrade-mode]").forEach((button) => {
+    const on = button.dataset.upgradeMode === state.upgradeMode;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-selected", String(on));
+  });
+  const mutCount = document.getElementById("upgradeMutCount");
+  if (mutCount) {
+    const locked = lockedItemUids();
+    const n = [...state.binder.values()].reduce((sum, entry) => sum + (entry.items || []).filter((item) => mutationById(item.mutation) && !locked.has(item.uid)).length, 0);
+    mutCount.textContent = n ? String(n) : "";
+  }
   const targetCount = document.getElementById("upgradeTargetCount");
   if (targetCount) targetCount.textContent = sourceItem ? `${state.upgradeTargetTotal || 0} possibles` : "";
   if (ui.upgradeStatus) {
@@ -3026,7 +3038,7 @@ function renderUpgrade() {
       ${mutationBadge(item, { short: true })}
       <span>${psaLabel(item)} • ${money(itemFinalValue(item), item.card.currency)}</span>
     </button>
-  `).join("") : `<p class="empty">Aucune carte disponible.</p>`;
+  `).join("") : `<p class="empty">${state.upgradeMode === "mutation" ? "Aucune carte mutée. Va dans l'onglet Mutations pour en créer." : "Aucune carte disponible."}</p>`;
   ui.upgradeTargetGrid.innerHTML = targets.length ? targets.map((card) => {
     const cardChance = sourceItem ? upgradeChance(sourceItem, card, state.upgradeMultiplier) : 0;
     return `
@@ -3079,6 +3091,8 @@ function upgradeSourceEntries() {
     // "Doublons seulement": on garde toujours le meilleur exemplaire de chaque carte, on ne propose que les autres.
     .flatMap((entry) => state.upgradeDupesOnly ? sortedInventoryItems(entry).slice(1) : sortedInventoryItems(entry))
     .filter((item) => itemFinalValue(item) > 0 && !locked.has(item.uid))
+    // Onglet "Normales" / "Mutations": les cartes mutées s'upgradent entre elles, jamais avec des normales.
+    .filter((item) => (state.upgradeMode === "mutation") === Boolean(mutationById(item.mutation)))
     .filter((item) => !query || normalize(item.card.name).includes(query) || normalize(item.card.setName).includes(query))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a) || a.card.name.localeCompare(b.card.name, "fr"))
     .slice(0, UPGRADE_RENDER_LIMIT);
@@ -13253,6 +13267,18 @@ document.getElementById("upgradeDupesOnly")?.addEventListener("click", (event) =
   state.upgradeSourceUids = [];
   state.upgradeTargetId = "";
   renderUpgrade();
+});
+
+document.querySelectorAll("[data-upgrade-mode]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.upgradeMode === "mutation" ? "mutation" : "normal";
+    if (mode === state.upgradeMode) return;
+    state.upgradeMode = mode;
+    state.upgradeSourceUids = [];
+    state.upgradeTargetId = "";
+    state.upgradeMessage = "";
+    renderUpgrade();
+  });
 });
 
 ui.upgradeSearch?.addEventListener("input", (event) => {

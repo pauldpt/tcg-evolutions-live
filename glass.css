@@ -3878,3 +3878,8 @@ html body .sell-note { display: block; margin-top: 6px; font-size: 0.78rem; line
 .save-chip .ui-icon { color: #64d2ff; }
 .save-chip.is-saving { opacity: .6; pointer-events: none; }
 .save-chip.is-saving .ui-icon { animation: incFull .6s ease-in-out infinite alternate; }
+
+/* Onglets Normales / Mutations de l'upgrade */
+.upgrade-modes { display: inline-flex; margin: 0 0 10px; }
+.upgrade-modes em { font-style: normal; font-size: .75em; font-weight: 900; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: #ff9f0a; color: #111; }
+.upgrade-modes em:empty { display: none; }
