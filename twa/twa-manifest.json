@@ -4,8 +4,8 @@
   "name": "TCG Evolutions",
   "launcherName": "TCG Evo",
   "display": "fullscreen",
-  "orientation": "portrait",
   "themeColor": "#080C14",
+  "themeColorDark": "#000000",
   "navigationColor": "#080C14",
   "navigationColorDark": "#080C14",
   "navigationDividerColor": "#080C14",
@@ -16,18 +16,28 @@
   "iconUrl": "https://tcg-evolutions.vercel.app/icons/icon-512.png",
   "maskableIconUrl": "https://tcg-evolutions.vercel.app/icons/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
-  "signingKey": { "path": "./android.keystore", "alias": "android" },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "y",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://tcg-evolutions.vercel.app/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
-  "alphaDependencies": { "enabled": false },
+  "alphaDependencies": {
+    "enabled": false
+  },
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
-  "minSdkVersion": 21,
-  "orientationLock": true
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": [],
+  "appVersion": "y"
 }
