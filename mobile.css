@@ -339,4 +339,6 @@ html body .psa-bar { overflow: hidden !important; }
   /* la croix de la fiche carte reste visible quand on fait defiler la fiche */
   html body #cardModal #closeModal { position: sticky !important; top: 0 !important; right: auto !important; grid-area: 1 / 1 !important; justify-self: end; align-self: start; z-index: 20; }
   html body #cardModal #modalContent { grid-area: 1 / 1 !important; }
+  /* un onglet n'est jamais une zone de scroll a part : c'est la page qui defile (le Loto bloquait le scroll) */
+  html body .view-panel, html body .view-panel.active, html body .loto-view.view-panel.active { overflow-y: visible !important; overscroll-behavior: auto !important; max-height: none !important; }
 }
