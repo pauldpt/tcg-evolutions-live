@@ -231,6 +231,20 @@ const antiMacro = (() => {
     document.head.appendChild(style);
   }
 
+  // Sur telephone / tablette (ecran tactile sans souris, ou appli installee), l'anti-macro est coupe:
+  // les evenements tactiles le declenchaient a tort.
+  const touchDevice = (() => {
+    try {
+      const coarse = matchMedia("(hover: none) and (pointer: coarse)").matches;
+      const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ""));
+      return (coarse && navigator.maxTouchPoints > 0) || mobileUa;
+    } catch { return false; }
+  })();
+  if (touchDevice) {
+    try { localStorage.removeItem(LOCK_KEY); } catch {}
+    return { debug: () => ({ score: 0, locked: false, disabled: "mobile" }) };
+  }
+
   for (const type of BLOCKED) window.addEventListener(type, guard, { capture: true, passive: false });
   window.addEventListener("pointermove", onMove, { capture: true, passive: true });
 
