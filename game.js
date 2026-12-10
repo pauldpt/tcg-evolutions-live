@@ -1333,7 +1333,8 @@ function renderPlayer() {
   const next = xpForLevel(state.level + 1) - xpForLevel(state.level);
   const current = state.xp - xpForLevel(state.level);
   ui.playerLevel.textContent = state.level;
-  ui.playerXp.textContent = Math.max(0, current);
+  const atMax = state.level >= (state.levelCap || MAX_LEVEL_BEFORE_PRESTIGE);
+  ui.playerXp.textContent = atMax ? next : Math.min(next, Math.max(0, current));
   ui.nextXp.textContent = next;
   renderCoins();
   const avatarKey = `${state.profileAvatar}:${state.profileAvatar === "set" ? state.selectedSet?.id : ""}`;
