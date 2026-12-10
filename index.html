@@ -35,7 +35,6 @@
 
         <button id="accountButton" class="account-chip is-guest" type="button"></button>
         <button id="perfButton" class="perf-chip" type="button"></button>
-        <button id="saveButton" class="perf-chip save-chip" type="button" title="Sauvegarder la partie maintenant"></button>
 
         <nav class="app-tabs" aria-label="Navigation">
           <div class="nav-group" data-pole="play" data-index="01" data-label="Jouer">
@@ -252,9 +251,9 @@
           <span>Upgrade</span>
           <strong id="upgradeStatus">Choisis une carte</strong>
         </header>
-        <div class="upgrade-multipliers upgrade-modes" role="tablist" aria-label="Type de cartes">
-          <button class="active" type="button" role="tab" aria-selected="true" data-upgrade-mode="normal">Normales</button>
-          <button type="button" role="tab" aria-selected="false" data-upgrade-mode="mutation">Mutations</button>
+        <div class="upgrade-modes" role="tablist" aria-label="Type de cartes">
+          <button class="active" type="button" role="tab" aria-selected="true" data-upgrade-mode="normal"><b>Normales</b><small>Cartes sans mutation</small></button>
+          <button type="button" role="tab" aria-selected="false" data-upgrade-mode="mutation"><b>Mutations</b><small>Même mutation → même mutation</small></button>
         </div>
         <div class="upgrade-toolbar">
           <input id="upgradeSearch" type="search" placeholder="Chercher une carte à upgrade" autocomplete="off" />
@@ -331,7 +330,7 @@
             <button id="sleeveCollectAll" class="primary-button incubator-collect-all" type="button" disabled>Rien à récupérer</button>
           </div>
         </div>
-        <p id="sleeveOffline" class="sleeve-note">Pose une carte dans un incubateur : elle produit de l'argent en continu, même quand le jeu est fermé. Plus la carte vaut cher, plus elle produit. L'argent reste dans l'incubateur jusqu'à ce que tu le récupères (un incubateur se remplit en 24 h). Une carte posée est protégée.</p>
+        <p id="sleeveOffline" class="sleeve-note">Une carte posée rapporte en continu, même jeu fermé — plus elle vaut cher, plus ça monte. Plein en 24 h, carte protégée tant qu'elle y est.</p>
         <div id="sleeveGrid" class="incubator-grid"></div>
         </div>
       </section>
@@ -341,7 +340,7 @@
           <div>
             <span class="top-kicker">Laboratoire • Prestige 1</span>
             <strong>Mutations</strong>
-            <p>Fais muter tes cartes pour multiplier leur valeur. Chaque prestige débloque 2 nouvelles mutations.</p>
+            <p>Une mutation multiplie la valeur d'une carte. Chaque prestige en ajoute deux.</p>
           </div>
         </header>
         <div id="mutationBody" class="mutation-body"></div>
@@ -357,7 +356,6 @@
           <button type="button" data-casino-game="crash"><i aria-hidden="true">🚀</i><span>Crash</span></button>
           <button type="button" data-casino-game="roulette"><i aria-hidden="true"><span class="roul-ico"></span></i><span>Roulette</span></button>
           <button type="button" data-casino-game="slots"><i aria-hidden="true">🎰</i><span>Machine à sous</span></button>
-          <button type="button" data-casino-game="capture"><i aria-hidden="true"><span class="cap-ball cap-ball-poke is-mini"><i></i></span></i><span>Capture</span></button>
         </div>
 
         <div class="casino-panel active" data-casino-panel="blackjack">
@@ -490,31 +488,6 @@
             <aside id="slotPaytable" class="slot-paytable"></aside>
           </div>
         </div>
-        <div class="casino-panel" data-casino-panel="capture">
-          <div id="captureGame" class="capture-game">
-            <div id="captureScene" class="capture-scene">
-              <div class="capture-sky" aria-hidden="true"></div>
-              <div id="captureWild" class="capture-wild"></div>
-              <div id="captureBall" class="capture-ball-slot"></div>
-              <p id="captureMessage" class="capture-msg">Choisis ta mise et capture un max de Pokémon</p>
-            </div>
-            <aside class="capture-side">
-              <ol id="captureLadder" class="capture-ladder"></ol>
-              <div id="captureBetBox" class="bet-box">
-                <label>Mise<input id="captureBet" type="text" inputmode="decimal" value="1" autocomplete="off" /></label>
-                <div class="bet-chips">
-                  <button type="button" data-bet-target="captureBet" data-bet-adjust="half">½</button>
-                  <button type="button" data-bet-target="captureBet" data-bet-adjust="double">x2</button>
-                  <button type="button" data-bet-target="captureBet" data-bet-adjust="10">+10</button>
-                  <button type="button" data-bet-target="captureBet" data-bet-adjust="max">Max</button>
-                </div>
-              </div>
-              <button id="captureThrow" class="primary-button casino-go" type="button">Miser et lancer</button>
-              <button id="captureCash" class="ghost-button capture-cash" type="button" hidden>Encaisser</button>
-              <small class="capture-rules">Chaque capture fait monter le gain. Si le Pokémon s'échappe, tu perds ta mise. Encaisse quand tu veux.</small>
-            </aside>
-          </div>
-        </div>
         <p class="casino-note">Jeu avec la monnaie du jeu uniquement, sans argent réel.</p>
       </section>
 
@@ -523,7 +496,7 @@
           <div>
             <span class="top-kicker">Marché</span>
             <strong>Meilleures cartes</strong>
-            <p>Toutes les cartes du jeu, de la plus chère à la moins chère. Appuie sur une carte pour la voir, sur le cœur pour l'ajouter à ta wishlist.</p>
+            <p>Toutes les cartes, de la plus chère à la moins chère. Le cœur l'ajoute à ta wishlist.</p>
           </div>
           <div class="top-tabs" role="tablist">
             <button type="button" class="active" data-top-mode="top">Toutes <b id="topCount"></b></button>
@@ -539,7 +512,7 @@
           <div>
             <span class="flip-kicker">Multijoueur</span>
             <strong>Combat</strong>
-            <p>Jackpot: mise tes cartes sur la roue, plus elles valent cher plus ta part est grande. Duel de boosters: ouvrez les mêmes boosters en face à face, le plus gros total rafle toutes les cartes.</p>
+            <p><b>Jackpot</b> — mets des cartes sur la roue, ta part grandit avec leur valeur. <b>Duel</b> — mêmes boosters face à face, le plus gros total prend tout.</p>
           </div>
         </header>
         <div id="flipBody" class="flip-body"></div>

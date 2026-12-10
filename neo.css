@@ -534,9 +534,63 @@ html.neo body .ring-nav { background: transparent !important; border: 0 !importa
 html.neo body .ring-nav span, html.neo body .ring-nav b { font-family: var(--n-mono) !important; color: var(--n-muted) !important; font-weight: 500 !important; }
 html.neo body .ring-grid { opacity: .35 !important; filter: grayscale(1) !important; }
 html.neo body .pack-card {
+  position: relative !important;
   border-radius: var(--n-r) !important;
   box-shadow: none !important;
+  border: 1px solid var(--n-line-2) !important;
+  background:
+    radial-gradient(120% 70% at 50% 42%, hsla(var(--pack-hue, 200deg), 70%, 55%, .16), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, var(--n-surface-2), var(--n-surface)) !important;
+  overflow: hidden !important;
 }
+/* Sertissages haut/bas, comme un vrai booster */
+html.neo body .pack-card::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  border: 0 !important;
+  margin: 0 !important;
+  background:
+    repeating-linear-gradient(90deg, var(--n-line-3) 0 2px, transparent 2px 6px) top / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, var(--n-line-3) 0 2px, transparent 2px 6px) bottom / 100% 14px no-repeat !important;
+  opacity: .7 !important;
+  animation: none !important;
+  transform: none !important;
+  pointer-events: none !important;
+  border-radius: 0 !important;
+  filter: none !important;
+}
+html.neo body .pack-card::before {
+  filter: none !important;
+  opacity: 1 !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+}
+html.neo body .pack-card .pack-logo { filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)) !important; }
+html.neo body .pack-card #packSet,
+html.neo body .pack-card small {
+  font-family: var(--n-mono) !important;
+  color: var(--n-muted) !important;
+  text-transform: uppercase;
+  letter-spacing: .12em !important;
+  text-shadow: none !important;
+}
+html.neo body .pack-card #packPrice {
+  font-family: var(--n-mono) !important;
+  color: var(--n-ink) !important;
+  background: transparent !important;
+  border: 1px solid var(--n-line-3) !important;
+  border-radius: 0 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html.neo body .pack-card #packPrice:empty { display: none !important; }
 html.neo body .pack-glow { display: none !important; }
 
 /* =====================================================================
@@ -776,9 +830,6 @@ html.neo body .sort-chips button.active {
   border-color: var(--n-signal) !important;
   color: var(--n-signal-ink) !important;
 }
-html.neo body .upgrade-modes { gap: 0 !important; border: 1px solid var(--n-line-2); border-radius: var(--n-r); padding: 3px !important; width: max-content; background: var(--n-bg-2); }
-html.neo body .upgrade-modes button { border: 0 !important; font-family: var(--n-sans) !important; font-size: 13px !important; text-transform: uppercase; letter-spacing: .06em !important; }
-html.neo body .upgrade-modes button.active { background: var(--n-surface-3) !important; color: var(--n-ink) !important; box-shadow: inset 0 -2px 0 var(--n-signal) !important; }
 
 /* héros de vues: bandeau mat, plus de dégradés */
 html.neo body .top-hero,
@@ -920,3 +971,393 @@ html.neo body .arena-header .kicker { display: block !important; margin-bottom: 
 html.neo body .arena-header h2 { line-height: 1 !important; }
 html.neo body .profile-strip strong,
 html.neo body .profile-strip span { white-space: nowrap !important; }
+
+/* =====================================================================
+   UPGRADE — refonte: onglets en tuiles, noms lisibles, anneau mat,
+   cinématique graphite, bouton désactivé visible
+   ===================================================================== */
+html.neo body .upgrade-modes {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px !important;
+  width: 100% !important;
+  margin: 14px 0 12px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+}
+html.neo body .upgrade-modes button {
+  position: relative;
+  display: grid !important;
+  justify-items: start;
+  align-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px 64px 12px 18px !important;
+  text-align: left;
+  background: var(--n-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--n-line-2) !important;
+  border-top: 3px solid var(--n-line-2) !important;
+  border-radius: var(--n-r) !important;
+  box-shadow: none !important;
+  color: var(--n-ink-2) !important;
+  text-transform: none !important;
+  cursor: pointer;
+  transition: border-color .15s, background .15s !important;
+}
+html.neo body .upgrade-modes button b {
+  font-family: var(--n-display) !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: .04em !important;
+  text-transform: uppercase;
+  line-height: 1;
+  color: inherit !important;
+}
+html.neo body .upgrade-modes button small {
+  font-family: var(--n-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: .02em;
+  color: var(--n-muted) !important;
+}
+html.neo body .upgrade-modes button::after {
+  content: attr(data-count);
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  translate: 0 -50%;
+  min-width: 34px;
+  padding: 4px 8px;
+  text-align: center;
+  font-family: var(--n-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--n-ink-2);
+  border: 1px solid var(--n-line-2);
+  border-radius: 2px;
+}
+html.neo body .upgrade-modes button:not([data-count])::after { display: none; }
+html.neo body .upgrade-modes button:hover { border-color: var(--n-line-3) !important; color: var(--n-ink) !important; }
+html.neo body .upgrade-modes button.active {
+  background: var(--n-surface-2) !important;
+  border-color: var(--n-line-3) !important;
+  border-top-color: var(--n-signal) !important;
+  color: var(--n-ink) !important;
+}
+html.neo body .upgrade-modes button.active::after { background: var(--n-signal); border-color: var(--n-signal); color: var(--n-signal-ink); }
+html.neo body .upgrade-modes button[data-upgrade-mode="mutation"].active { border-top-color: var(--n-gold) !important; }
+html.neo body .upgrade-modes button[data-upgrade-mode="mutation"].active::after { background: var(--n-gold); border-color: var(--n-gold); }
+
+/* barre d'outils: recherche | doublons | tranches de chance, une ligne propre */
+html.neo body .upgrade-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(200px, 1fr) auto auto;
+  align-items: center;
+  gap: 10px !important;
+  padding: 0 !important;
+  margin: 0 0 14px !important;
+  background: none !important;
+  border: 0 !important;
+}
+html.neo body .upgrade-toolbar .upgrade-ranges {
+  display: inline-flex !important;
+  gap: 0 !important;
+  border: 1px solid var(--n-line-2);
+  border-radius: var(--n-r);
+  overflow: hidden;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html.neo body .upgrade-toolbar .upgrade-ranges button {
+  border: 0 !important;
+  border-right: 1px solid var(--n-line) !important;
+  border-radius: 0 !important;
+  min-height: 40px;
+  padding: 0 12px !important;
+}
+html.neo body .upgrade-toolbar .upgrade-ranges button:last-child { border-right: 0 !important; }
+html.neo body .upgrade-dupes { min-height: 40px; white-space: nowrap; }
+html.neo body .upgrade-dupes[aria-pressed="true"] { border-color: var(--n-signal) !important; color: var(--n-signal) !important; }
+
+/* panneaux: titres en étiquettes, grilles régulières */
+html.neo body .upgrade-panel h3 {
+  display: flex !important;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 12px !important;
+  font-family: var(--n-mono) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: .14em !important;
+  text-transform: uppercase;
+  color: var(--n-muted) !important;
+}
+html.neo body .upgrade-panel h3 small { color: var(--n-ink-2) !important; font-size: 11px !important; letter-spacing: .04em; }
+
+html.neo body .upgrade-card {
+  background: var(--n-surface-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--n-line) !important;
+  color: var(--n-ink) !important;
+}
+html.neo body .upgrade-card:hover { border-color: var(--n-line-3) !important; }
+html.neo body .upgrade-card strong,
+html.neo body .upgrade-view .upgrade-card strong {
+  color: var(--n-ink) !important;
+  font-family: var(--n-sans) !important;
+  font-weight: 650 !important;
+}
+html.neo body .upgrade-card span { color: var(--n-ink-2) !important; font-family: var(--n-mono) !important; font-size: 11px !important; }
+html.neo body .upgrade-card .upgrade-psa-kept { color: var(--n-muted) !important; font-family: var(--n-mono) !important; font-style: normal; font-size: 10px !important; }
+html.neo body .upg-bonus { color: var(--n-hot) !important; }
+
+/* aperçu central */
+html.neo body .upg-slot .upg-tag { font-family: var(--n-mono) !important; font-size: 10px !important; letter-spacing: .12em !important; text-transform: uppercase; color: var(--n-muted) !important; }
+html.neo body .upg-slot.is-target .upg-tag { color: var(--n-signal) !important; }
+html.neo body .upg-slot strong { color: var(--n-ink) !important; }
+html.neo body .upg-slot small { color: var(--n-ink-2) !important; font-family: var(--n-mono) !important; }
+html.neo body .upg-slot.is-empty .upg-thumb { background: var(--n-bg-2) !important; border: 1px dashed var(--n-line-2) !important; }
+
+html.neo body .upg-ring {
+  background: conic-gradient(var(--n-signal) 0 calc((var(--p) - var(--b, 0)) * 360deg), var(--n-hot) calc((var(--p) - var(--b, 0)) * 360deg) calc(var(--p) * 360deg), var(--n-surface-3) calc(var(--p) * 360deg) 360deg) !important;
+  box-shadow: none !important;
+  outline: 1px solid var(--n-line-2);
+  outline-offset: 6px;
+}
+html.neo body .upg-ring::before {
+  inset: 12px !important;
+  background: var(--n-surface) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html.neo body .upg-ring-center b { font-family: var(--n-display) !important; font-size: 44px !important; font-weight: 700 !important; letter-spacing: 0 !important; color: var(--n-ink) !important; }
+html.neo body .upg-ring-center span { font-family: var(--n-mono) !important; font-size: 10px !important; letter-spacing: .14em; text-transform: uppercase; color: var(--n-muted) !important; }
+
+html.neo body ul.upg-note {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0 !important;
+  padding: 12px 0 0 !important;
+  border-top: 1px solid var(--n-line);
+  font-family: var(--n-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--n-ink-2);
+  text-align: left;
+  width: 100%;
+}
+html.neo body ul.upg-note li { position: relative; padding-left: 16px; }
+html.neo body ul.upg-note li::before { content: ""; position: absolute; left: 0; top: .5em; width: 7px; height: 1px; background: var(--n-line-3); }
+html.neo body ul.upg-note li.is-bonus { color: var(--n-hot); }
+html.neo body ul.upg-note li.is-bonus::before { background: var(--n-hot); }
+
+/* bouton principal: toujours lisible, même pendant l'animation */
+html.neo body #upgradeButton { min-height: 52px; font-size: 16px !important; letter-spacing: .12em !important; }
+html.neo body #upgradeButton:disabled,
+html.neo body .primary-button:disabled,
+html.neo body .primary-button[disabled] {
+  background: var(--n-surface-3) !important;
+  background-image: none !important;
+  color: var(--n-muted) !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+  filter: none !important;
+}
+
+/* cinématique d'upgrade: fond graphite, anneau lime, verdict en bandeau */
+html.neo body .upgrade-overlay {
+  background: #0a0b0d !important;
+  background-image:
+    linear-gradient(var(--n-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--n-line) 1px, transparent 1px) !important;
+  background-size: 48px 48px !important;
+  backdrop-filter: none !important;
+}
+html.neo body .upg-cine { color: var(--n-ink) !important; }
+html.neo body .upg-cine-card strong { color: var(--n-ink) !important; font-family: var(--n-display) !important; font-size: 20px !important; letter-spacing: .03em; text-transform: uppercase; }
+html.neo body .upg-cine-card small { color: var(--n-muted) !important; font-family: var(--n-mono) !important; }
+html.neo body .upg-cine-thumb { border-radius: var(--n-r) !important; box-shadow: none !important; outline: none; }
+html.neo body .upg-cine-card { gap: 14px !important; }
+html.neo body .upg-cine-card strong { position: relative; z-index: 2; margin-top: 10px !important; }
+html.neo body .upg-cine-ring {
+  background: conic-gradient(var(--n-signal) 0 calc((var(--p) - var(--b, 0)) * 360deg), var(--n-hot) calc((var(--p) - var(--b, 0)) * 360deg) calc(var(--p) * 360deg), var(--n-surface-3) calc(var(--p) * 360deg) 360deg) !important;
+  box-shadow: none !important;
+  outline: 1px solid var(--n-line-2);
+  outline-offset: 8px;
+}
+html.neo body .upg-cine-ring::before { background: var(--n-bg) !important; box-shadow: none !important; inset: 14px !important; }
+html.neo body .upg-cine-needle i { border-top-color: var(--n-ink) !important; filter: none !important; }
+html.neo body .upg-cine-center b { font-family: var(--n-display) !important; font-weight: 700 !important; font-size: 52px !important; letter-spacing: 0 !important; color: var(--n-ink) !important; }
+html.neo body .upg-cine-center span { font-family: var(--n-mono) !important; font-size: 10px !important; letter-spacing: .14em; text-transform: uppercase; color: var(--n-muted) !important; }
+html.neo body .upg-cine-result b {
+  border-radius: 0 !important;
+  clip-path: var(--n-chamfer);
+  box-shadow: none !important;
+  font-family: var(--n-display) !important;
+  font-weight: 700 !important;
+  font-size: 30px !important;
+  letter-spacing: .12em !important;
+  padding: 12px 34px !important;
+}
+html.neo body .upg-cine.is-success .upg-cine-result b { background: var(--n-signal) !important; color: var(--n-signal-ink) !important; }
+html.neo body .upg-cine.is-fail .upg-cine-result b { background: var(--n-hot) !important; color: var(--n-signal-ink) !important; }
+html.neo body .upg-cine-result span { color: var(--n-ink-2) !important; font-family: var(--n-mono) !important; font-size: 13px; }
+/* l'éclat de réussite: lime au lieu d'un flash blanc */
+html.neo body .pack-burst::before { background: radial-gradient(circle, rgba(200, 255, 46, .55), rgba(200, 255, 46, .12) 40%, transparent 70%) !important; }
+html.neo body .pack-burst i { background: var(--n-signal) !important; box-shadow: none !important; border-radius: 0 !important; }
+html.neo body .pack-burst i:nth-child(3n) { background: var(--n-ink) !important; }
+html.neo body .pack-burst i:nth-child(4n) { background: var(--n-gold) !important; }
+
+@media (max-width: 760px) {
+  html.neo body .upgrade-modes button { min-height: 56px; padding: 10px 54px 10px 12px !important; }
+  html.neo body .upgrade-modes button b { font-size: 18px !important; }
+  html.neo body .upgrade-modes button small { font-size: 10px !important; }
+  html.neo body .upgrade-toolbar { grid-template-columns: 1fr auto; }
+  html.neo body .upgrade-toolbar .upgrade-ranges { grid-column: 1 / -1; overflow-x: auto; }
+  html.neo body .upgrade-toolbar .upgrade-ranges button { flex: 1 0 auto; }
+}
+
+/* Cinématique : victoire plus sobre (pas de flash blanc, pas de chevauchement du nom) */
+html.neo body .upg-cine.is-success .is-target .upg-cine-thumb { animation-name: neoUpgWin !important; }
+@keyframes neoUpgWin {
+  0% { scale: 1; box-shadow: 0 0 0 0 rgba(200,255,46,0); }
+  35% { scale: 1.05; box-shadow: 0 0 0 3px var(--n-signal), 0 0 40px rgba(200,255,46,.45); }
+  100% { scale: 1.02; box-shadow: 0 0 0 2px var(--n-signal), 0 0 24px rgba(200,255,46,.25); }
+}
+
+/* =====================================================================
+   EXPÉDITIONS — refonte (étapes numérotées, résumé collé en bas)
+   ===================================================================== */
+html.neo body .dg-rules { margin-top: 10px; font-family: var(--n-mono); font-size: 12px; color: var(--n-ink-2); }
+html.neo body .dg-rules summary { cursor: pointer; color: var(--n-signal); letter-spacing: .08em; text-transform: uppercase; font-size: 11px; list-style: none; }
+html.neo body .dg-rules summary::-webkit-details-marker { display: none; }
+html.neo body .dg-rules summary::before { content: "+ "; }
+html.neo body .dg-rules[open] summary::before { content: "− "; }
+html.neo body .dg-rules ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+html.neo body .dg-rules li { padding-left: 14px; position: relative; line-height: 1.45; }
+html.neo body .dg-rules li::before { content: "—"; position: absolute; left: 0; color: var(--n-muted); }
+html.neo body .dg-rules b { color: var(--n-ink); }
+
+html.neo body .dg-slots { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important; gap: 10px !important; }
+html.neo body .dg-slot { background: var(--n-surface) !important; border: 1px solid var(--n-line) !important; border-radius: var(--n-r) !important; box-shadow: none !important; padding: 14px !important; }
+html.neo body .dg-slot.is-empty { min-height: 112px !important; justify-items: stretch !important; text-align: left !important; align-content: space-between !important; }
+html.neo body .dg-slot .dg-num { font-family: var(--n-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--n-muted); }
+html.neo body .dg-slot.is-empty p { font-family: var(--n-display); font-size: 22px; text-transform: uppercase; color: var(--n-ink-2); opacity: 1 !important; }
+html.neo body .dg-slot.is-empty .flip-cta,
+html.neo body .dg-slot.is-empty .ghost-button { min-height: 36px !important; font-size: 13px !important; }
+html.neo body .dg-slot.is-editing { border-color: var(--n-signal) !important; border-top: 3px solid var(--n-signal) !important; }
+html.neo body .dg-slot.is-editing p { color: var(--n-signal) !important; }
+html.neo body .dg-slot.is-done { border-color: var(--n-signal) !important; border-top: 3px solid var(--n-signal) !important; }
+html.neo body .dg-slot.is-buy { border-style: dashed !important; background: transparent !important; }
+html.neo body .dg-slot.is-buy .dg-buy { color: var(--n-ink) !important; }
+html.neo body .dg-timer { font-family: var(--n-mono); color: var(--n-ink); font-size: 14px; }
+
+html.neo body .dg-setup { background: var(--n-bg-2) !important; border: 1px solid var(--n-line-2) !important; border-radius: var(--n-r) !important; padding: 18px 18px 0 !important; display: grid; gap: 18px; box-shadow: none !important; }
+html.neo body .dg-field > span { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-family: var(--n-display); font-size: 18px; text-transform: uppercase; letter-spacing: .03em; color: var(--n-ink); margin-bottom: 8px; }
+html.neo body .dg-field > span small { font-family: var(--n-mono); font-size: 11px; text-transform: none; letter-spacing: 0; color: var(--n-muted); }
+html.neo body .dg-step { display: inline-grid; place-items: center; width: 22px; height: 22px; font-style: normal; font-family: var(--n-mono); font-size: 12px; background: var(--n-signal); color: var(--n-signal-ink); clip-path: var(--n-chamfer); }
+html.neo body .dg-chips button { background: var(--n-surface) !important; border: 1px solid var(--n-line-2) !important; color: var(--n-ink-2) !important; border-radius: var(--n-r) !important; min-width: 52px; font-family: var(--n-mono) !important; box-shadow: none !important; }
+html.neo body .dg-chips button.active { background: var(--n-signal) !important; border-color: var(--n-signal) !important; color: var(--n-signal-ink) !important; }
+html.neo body .dg-team-tools button { min-width: 0; }
+html.neo body .dg-set-current { background: var(--n-surface) !important; border: 1px solid var(--n-line-2) !important; border-radius: var(--n-r) !important; box-shadow: none !important; }
+html.neo body .dg-set-current em { font-style: normal; font-family: var(--n-mono); font-size: 12px; color: var(--n-signal) !important; background: transparent !important; border: 1px solid var(--n-signal) !important; padding: 6px 10px; border-radius: var(--n-r); }
+
+html.neo body .dg-footer {
+  position: sticky; bottom: 0; z-index: 5;
+  margin: 0 -18px; padding: 14px 18px;
+  background: var(--n-bg-2); border-top: 1px solid var(--n-line-2);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 14px; align-items: stretch;
+}
+html.neo body .dg-footer .dg-stats { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 1px !important; background: var(--n-line); border: 1px solid var(--n-line); }
+html.neo body .dg-footer .dg-stats article { background: var(--n-bg-2) !important; border-radius: 0 !important; padding: 8px 10px !important; }
+html.neo body .dg-footer .dg-stats b { font-family: var(--n-mono); font-size: 14px !important; color: var(--n-ink); }
+html.neo body .dg-footer .dg-stats span { font-family: var(--n-mono); font-size: 10px !important; letter-spacing: .06em; text-transform: uppercase; color: var(--n-muted); opacity: 1 !important; }
+html.neo body .dg-footer .dg-stat-bonus b { color: var(--n-signal) !important; }
+html.neo body .dg-footer .dg-go { min-height: 100% !important; font-size: 14px !important; line-height: 1.25; }
+@media (max-width: 760px) {
+  html.neo body .dungeon-view.view-panel { overflow: visible !important; overflow-x: clip !important; }
+  html.neo body .dg-footer { grid-template-columns: minmax(0, 1fr); bottom: calc(64px + env(safe-area-inset-bottom)); gap: 6px !important; padding: 8px !important; }
+  html.neo body .dg-footer .dg-stats article { padding: 5px 8px !important; }
+  html.neo body .dg-footer .dg-stats article:nth-child(-n+2) { display: none !important; }
+  html.neo body .dg-footer .dg-stats { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  html.neo body .dg-footer .dg-go { min-height: 50px !important; }
+}
+
+/* =====================================================================
+   SAISON — Noël (classe .xmas posée par game.js du 1er déc au 6 janv)
+   Discret : neige légère, lueurs rouge/sapin, étiquette de saison.
+   ===================================================================== */
+html.neo.xmas {
+  --n-xmas-red: #ff3b4f;
+  --n-xmas-pine: #1fa463;
+}
+html.neo.xmas .snow-canvas { display: block !important; opacity: .7 !important; z-index: 5 !important; }
+html.neo.xmas body::before {
+  background:
+    radial-gradient(rgba(236, 235, 228, .075) 1px, transparent 1.2px) 0 0 / 22px 22px,
+    radial-gradient(60% 40% at 100% 0%, rgba(255, 59, 79, .09), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgba(31, 164, 99, .08), transparent 70%),
+    var(--n-bg) !important;
+  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100% !important;
+}
+html.neo.xmas body .brand-lockup > div { position: relative; }
+html.neo.xmas body .brand-lockup > div::after {
+  content: "Saison · Noël";
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  font-family: var(--n-mono);
+  font-size: .6rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--n-ink);
+  background:
+    linear-gradient(90deg, var(--n-xmas-red) 0 50%, var(--n-xmas-pine) 50% 100%) bottom / 100% 2px no-repeat,
+    var(--n-surface-2);
+  border: 1px solid var(--n-line-2);
+}
+/* guirlande fine sous le bandeau du haut */
+html.neo.xmas body .app-header,
+html.neo.xmas body .view-header {
+  background-image: repeating-linear-gradient(90deg, var(--n-xmas-red) 0 10px, transparent 10px 20px, var(--n-xmas-pine) 20px 30px, transparent 30px 40px) !important;
+  background-size: 100% 1px !important;
+  background-position: bottom !important;
+  background-repeat: no-repeat !important;
+}
+
+/* =====================================================================
+   LOW PERF — mêmes couleurs qu'en normal, juste sans effets coûteux
+   ===================================================================== */
+html.neo.low-perf:not(#lp) body::before {
+  background:
+    radial-gradient(rgba(236, 235, 228, .075) 1px, transparent 1.2px) 0 0 / 22px 22px,
+    var(--n-bg) !important;
+}
+html.neo.low-perf:not(#lp) body .sidebar { background: var(--n-bg-2) !important; }
+html.neo.low-perf:not(#lp) body .modal-card { background: var(--n-surface) !important; }
+html.neo.low-perf:not(#lp) body .toast,
+html.neo.low-perf:not(#lp) body .ach-toast { background: var(--n-surface-2) !important; }
+html.neo.low-perf:not(#lp) .snow-canvas { display: none !important; }
+/* Indicateurs actifs : box-shadow coupé en low perf → on passe par des bordures */
+html.neo.low-perf:not(#lp) body .market-tabs button.active,
+html.neo.low-perf:not(#lp) body .casino-switch button.active,
+html.neo.low-perf:not(#lp) body .flip-picker-tabs button.active {
+  border-bottom: 2px solid var(--n-signal) !important;
+}
+html.neo.low-perf:not(#lp) body .app-tabs .tab-button.active {
+  border-left: 2px solid var(--n-signal) !important;
+}
+html.neo.low-perf:not(#lp) body input:focus,
+html.neo.low-perf:not(#lp) body select:focus,
+html.neo.low-perf:not(#lp) body textarea:focus {
+  outline: 2px solid var(--n-signal-dim) !important;
+  outline-offset: 0 !important;
+}
+@media (max-width: 760px) {
+  html.neo.low-perf:not(#lp) body .sidebar .app-tabs .tab-button.active {
+    border-left: 0 !important;
+    border-bottom: 2px solid var(--n-signal) !important;
+  }
+}

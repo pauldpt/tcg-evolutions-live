@@ -3012,10 +3012,17 @@ function renderUpgrade() {
   ui.upgradeMultiplierButtons.forEach((button) => {
     button.classList.toggle("active", button.dataset.upgradeRange === state.upgradeRange);
   });
+  const locked = lockedItemUids();
+  const modeCounts = { normal: 0, mutation: 0 };
+  state.binder.forEach((entry) => sortedInventoryItems(entry).forEach((item) => {
+    if (locked.has(item.uid) || !(itemFinalValue(item) > 0)) return;
+    modeCounts[mutationById(item.mutation) ? "mutation" : "normal"] += 1;
+  }));
   document.querySelectorAll("[data-upgrade-mode]").forEach((button) => {
     const on = button.dataset.upgradeMode === state.upgradeMode;
     button.classList.toggle("active", on);
     button.setAttribute("aria-selected", String(on));
+    button.dataset.count = String(modeCounts[button.dataset.upgradeMode] ?? 0);
   });
   const targetCount = document.getElementById("upgradeTargetCount");
   if (targetCount) targetCount.textContent = sourceItem ? `${state.upgradeTargetTotal || 0} possibles` : "";
@@ -3068,7 +3075,13 @@ function renderUpgrade() {
           <span>de réussite</span>
         </div>
       </div>
-      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${keptLabel} (le PSA${mutation ? ` et la mutation` : ""} de ta meilleure carte). Une mutation se mise seulement avec la même mutation (des Gold avec des Gold donnent une Gold), jamais avec des cartes normales.${chance > baseChance ? " Événement Upgrade : +5 % en orange." : ""}</p>
+      <ul class="upg-note">
+        <li>${extraCount ? `${selectedItems.length} / ${UPGRADE_MAX_SOURCES} cartes misées` : `Mise jusqu'à ${UPGRADE_MAX_SOURCES} cartes pour viser plus haut`}</li>
+        <li>Gagné : la cible garde ${keptLabel}</li>
+        <li>Raté : ${extraCount ? "toutes les cartes misées sont perdues" : "ta carte est perdue"}</li>
+        ${mutation ? `<li>Mutation : ${mutation.label} seulement avec ${mutation.label}</li>` : ""}
+        ${chance > baseChance ? `<li class="is-bonus">Event Upgrade : +5 %</li>` : ""}
+      </ul>
     ` : `<p class="empty">Sélectionne une carte de ta collection.</p>`;
   }
   if (ui.upgradeButton) {
@@ -9203,7 +9216,7 @@ function renderLoto() {
       <div class="loto-hero-text">
         <span class="flip-kicker">Gratuit • un tirage toutes les 3 min</span>
         <h2>Loto <span>Pokémon</span></h2>
-        <p>Une carte du jeu est tirée 100 % au hasard : toutes les cartes ont la même chance de tomber. Inscris-toi gratuitement : la roue désigne un gagnant qui repart avec la carte.</p>
+        <p>Une carte mutée en jeu à chaque manche. Tu t'inscris, la roue tourne, un seul repart avec.</p>
         ${action}
         ${loto.error && !data ? `<p class="loto-error">${escapeAttr(loto.error)}</p>` : ""}
       </div>
@@ -10327,7 +10340,7 @@ function renderEvents() {
     <section class="dg-hero">
       <span class="px-kicker">Événements</span>
       <h2>Événements aléatoires</h2>
-      <p>Toutes les 10 min, un événement tiré au hasard se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
+      <p>Un bonus surprise toutes les 10 min, pour tout le monde en même temps. Ça dure 2 à 5 min, et les bonus mutation/expédition tournent même hors ligne.</p>
     </section>
     ${live}
     <section class="ev-block">
@@ -10635,7 +10648,7 @@ function renderDungeons() {
   const now = Date.now();
   const slots = runs.map((run, index) => {
     if (!run) {
-      return `<article class="dg-slot is-empty"><span class="dg-num">Expédition ${index + 1}</span><p>Libre</p><button type="button" class="flip-cta" data-dg-setup="${index}">Préparer une expédition</button></article>`;
+      return `<article class="dg-slot is-empty${dungeonUi.slot === index ? " is-editing" : ""}"><span class="dg-num">Expédition ${index + 1}</span><p>${dungeonUi.slot === index ? "En préparation" : "Libre"}</p><button type="button" class="${dungeonUi.slot === index ? "ghost-button" : "flip-cta"}" data-dg-setup="${index}">${dungeonUi.slot === index ? "En cours ↓" : "Préparer"}</button></article>`;
     }
     const set = collectionById(run.setId);
     const done = now >= run.endsAt;
@@ -10659,7 +10672,13 @@ function renderDungeons() {
     <section class="dg-hero">
       <span class="px-kicker">Expéditions</span>
       <h2>Expéditions</h2>
-      <p>Choisis une série débloquée et un nombre de boosters, puis envoie une équipe de ${DUNGEON_TEAM_MAX} cartes maximum (le remplissage intelligent met des cartes de force 1, les moins chères d'abord). Tu paies les boosters au départ, et l'équipe en ramène <b>en plus</b> : +5 % de base, puis +5 % par point de force, jusqu'à <b>+30 %</b>. Une carte vaut 1 point si elle vaut au moins 30 boosters de la série. Durée : 72 s par booster (50 boosters = 1 h). Au retour, tout est ouvert d'un coup. Les cartes parties sont bloquées jusqu'au retour. Tu peux débloquer jusqu'à ${DUNGEON_SLOTS_MAX} expéditions.</p>
+      <p>Envoie une équipe ouvrir des boosters pour toi. Plus elle est forte, plus elle en ramène.</p>
+      <details class="dg-rules"><summary>Comment ça marche</summary><ul>
+        <li>Tu paies les boosters au départ, l'équipe en ramène <b>jusqu'à +30 %</b> en plus.</li>
+        <li>+5 % de base, puis +5 % par point de force (une carte = 1 point si elle vaut 30 boosters de la série).</li>
+        <li>72 s par booster : 50 boosters = 1 h. Tout s'ouvre d'un coup au retour.</li>
+        <li>${DUNGEON_TEAM_MAX} cartes max, bloquées pendant le trajet. Jusqu'à ${DUNGEON_SLOTS_MAX} expéditions en parallèle.</li>
+      </ul></details>
     </section>
     ${readyCount > 1 ? `<button type="button" class="flip-cta dg-collect-all" data-dg-collect-all>Tout récupérer • ${readyCount} expéditions</button>` : ""}
     <div class="dg-slots">${slots}${buySlot}</div>
@@ -10691,7 +10710,7 @@ function renderDungeonSetup() {
   return `
     <section class="dg-setup">
       <header class="flip-section-head"><div><span class="flip-kicker">Expédition ${dungeonUi.slot + 1}</span><strong>Préparer l'expédition</strong></div><button type="button" class="ghost-button" data-dg-cancel>Annuler</button></header>
-      <div class="dg-field"><span>Série</span>
+      <div class="dg-field"><span><i class="dg-step">1</i>Série</span>
         <button type="button" class="dg-set-current" data-dg-open-sets>
           <span class="set-mark">${set?.logo || set?.symbol ? `<img src="${escapeAttr(set.logo || set.symbol)}" alt="" />` : escapeAttr((set?.id || "").slice(0, 3).toUpperCase())}</span>
           <span class="set-copy"><strong>${escapeAttr(set?.displayName || set?.name || "Choisir une série")}</strong><small>${set ? `${ownedInSet(set.id)}/${set.cards} obtenues • ${boosterPriceLabel(set)} le booster` : ""}</small></span>
@@ -10705,18 +10724,10 @@ function renderDungeonSetup() {
           <div class="dg-set-list">${setTiles || `<p class="flip-empty">Aucune série.</p>`}</div>
         </div>
       </div>` : ""}
-      <div class="dg-field"><span>Nombre de boosters</span>
+      <div class="dg-field"><span><i class="dg-step">2</i>Nombre de boosters</span>
         <div class="dg-chips">${DUNGEON_BOOSTER_CHOICES.map((n) => `<button type="button" class="${n === dungeonUi.boosters ? "active" : ""}" data-dg-boosters="${n}">${n}</button>`).join("")}</div>
       </div>
-      <div class="dg-stats">
-        <article><b>${money(power)}</b><span>Puissance de l'équipe</span></article>
-        <article><b>${dungeonTeamScore(team, set).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / ${DUNGEON_TEAM_MAX}</b><span>Force de l'équipe</span></article>
-        <article class="dg-stat-bonus"><b>+${bonus} booster${bonus > 1 ? "s" : ""}</b><span>Trouvés par l'équipe (+${Math.round(rate * 100)} %)</span></article>
-        <article><b>${formatDungeonTime(ms)}</b><span>Durée totale</span></article>
-        <article><b>${money(cost)}</b><span>Prix des boosters</span></article>
-      </div>
-      <button type="button" class="flip-cta dg-go" data-dg-go ${team.length && state.coins >= cost ? "" : "disabled"}>${state.coins >= cost ? `Lancer • ${money(cost)} • ${dungeonUi.boosters + bonus} boosters • ${formatDungeonTime(ms)}` : `Il te faut ${money(cost)}`}</button>
-      <div class="dg-field"><span>Équipe (${team.length}/${DUNGEON_TEAM_MAX}) • touche une carte pour l'ajouter ou la retirer</span>
+      <div class="dg-field"><span><i class="dg-step">3</i>Équipe ${team.length}/${DUNGEON_TEAM_MAX}<small>touche une carte pour l'ajouter ou la retirer</small></span>
         <div class="dg-chips dg-team-tools"><button type="button" data-dg-smart>Remplissage intelligent</button><button type="button" data-dg-clear>Vider</button></div>
         <div class="dg-team dg-team-pick">${dungeonTeamThumbs(dungeonUi.team) || `<small>Aucune carte</small>`}</div>
       </div>
@@ -10727,6 +10738,16 @@ function renderDungeonSetup() {
           <span>${escapeAttr(item.card.name)}</span>
           <small>${psaById(item.psa).label} • ${money(itemFinalValue(item))} • force ${set ? dungeonCardScore(item, set).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : "?"}</small>
         </button>`).join("") || `<p class="flip-empty">Aucune carte libre.</p>`}</div>
+      <footer class="dg-footer">
+      <div class="dg-stats">
+        <article><b>${money(power)}</b><span>Puissance de l'équipe</span></article>
+        <article><b>${dungeonTeamScore(team, set).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / ${DUNGEON_TEAM_MAX}</b><span>Force de l'équipe</span></article>
+        <article class="dg-stat-bonus"><b>+${bonus} booster${bonus > 1 ? "s" : ""}</b><span>Trouvés par l'équipe (+${Math.round(rate * 100)} %)</span></article>
+        <article><b>${formatDungeonTime(ms)}</b><span>Durée totale</span></article>
+        <article><b>${money(cost)}</b><span>Prix des boosters</span></article>
+      </div>
+            <button type="button" class="flip-cta dg-go" data-dg-go ${team.length && state.coins >= cost ? "" : "disabled"}>${state.coins >= cost ? (team.length ? `Lancer l'expédition` : `Choisis ton équipe`) : `Il te faut ${money(cost)}`}</button>
+      </footer>
     </section>`;
 }
 
@@ -13075,8 +13096,18 @@ function setupBoosterRingInput(root) {
 }
 
 /* ----- Neige (decoration de Noel) ----- */
+function isXmasSeason(date = new Date()) {
+  const m = date.getMonth();
+  const d = date.getDate();
+  return (m === 11) || (m === 0 && d <= 6); // 1er déc → 6 janv
+}
+
 function setupSnow() {
-  if (document.documentElement.classList.contains("neo")) return; // theme Neo: pas de neige
+  const neo = document.documentElement.classList.contains("neo");
+  if (neo) {
+    if (!isXmasSeason()) return; // theme Neo: neige seulement pendant les fêtes
+    document.documentElement.classList.add("xmas");
+  }
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   const canvas = document.createElement("canvas");
   canvas.className = "snow-canvas";
@@ -13089,7 +13120,7 @@ function setupSnow() {
   const resize = () => {
     width = canvas.width = window.innerWidth;
     height = canvas.height = window.innerHeight;
-    const count = Math.round(Math.min(90, width * height / 16000));
+    const count = Math.round(Math.min(neo ? 45 : 90, width * height / (neo ? 30000 : 16000)));
     flakes = Array.from({ length: count }, () => ({ x: Math.random() * width, y: Math.random() * height, r: 0.8 + Math.random() * 2.4, s: 0.3 + Math.random() * 0.9, w: Math.random() * Math.PI * 2 }));
   };
   resize();
@@ -13105,7 +13136,7 @@ function setupSnow() {
     last = time;
     canvas.style.display = "";
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.fillStyle = neo ? "rgba(236,234,227,.55)" : "rgba(255,255,255,.85)";
     ctx.beginPath();
     flakes.forEach((flake) => {
       flake.y += flake.s * 1.6;
