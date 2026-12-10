@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.tcg_evolutions.twa",
+      "sha256_cert_fingerprints": ["12:EF:08:6E:36:6B:A6:88:F0:35:84:04:E3:D3:E6:35:BA:E9:08:DE:23:D5:EA:69:7B:A9:B2:D7:63:BF:0D:B8"]
+    }
+  }
+]
