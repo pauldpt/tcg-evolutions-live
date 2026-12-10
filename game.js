@@ -922,11 +922,11 @@ function economyLevel(upgradeId) {
   return Math.max(1, Math.min(economyMaxLevel(upgradeId), Number(state.economyUpgradeLevels.get(upgradeId)) || 1));
 }
 
-// Multiplicateur d'XP par prestige: +0,5 a chaque prestige jusqu'au P8 (x5), plus rien a P9/P10.
+// Multiplicateur d'XP par prestige: +0,5 a chaque prestige jusqu'au P6 (x4), plus rien ensuite.
 function prestigeXpMultiplier(p = state.prestige || 0) {
   return 1 + 0.5 * Math.max(0, Math.min(PRESTIGE_MAX_XP, p));
 }
-const PRESTIGE_MAX_XP = 8;
+const PRESTIGE_MAX_XP = 6;
 
 function economyBonus(upgradeId) {
   const upgrade = ECONOMY_UPGRADES.find((item) => item.id === upgradeId);
