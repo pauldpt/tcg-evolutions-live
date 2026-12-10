@@ -922,11 +922,11 @@ function economyLevel(upgradeId) {
   return Math.max(1, Math.min(economyMaxLevel(upgradeId), Number(state.economyUpgradeLevels.get(upgradeId)) || 1));
 }
 
-// Multiplicateur d'XP par prestige: +0,5 a chaque prestige (P1 x1,5, P2 x2, P3 x2,5 ... P10 x6).
+// Multiplicateur d'XP par prestige: +0,5 a chaque prestige jusqu'au P8 (x5), plus rien a P9/P10.
 function prestigeXpMultiplier(p = state.prestige || 0) {
   return 1 + 0.5 * Math.max(0, Math.min(PRESTIGE_MAX_XP, p));
 }
-const PRESTIGE_MAX_XP = 10;
+const PRESTIGE_MAX_XP = 8;
 
 function economyBonus(upgradeId) {
   const upgrade = ECONOMY_UPGRADES.find((item) => item.id === upgradeId);
@@ -10035,7 +10035,7 @@ const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, 
 const MUTATIONS_PER_PRESTIGE = 2;
 const PRESTIGE_LEVEL = SETS_UNLOCK_MAX_LEVEL;
 const PRESTIGE_MUTATION_LAST = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
-const PRESTIGE_MAX = 10; // v151: Prestiges 9 et 10 (XP seulement depuis v152, artefacts a venir)
+const PRESTIGE_MAX = 10; // v151: Prestiges 9 et 10 (aucun bonus depuis v153, artefacts a venir)
 const MUTATION_LAB_MAX = 20;
 
 // Chaque labo s'ameliore separement: 10 min au niveau 1, -1 min par niveau, 2 min au niveau 9 (max).
@@ -11142,7 +11142,7 @@ function renderPrestigeView() {
   const gains = maxed ? "" : `
     <div class="px-gains">
       ${p < PRESTIGE_INCOME_LAST ? `<article><i>${icon("chart")}</i><b>x${prestigePassiveMultiplier().toLocaleString("fr-FR")} → x${nextIncome.toLocaleString("fr-FR")}</b><span>Revenus des incubateurs</span></article>` : `<article class="px-gain-soon"><i>${icon("spark")}</i><b>Artefacts</b><span>Bientôt</span></article>`}
-      <article><i>${icon("chart")}</i><b>x${prestigeXpMultiplier(p).toLocaleString("fr-FR")} → x${prestigeXpMultiplier(p + 1).toLocaleString("fr-FR")}</b><span>XP gagnée</span></article>
+      ${p < PRESTIGE_MAX_XP ? `<article><i>${icon("chart")}</i><b>x${prestigeXpMultiplier(p).toLocaleString("fr-FR")} → x${prestigeXpMultiplier(p + 1).toLocaleString("fr-FR")}</b><span>XP gagnée</span></article>` : ""}
       ${moneyMode ? "" : `<article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>`}
       ${newSets.length ? `<article class="px-gain-sets"><i>${icon("cards")}</i><b>${newSets.length} séries</b><span>${newSets.map((set) => escapeAttr(set.name)).join(", ")}</span></article>` : ""}
       ${nextMutations.length ? `<article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>` : ""}
@@ -11178,8 +11178,8 @@ function renderPrestigeView() {
       <ul>
         <li><b>Mutations</b> : les Prestiges 1 à ${PRESTIGE_MUTATION_LAST} débloquent chacun 2 nouvelles mutations (onglet Mutations).</li>
         <li><b>Séries</b> : du Prestige ${PRESTIGE_SET_FIRST} au Prestige ${PRESTIGE_SET_LAST}, chaque prestige débloque 8 séries plus chères.</li>
-        <li><b>Bonus permanents</b> : revenus des incubateurs +25 % par prestige jusqu'au Prestige ${PRESTIGE_INCOME_LAST} (x${prestigeIncomeMultiplierAt(PRESTIGE_INCOME_LAST).toLocaleString("fr-FR")}), et XP gagnée +50 % à chaque prestige.</li>
-        <li><b>Prestiges ${PRESTIGE_INCOME_LAST + 1} et ${PRESTIGE_MAX}</b> : XP en plus, et bientôt les <b>Artefacts</b> (débloqués après le Prestige ${PRESTIGE_INCOME_LAST}).</li>
+        <li><b>Bonus permanents</b> : revenus des incubateurs +25 % par prestige jusqu'au Prestige ${PRESTIGE_INCOME_LAST} (x${prestigeIncomeMultiplierAt(PRESTIGE_INCOME_LAST).toLocaleString("fr-FR")}), et XP gagnée +50 % par prestige jusqu'au Prestige ${PRESTIGE_MAX_XP} (x${prestigeXpMultiplier(PRESTIGE_MAX_XP).toLocaleString("fr-FR")}).</li>
+        <li><b>Prestiges ${PRESTIGE_INCOME_LAST + 1} et ${PRESTIGE_MAX}</b> : pas de bonus de revenus ni d'XP en plus, mais bientôt les <b>Artefacts</b> (débloqués après le Prestige ${PRESTIGE_INCOME_LAST}).</li>
       </ul>
       <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} • ${c >= 1e6 ? `${(c / 1e6).toLocaleString("fr-FR")} M €` : `${(c / 1e3).toLocaleString("fr-FR")} k €`}</span>`).join("")}</p>
     </section>
