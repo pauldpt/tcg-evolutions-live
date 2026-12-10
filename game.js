@@ -11,6 +11,247 @@ const Date = class extends globalThis.Date {
     return nativeNow();
   }
 };
+// Anti-macro: bloque les clics simules par script et repere les agents IA (extensions qui pilotent le
+// navigateur). Un agent clique en "teleportant" la souris (aucun trajet avant le clic) et met plusieurs
+// secondes entre deux actions. Au-dela d'un seuil de suspicion, le jeu se fige jusqu'a un test de reflexe
+// (cliquer quand le rond passe au vert) impossible a reussir avec plusieurs secondes de latence.
+const antiMacro = (() => {
+  const LOCK_KEY = "tcg-evolutions-am-lock";
+  const THRESHOLD = 8;
+  const DECAY_PER_SEC = 1 / 20;
+  const BLOCKED = ["click", "dblclick", "auxclick", "pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "keydown", "keyup", "keypress", "input", "change", "submit", "beforeinput", "wheel"];
+  let score = 0;
+  let scoreAt = performance.now();
+  let locked = false;
+  let overlay = null;
+  const moves = [];
+  let lastPos = null;
+  let lastDownAt = 0;
+
+  function decayed() {
+    const now = performance.now();
+    score = Math.max(0, score - (now - scoreAt) / 1000 * DECAY_PER_SEC);
+    scoreAt = now;
+    return score;
+  }
+  function flag(points) {
+    if (decayed() + points >= THRESHOLD) lock();
+    else score += points;
+  }
+  function inOverlay(target) {
+    return overlay && target instanceof Node && overlay.contains(target);
+  }
+
+  function onMove(event) {
+    if (!event.isTrusted || event.pointerType === "touch") return;
+    const now = performance.now();
+    const tail = moves[moves.length - 1];
+    if (tail && tail.x === event.clientX && tail.y === event.clientY) return; // meme point: on garde le vrai trajet
+    moves.push({ t: now, x: event.clientX, y: event.clientY });
+    if (moves.length > 40) moves.shift();
+    lastPos = { x: event.clientX, y: event.clientY };
+  }
+
+  // Clic d'un vrai pointeur souris: un humain bouge la souris avant de cliquer ailleurs. Un agent envoie
+  // un seul deplacement directement sur la cible (ou aucun) puis appuie/relache en quelques ms.
+  function inspectClick(event) {
+    if (event.pointerType === "touch" || event.pointerType === "pen") return;
+    if (event.detail === 0) return; // clavier (Entree / Espace sur un bouton)
+    const last = moves[moves.length - 1];
+    const prev = moves[moves.length - 2];
+    let teleport;
+    if (!last) teleport = true; // aucun mouvement de souris enregistre
+    else if (Math.hypot(event.clientX - last.x, event.clientY - last.y) > 40) teleport = true; // clic loin du dernier point
+    else teleport = !prev || Math.hypot(last.x - prev.x, last.y - prev.y) > 40; // arrivee sur la cible en un seul saut
+    if (!teleport) return;
+    const now = performance.now();
+    const quickPress = now - lastDownAt < 25;
+    flag(quickPress ? 3 : 2);
+  }
+
+  function guard(event) {
+    if (inOverlay(event.target)) {
+      if (!event.isTrusted) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+      }
+      return;
+    }
+    if (!event.isTrusted) {
+      // Le jeu ne simule jamais de clic: tout evenement synthetique vient d'un script ou d'une extension.
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      if (event.type === "click" || event.type === "input" || event.type === "change") flag(4);
+      return;
+    }
+    if (locked) {
+      if (event.type === "wheel" || event.type === "touchstart" || event.type === "touchend") return; // on peut encore defiler
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      return;
+    }
+    if (event.type === "pointerdown") lastDownAt = performance.now();
+    if (event.type === "click") inspectClick(event);
+  }
+
+  function lock() {
+    locked = true;
+    score = 0;
+    try { localStorage.setItem(LOCK_KEY, "1"); } catch {}
+    showChallenge();
+  }
+  function unlock() {
+    locked = false;
+    score = 0;
+    scoreAt = performance.now();
+    try { localStorage.removeItem(LOCK_KEY); } catch {}
+    overlay?.remove();
+    overlay = null;
+  }
+
+  function showChallenge() {
+    if (overlay) return;
+    injectStyle();
+    overlay = document.createElement("div");
+    overlay.className = "am-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.innerHTML = `
+      <div class="am-card">
+        <h3>Vérification anti-macro</h3>
+        <p class="am-text">Activité automatique détectée. Clique sur le rond <b>dès qu'il devient vert</b> (pas avant).</p>
+        <div class="am-zone"></div>
+        <p class="am-status">Réussites : 0 / 2</p>
+      </div>`;
+    document.body.appendChild(overlay);
+    const zone = overlay.querySelector(".am-zone");
+    const status = overlay.querySelector(".am-status");
+    let wins = 0;
+    let fails = 0;
+    let greenAt = 0;
+    let timer = 0;
+    let busy = false;
+    let spot = { x: 0, y: 0 };
+
+    // Le rond vert est un NOUVEL element, a un NOUVEL endroit: impossible de preparer le clic a l'avance.
+    const placeDot = (green) => {
+      zone.replaceChildren();
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = green ? "am-dot is-green" : "am-dot";
+      dot.setAttribute("aria-label", "Rond");
+      spot = { x: Math.random(), y: Math.random() };
+      dot.style.left = `calc((100% - 64px) * ${spot.x})`;
+      dot.style.top = `calc((100% - 64px) * ${spot.y})`;
+      zone.appendChild(dot);
+    };
+    // Si un script a retreci / deplace la zone ou le rond (pour rendre la position previsible), l'essai ne compte pas.
+    const geometryOk = (dot) => {
+      const z = zone.getBoundingClientRect();
+      const d = dot.getBoundingClientRect();
+      if (z.width < 200 || z.height < 180 || d.width < 56 || d.width > 72 || d.height < 56 || d.height > 72) return false;
+      if (z.left < 0 || z.top < 0 || z.right > innerWidth + 1 || z.bottom > innerHeight + 1) return false;
+      const ex = z.left + (z.width - 64) * spot.x;
+      const ey = z.top + (z.height - 64) * spot.y;
+      return Math.abs(d.left - ex) < 4 && Math.abs(d.top - ey) < 4;
+    };
+    const round = () => {
+      greenAt = 0;
+      placeDot(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        placeDot(true);
+        greenAt = performance.now();
+        timer = setTimeout(() => miss("Trop lent."), 1000);
+      }, 1200 + Math.random() * 2600);
+    };
+    const miss = (why) => {
+      clearTimeout(timer);
+      fails += 1;
+      wins = 0;
+      if (fails >= 3) {
+        fails = 0;
+        busy = true;
+        greenAt = 0;
+        zone.replaceChildren();
+        let left = 20;
+        status.textContent = `${why} Trop d'échecs : réessaie dans ${left} s.`;
+        const tick = setInterval(() => {
+          left -= 1;
+          if (!overlay) return clearInterval(tick);
+          status.textContent = `Réessaie dans ${left} s.`;
+          if (left <= 0) {
+            clearInterval(tick);
+            busy = false;
+            status.textContent = "Réussites : 0 / 2";
+            round();
+          }
+        }, 1000);
+        return;
+      }
+      status.textContent = `${why} Réussites : 0 / 2`;
+      round();
+    };
+    zone.addEventListener("click", (event) => {
+      if (busy || !event.isTrusted || !event.target.closest?.(".am-dot")) return;
+      if (!greenAt) return miss("Trop tôt !");
+      if (!geometryOk(event.target.closest(".am-dot"))) return miss("Essai invalide.");
+      const reaction = performance.now() - greenAt;
+      clearTimeout(timer);
+      if (reaction < 90) return miss("Trop tôt !");
+      wins += 1;
+      if (wins >= 2) {
+        status.textContent = "Vérifié, bon jeu !";
+        busy = true;
+        zone.replaceChildren();
+        setTimeout(unlock, 500);
+        return;
+      }
+      status.textContent = `Bien ! Réussites : ${wins} / 2`;
+      round();
+    });
+    requestAnimationFrame(round);
+  }
+
+  function injectStyle() {
+    if (document.getElementById("am-style")) return;
+    const style = document.createElement("style");
+    style.id = "am-style";
+    style.textContent = `
+      .am-overlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:16px;background:rgba(6,8,20,.82);backdrop-filter:blur(6px)}
+      .am-card{width:min(420px,100%);padding:20px;border-radius:18px;background:#141a33;color:#f4f6ff;border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;font:inherit}
+      .am-card h3{margin:0 0 8px;font-size:1.2rem}
+      .am-text{margin:0 0 12px;opacity:.9;line-height:1.4}
+      .am-zone{position:relative;height:220px;border-radius:14px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.18);overflow:hidden}
+      .am-dot{position:absolute;width:64px;height:64px;border-radius:50%;border:0;padding:0;cursor:pointer;background:#e0344a;box-shadow:0 0 0 4px rgba(224,52,74,.25)}
+      .am-dot.is-green{background:#22c55e;box-shadow:0 0 0 6px rgba(34,197,94,.35)}
+      .am-dot:disabled{opacity:.4;cursor:default}
+      .am-status{margin:12px 0 0;font-weight:700}
+    `;
+    document.head.appendChild(style);
+  }
+
+  for (const type of BLOCKED) window.addEventListener(type, guard, { capture: true, passive: false });
+  window.addEventListener("pointermove", onMove, { capture: true, passive: true });
+
+  // Recharger la page ne fait pas sauter la verification.
+  let pending = false;
+  try { pending = localStorage.getItem(LOCK_KEY) === "1"; } catch {}
+  if (pending) {
+    locked = true;
+    if (document.body) showChallenge();
+    else document.addEventListener("DOMContentLoaded", showChallenge, { once: true });
+  }
+  // Si le panneau est retire a la main (console / extension), il revient tout de suite.
+  setInterval(() => {
+    if (locked && (!overlay || !overlay.isConnected)) {
+      overlay = null;
+      showChallenge();
+    }
+  }, 500);
+
+  return { debug: () => ({ score: decayed(), locked }) };
+})();
 const DATA_URL = "app_data/booster-lite.json?v=20261209f";
 const SAVE_KEY = "tcg-evolutions-save";
 const LEGACY_SAVE_KEY = "unite-booster-arena-save";
