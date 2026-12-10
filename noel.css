@@ -924,7 +924,7 @@ html body .prestige2-view .prestige-body { gap: 16px; }
 .px-money-go { display: flex; justify-content: center; margin: 6px 0 4px; }
 .px-money-go .prestige-go { min-width: 240px; }
 
-.px-path { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); gap: 0; margin: 4px 0; padding: 10px 0; list-style: none; }
+.px-path { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); gap: 0; margin: 4px 0; padding: 10px 0; list-style: none; }
 .px-path::before { content: ""; position: absolute; left: 6%; right: 6%; top: 36px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .15); }
 .px-path li { position: relative; display: grid; justify-items: center; gap: 6px; }
 .px-node { position: relative; z-index: 1; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #0b0a2c; border: 2px solid rgba(255, 255, 255, .25); font-size: 18px; font-weight: 900; }
@@ -945,7 +945,7 @@ html body .prestige2-view .prestige-body { gap: 16px; }
   .px-crown { top: 26px; }
   .px-emblem > b { font-size: 36px; margin-top: 18px; }
   .px-gains { grid-template-columns: 1fr 1fr; }
-  .px-path { grid-template-columns: repeat(4, 1fr); row-gap: 12px; }
+  .px-path { grid-template-columns: repeat(5, 1fr); row-gap: 12px; }
   .px-path::before { display: none; }
   .px-node { width: 44px; height: 44px; }
 }

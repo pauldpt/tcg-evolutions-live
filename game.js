@@ -316,13 +316,14 @@ const UPGRADE_HOUSE_EDGE = 0.9;
 const UPGRADE_MAX_CHANCE = 0.8;
 const SLEEVE_HOURLY_RATE = 0.05; // v127: x2 -> 5 %/h de la valeur de la carte (avant 2,5 %)
 const BASE_INCUBATORS = 4;
-const MAX_INCUBATORS = 20;
-const INCUBATOR_UNLOCK_BASE = 150;
+const MAX_INCUBATORS = 50; // v151: 50 (avant 20)
+const INCUBATOR_UNLOCK_BASE = 1000; // v151: 1 000 € -> ~6,7 M€ le 50e (avant 150 €)
 const INCUBATOR_UNLOCK_GROWTH = 1.6;
 const SLEEVE_LEVEL_STEP = 0.5; // +0,5 par niveau jusqu'au niveau 10 (x5,5)
 const SLEEVE_LATE_LEVEL = 10;
 const SLEEVE_LATE_STEP = 0.25; // v117: +0,25 par niveau apres le niveau 10
 const SLEEVE_UPGRADE_BASE_COST = 20;
+const SLEEVE_UPGRADE_COST_MULT = 3; // v151: ameliorations des incubateurs x3
 const OFFLINE_CAP_HOURS = 24;
 const INCOME_TICK_MS = 1000;
 const SAVE_DEBOUNCE_MS = 400;
@@ -346,8 +347,8 @@ const PSA_GRADES = [
 ];
 // v100: les ameliorations Economie (reduction boosters, bonus XP) sont supprimees.
 const ECONOMY_UPGRADES = [];
-// Labos de mutation: chacun s'ameliore separement, 10 min au niveau 1 -> 1 min au niveau 10.
-const LAB_LEVEL_MAX = 8; // niveau 1 = 10 min ... niveau 8 = 3 min (minimum)
+// Labos de mutation: chacun s'ameliore separement, 10 min au niveau 1 -> 2 min au niveau 9.
+const LAB_LEVEL_MAX = 9; // niveau 1 = 10 min ... niveau 9 = 2 min (minimum, v151)
 const BASE_SLEEVE_SLOTS = 20;
 const MAX_SLEEVE_LEVEL = 50; // v116: max 50 (avant 10)
 // Toutes les series sont debloquees au niveau 75: le Prestige s'ouvre la (v61).
@@ -921,11 +922,11 @@ function economyLevel(upgradeId) {
   return Math.max(1, Math.min(economyMaxLevel(upgradeId), Number(state.economyUpgradeLevels.get(upgradeId)) || 1));
 }
 
-// Multiplicateur d'XP par prestige: +0,5 a chaque prestige (P1 x1,5, P2 x2, P3 x2,5 ... P8 x5).
+// Multiplicateur d'XP par prestige: +0,5 a chaque prestige (P1 x1,5, P2 x2, P3 x2,5 ... P10 x6).
 function prestigeXpMultiplier(p = state.prestige || 0) {
   return 1 + 0.5 * Math.max(0, Math.min(PRESTIGE_MAX_XP, p));
 }
-const PRESTIGE_MAX_XP = 8;
+const PRESTIGE_MAX_XP = 10;
 
 function economyBonus(upgradeId) {
   const upgrade = ECONOMY_UPGRADES.find((item) => item.id === upgradeId);
@@ -5605,12 +5606,13 @@ function computePsa10Count() {
 // les moins cheres s'etalent du niveau 1 au niveau 75, les plus cheres se debloquent
 // avec les Prestiges 3 a 8 (SETS_PER_PRESTIGE series a chaque prestige).
 const PRESTIGE_SET_FIRST = 3;
+const PRESTIGE_SET_LAST = 8; // les series s'arretent au Prestige 8 (P9/P10 n'en ajoutent pas)
 const SETS_PER_PRESTIGE = 8;
 function setUnlockPlan() {
   if (!state.data) return { rank: new Map(), levelCount: 1 };
   return memoStatic("setUnlockPlan", () => {
     const sorted = pricedCollections().slice().sort((a, b) => boosterCost(a) - boosterCost(b) || a.name.localeCompare(b.name, "fr"));
-    const prestigeSlots = (PRESTIGE_MAX - PRESTIGE_SET_FIRST + 1) * SETS_PER_PRESTIGE;
+    const prestigeSlots = (PRESTIGE_SET_LAST - PRESTIGE_SET_FIRST + 1) * SETS_PER_PRESTIGE;
     const levelCount = Math.max(2, sorted.length - prestigeSlots);
     return { rank: new Map(sorted.map((item, index) => [item.id, index])), levelCount };
   });
@@ -5622,7 +5624,7 @@ function unlockPrestige(collection) {
   const { levelCount } = setUnlockPlan();
   const rank = unlockRank(collection);
   if (rank === 1e6 || rank < levelCount) return 0;
-  return Math.min(PRESTIGE_MAX, PRESTIGE_SET_FIRST + Math.floor((rank - levelCount) / SETS_PER_PRESTIGE));
+  return Math.min(PRESTIGE_SET_LAST, PRESTIGE_SET_FIRST + Math.floor((rank - levelCount) / SETS_PER_PRESTIGE));
 }
 function unlockLevel(collection) {
   const { levelCount } = setUnlockPlan();
@@ -5911,7 +5913,7 @@ function collectAllIncubators() {
 function incubatorUnlockCost() {
   const extra = Math.max(0, sleeveSlotCount() - BASE_INCUBATORS);
   // Courbe polynomiale (avant exponentielle 1.6^n: hors de prix a partir des 2/3).
-  return Math.round(INCUBATOR_UNLOCK_BASE * ((extra + 1) ** 1.9));
+  return Math.round(INCUBATOR_UNLOCK_BASE * ((extra + 1) ** 2.3));
 }
 
 function unlockIncubator() {
@@ -6085,7 +6087,7 @@ function sleeveUpgradeCost(slot) {
   // v119: meme prix qu'avant jusqu'au niveau 20, puis +15 % de plus par niveau pour freiner l'inflation.
   const level = slot.level || 1;
   const late = level >= 20 ? 1.15 ** (level - 19) : 1;
-  return Math.round(SLEEVE_UPGRADE_BASE_COST * (level ** 1.6) * late * 100) / 100;
+  return Math.round(SLEEVE_UPGRADE_BASE_COST * SLEEVE_UPGRADE_COST_MULT * (level ** 1.6) * late * 100) / 100;
 }
 
 function levelGateCost() {
@@ -10014,10 +10016,11 @@ const MUTATIONS = [
 const MUTATION_INDEX = new Map(MUTATIONS.map((mutation, index) => [mutation.id, index]));
 const MUTATIONS_PER_PRESTIGE = 2;
 const PRESTIGE_LEVEL = SETS_UNLOCK_MAX_LEVEL;
-const PRESTIGE_MAX = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
+const PRESTIGE_MUTATION_LAST = Math.ceil(MUTATIONS.length / MUTATIONS_PER_PRESTIGE); // 8: toutes les mutations debloquees
+const PRESTIGE_MAX = 10; // v151: Prestiges 9 et 10 (bonus revenus + XP, pas de nouvelle mutation)
 const MUTATION_LAB_MAX = 20;
 
-// Chaque labo s'ameliore separement: 10 min au niveau 1, -1 min par niveau, 1 min au niveau 10 (max).
+// Chaque labo s'ameliore separement: 10 min au niveau 1, -1 min par niveau, 2 min au niveau 9 (max).
 function mutationLabLevel(index) {
   if (!Array.isArray(state.mutationLabLevels)) state.mutationLabLevels = [];
   return clamp(Math.round(Number(state.mutationLabLevels[index]) || 1), 1, LAB_LEVEL_MAX);
@@ -10025,9 +10028,9 @@ function mutationLabLevel(index) {
 function mutationDurationMs(index = 0, level = mutationLabLevel(index)) {
   return Math.round((11 - clamp(level, 1, LAB_LEVEL_MAX)) * 60 * 1000);
 }
-// v116: 300 € -> ~6 750 € (avant 1 000 € -> ~22 500 €), independant des incubateurs.
+// v151: 1 200 € -> ~116 k€ pour passer a 2 min (avant 300 € -> ~6 750 €), independant des incubateurs.
 function mutationLabUpgradeCost(index) {
-  return Math.round(SLEEVE_UPGRADE_BASE_COST * (mutationLabLevel(index) ** 1.6) * 15);
+  return Math.round(SLEEVE_UPGRADE_BASE_COST * (mutationLabLevel(index) ** 2.2) * 60);
 }
 function upgradeMutationLab(index) {
   ensureMutationLabs();
@@ -10117,9 +10120,9 @@ function ensureMutationLabs() {
 }
 
 function mutationLabCost() {
-  // v116: 2e labo 1 000 €, 10e ~30 k€, 20e ~96 k€ (avant 3 300 € / 100 k€ / 320 k€).
+  // v151: 2e labo 5 000 €, 10e ~261 k€, 20e ~1 M€ (avant 1 000 € / 30 k€ / 96 k€).
   const next = mutationLabCount() + 1;
-  return Math.round(10000 * (next - 1) ** 1.55 / 10 / 100) * 100;
+  return Math.round(5000 * (next - 1) ** 1.8 / 100) * 100;
 }
 
 function buyMutationLab() {
@@ -11074,10 +11077,11 @@ function prestigeKeepCount() {
   return (state.prestige || 0) + 1;
 }
 
-// Tous les prestiges (1 a 8) ne font plus rien perdre: on garde cartes, niveau, argent, incubateurs,
+// Tous les prestiges (1 a 10) ne font plus rien perdre: on garde cartes, niveau, argent, incubateurs,
 // labos et mutations. Ils coutent juste de l'argent (prix divises par 5 le 09/12/2026).
 const MONEY_PRESTIGE_FROM = 0;
-const MONEY_PRESTIGE_COSTS = { 1: 30000, 2: 60000, 3: 100000, 4: 200000, 5: 400000, 6: 800000, 7: 1400000, 8: 2000000 };
+// v151: fin de courbe relevee + Prestiges 9 et 10.
+const MONEY_PRESTIGE_COSTS = { 1: 30000, 2: 60000, 3: 100000, 4: 200000, 5: 400000, 6: 1500000, 7: 4000000, 8: 10000000, 9: 25000000, 10: 60000000 };
 function isMoneyPrestige(p = state.prestige || 0) {
   return p >= MONEY_PRESTIGE_FROM && p < PRESTIGE_MAX;
 }
@@ -11123,10 +11127,10 @@ function renderPrestigeView() {
       <article><i>${icon("chart")}</i><b>x${prestigeXpMultiplier(p).toLocaleString("fr-FR")} → x${prestigeXpMultiplier(p + 1).toLocaleString("fr-FR")}</b><span>XP gagnée</span></article>
       ${moneyMode ? "" : `<article><i>${icon("cards")}</i><b>${keep} → ${keep + 1}</b><span>Cartes gardées</span></article>`}
       ${newSets.length ? `<article class="px-gain-sets"><i>${icon("cards")}</i><b>${newSets.length} séries</b><span>${newSets.map((set) => escapeAttr(set.name)).join(", ")}</span></article>` : ""}
-      <article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>
+      ${nextMutations.length ? `<article class="px-gain-mut"><i>${icon("spark")}</i><b>${nextMutations.map((m) => `<span class="mut-chip mutc-${m.id}">${m.label}</span>`).join("")}</b><span>Nouvelles mutations</span></article>` : ""}
     </div>`;
   const path = Array.from({ length: PRESTIGE_MAX }, (_, index) => {
-    const mutations = MUTATIONS.slice(index * 2, index * 2 + 2);
+    const mutations = MUTATIONS.slice(index * MUTATIONS_PER_PRESTIGE, index * MUTATIONS_PER_PRESTIGE + MUTATIONS_PER_PRESTIGE);
     const status = index < p ? "is-done" : index === p ? "is-next" : "";
     return `<li class="${status}">
       <span class="px-node">${index < p ? icon("crown") : `<b>${index + 1}</b>`}</span>
@@ -11140,7 +11144,7 @@ function renderPrestigeView() {
       <div class="px-hero-text">
         <span class="px-kicker">Prestige ${p} / ${PRESTIGE_MAX}</span>
         <h2>${maxed ? "Prestige maximum" : ready ? `Prestige ${p + 1} disponible` : "Prestige"}</h2>
-        <p>${maxed ? "Toutes les mutations sont débloquées. Tu es au sommet." : moneyMode ? `Atteins le niveau ${PRESTIGE_LEVEL} et paie ${money(cost)}. Tu repars niveau 1 mais tu gardes tout le reste.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
+        <p>${maxed ? "Prestige 10 atteint : toutes les mutations et tous les bonus sont débloqués. Tu es au sommet." : moneyMode ? `Atteins le niveau ${PRESTIGE_LEVEL} et paie ${money(cost)}. Tu repars niveau 1 mais tu gardes tout le reste.` : "Recommence de zéro et deviens plus fort pour toujours."}</p>
         ${maxed ? "" : `<div class="px-level">
           <div class="px-level-bar"><i style="width:${levelPct}%"></i></div>
           <span>${state.level >= PRESTIGE_LEVEL ? `Niveau ${PRESTIGE_LEVEL} atteint` : `Niveau ${state.level} / ${PRESTIGE_LEVEL}`}</span>
@@ -11154,8 +11158,9 @@ function renderPrestigeView() {
       <strong>Comment marche le Prestige ?</strong>
       <p>Pour passer un Prestige, il faut être <b>niveau ${PRESTIGE_LEVEL}</b> et payer son prix. Tu <b>repars au niveau 1</b>, mais tu gardes tout le reste : toutes tes cartes, ton argent restant, tes incubateurs, tes labos de mutation et leurs améliorations.</p>
       <ul>
-        <li><b>Mutations</b> : chaque prestige débloque 2 nouvelles mutations (onglet Mutations).</li>
-        <li><b>Séries</b> : à partir du Prestige 3, chaque prestige débloque 8 séries plus chères.</li>
+        <li><b>Mutations</b> : les Prestiges 1 à ${PRESTIGE_MUTATION_LAST} débloquent chacun 2 nouvelles mutations (onglet Mutations).</li>
+        <li><b>Séries</b> : du Prestige ${PRESTIGE_SET_FIRST} au Prestige ${PRESTIGE_SET_LAST}, chaque prestige débloque 8 séries plus chères.</li>
+        <li><b>Prestiges ${PRESTIGE_MUTATION_LAST + 1} et ${PRESTIGE_MAX}</b> : uniquement les bonus permanents, pour les plus riches.</li>
         <li><b>Bonus permanents</b> : revenus des incubateurs +25 % et XP gagnée +50 % à chaque prestige.</li>
       </ul>
       <p class="px-prices">Prix : ${Object.entries(MONEY_PRESTIGE_COSTS).map(([n, c]) => `<span class="${Number(n) <= p ? "is-done" : ""}">P${n} • ${c >= 1e6 ? `${(c / 1e6).toLocaleString("fr-FR")} M €` : `${(c / 1e3).toLocaleString("fr-FR")} k €`}</span>`).join("")}</p>
