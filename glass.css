@@ -2065,7 +2065,7 @@ html body .upgrade-preview {
   aspect-ratio: 1;
   border-radius: 50%;
   background:
-    conic-gradient(#30d158 0 calc(var(--p) * 360deg), rgba(60, 60, 67, .12) calc(var(--p) * 360deg) 360deg);
+    conic-gradient(#30d158 0 calc((var(--p) - var(--b, 0)) * 360deg), #ff9f0a calc((var(--p) - var(--b, 0)) * 360deg) calc(var(--p) * 360deg), rgba(60, 60, 67, .12) calc(var(--p) * 360deg) 360deg);
   box-shadow: 0 14px 30px rgba(48, 209, 88, .18);
 }
 
@@ -2086,6 +2086,8 @@ html body .upgrade-preview {
 
 .upg-ring-center b { font-size: 2rem; font-weight: 900; color: var(--lg-ink); letter-spacing: -.03em; }
 .upg-ring-center span { font-size: .78rem; font-weight: 700; color: var(--lg-muted); }
+.upg-bonus { color: #ff9f0a; font-size: .55em; font-weight: 900; margin-left: .15em; vertical-align: super; }
+.upgrade-card .upg-bonus { font-size: .85em; vertical-align: baseline; }
 
 .upg-note {
   margin: 0;
@@ -2193,7 +2195,7 @@ html body .upgrade-overlay {
   width: clamp(170px, 26vw, 260px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: conic-gradient(#30d158 0 calc(var(--p) * 360deg), rgba(255, 255, 255, 0.02) calc(var(--p) * 360deg) 360deg);
+  background: conic-gradient(#30d158 0 calc((var(--p) - var(--b, 0)) * 360deg), #ff9f0a calc((var(--p) - var(--b, 0)) * 360deg) calc(var(--p) * 360deg), rgba(255, 255, 255, 0.02) calc(var(--p) * 360deg) 360deg);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 0 60px rgba(48, 209, 88, .25);
   animation: upgIn 500ms var(--lg-spring) 60ms both;
 }

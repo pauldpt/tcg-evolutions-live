@@ -3004,6 +3004,9 @@ function renderUpgrade() {
   }
   const selectedTarget = state.cardsById.get(state.upgradeTargetId) || null;
   const chance = sourceItem && selectedTarget ? upgradeChance(sourceItem, selectedTarget, state.upgradeMultiplier) : 0;
+  const baseChance = sourceItem && selectedTarget ? upgradeBaseChance(sourceItem, selectedTarget) : 0;
+  const mutation = mutationById(sourceItem?.mutation);
+  const keptLabel = `${psaLabel(sourceItem)}${mutation ? ` • ${mutation.label}` : ""}`;
 
   ui.upgradeMultiplierButtons.forEach((button) => {
     button.classList.toggle("active", button.dataset.upgradeRange === state.upgradeRange);
@@ -3012,7 +3015,7 @@ function renderUpgrade() {
   if (targetCount) targetCount.textContent = sourceItem ? `${state.upgradeTargetTotal || 0} possibles` : "";
   if (ui.upgradeStatus) {
     ui.upgradeStatus.textContent = state.upgradeMessage || (sourceItem
-      ? `${selectedItems.length > 1 ? `${selectedItems.length} cartes • ` : ""}${money(upgradeSourceValue(sourceItem))} ${selectedTarget ? ` → ${money(upgradeTargetValue(sourceItem, selectedTarget))} • chance ${formatPercent(chance)}` : ""}`
+      ? `${selectedItems.length > 1 ? `${selectedItems.length} cartes • ` : ""}${money(upgradeSourceValue(sourceItem))} ${selectedTarget ? ` → ${money(upgradeTargetValue(sourceItem, selectedTarget))} • chance ${formatPercent(baseChance)}${chance > baseChance ? ` + ${formatPercent(chance - baseChance)}` : ""}` : ""}`
       : "Choisis une carte à upgrader");
   }
   ui.upgradeSourceGrid.innerHTML = !sourceItems.length && state.upgradeDupesOnly ? `<p class="empty">Aucun doublon disponible.</p>` : sourceItems.length ? sourceItems.map((item) => `
@@ -3020,6 +3023,7 @@ function renderUpgrade() {
       ${selectedSet.has(item.uid) ? `<i class="upg-check">${state.upgradeSourceUids.indexOf(item.uid) + 1}</i>` : ""}
       ${thumbImageTag(item.card)}
       <strong>${item.card.name}</strong>
+      ${mutationBadge(item, { short: true })}
       <span>${psaLabel(item)} • ${money(itemFinalValue(item), item.card.currency)}</span>
     </button>
   `).join("") : `<p class="empty">Aucune carte disponible.</p>`;
@@ -3029,8 +3033,9 @@ function renderUpgrade() {
       <button class="upgrade-card ${card.id === state.upgradeTargetId ? "selected" : ""}" type="button" data-upgrade-target="${card.id}">
         ${thumbImageTag(card)}
         <strong>${card.name}</strong>
-        <span>${money(upgradeTargetValue(sourceItem, card), card.currency)} • ${formatPercent(cardChance)}</span>
-        <em class="upgrade-psa-kept">Garde ${psaLabel(sourceItem)}</em>
+        ${mutation ? mutationBadge(sourceItem, { short: true }) : ""}
+        <span>${money(upgradeTargetValue(sourceItem, card), card.currency)} • ${upgradeChanceHtml(upgradeBaseChance(sourceItem, card), cardChance)}</span>
+        <em class="upgrade-psa-kept">Garde ${keptLabel}</em>
       </button>
     `;
   }).join("") : `<p class="empty">Aucune cible proche trouvée.</p>`;
@@ -3048,16 +3053,16 @@ function renderUpgrade() {
           <span class="upg-tag">Tu peux gagner</span>
           <div class="upg-thumb">${selectedTarget ? thumbImageTag(selectedTarget) : ""}</div>
           <strong>${selectedTarget?.name || "Choisis une cible"}</strong>
-          <small>${selectedTarget ? `${psaLabel(sourceItem)} • ${money(upgradeTargetValue(sourceItem, selectedTarget), selectedTarget.currency)}` : "→ colonne de droite"}</small>
+          <small>${selectedTarget ? `${keptLabel} • ${money(upgradeTargetValue(sourceItem, selectedTarget), selectedTarget.currency)}` : "→ colonne de droite"}</small>
         </article>
       </div>
-      <div class="upg-ring" style="--p:${chance.toFixed(4)}">
+      <div class="upg-ring" style="--p:${chance.toFixed(4)};--b:${Math.max(0, chance - baseChance).toFixed(4)}">
         <div class="upg-ring-center">
-          <b>${selectedTarget ? formatPercent(chance) : "—"}</b>
+          <b>${selectedTarget ? upgradeChanceHtml(baseChance, chance) : "—"}</b>
           <span>de réussite</span>
         </div>
       </div>
-      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${psaLabel(sourceItem)} (le PSA de ta meilleure carte).</p>
+      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${keptLabel} (le PSA de ta meilleure carte${mutation ? `, et la même mutation` : ""}). Les cartes mutées se misent entre elles : même mutation obligatoire (max ${UPGRADE_MAX_SOURCES}), jamais mélangées avec d'autres.${chance > baseChance ? " Événement Upgrade : +5 % en orange." : ""}</p>
     ` : `<p class="empty">Sélectionne une carte de ta collection.</p>`;
   }
   if (ui.upgradeButton) {
@@ -3088,6 +3093,7 @@ function upgradeSelection(sourceItems) {
   let items = state.upgradeSourceUids
     .map((uid) => visible.get(uid) || findInventoryItem(uid))
     .filter((item) => item && !locked.has(item.uid) && itemFinalValue(item) > 0);
+  if (items.length) items = items.filter((item) => sameUpgradeMutation(item, items[0]));
   if (!items.length && sourceItems[0]) items = [sourceItems[0]];
   state.upgradeSourceUids = items.map((item) => item.uid);
   return items;
@@ -3108,7 +3114,7 @@ function upgradeSourceValue(source) {
 }
 
 function upgradeTargetValue(sourceItem, targetCard) {
-  return Math.round(cardValue(targetCard) * psaById(sourceItem?.psa).multiplier * 100) / 100;
+  return Math.round(cardValue(targetCard) * psaById(sourceItem?.psa).multiplier * mutationMultiplier(sourceItem?.mutation) * 100) / 100;
 }
 
 // Fourchettes de chance (comme les upgrades des serveurs Minecraft gambling).
@@ -3161,11 +3167,26 @@ function upgradeCandidateScore(sourceItem, card, targetValue) {
 }
 
 // Chance equitable: esperance = UPGRADE_HOUSE_EDGE x valeur sacrifiee (jamais rentable a coup sur).
-function upgradeChance(sourceItem, targetCard) {
+function upgradeBaseChance(sourceItem, targetCard) {
   const sourceValue = Math.max(0.01, upgradeSourceValue(sourceItem));
   const targetValue = Math.max(0.01, upgradeTargetValue(sourceItem, targetCard));
-  // Événement "Upgrade boosté": +10 % de chance (relatif).
-  return Math.min(0.99, clamp(UPGRADE_HOUSE_EDGE * sourceValue / targetValue, 0.01, UPGRADE_MAX_CHANCE) + eventUpgradeBonus());
+  return clamp(UPGRADE_HOUSE_EDGE * sourceValue / targetValue, 0.01, UPGRADE_MAX_CHANCE);
+}
+
+// Événement "Upgrade boosté": +5 points de chance, affichés en orange dans la roue.
+function upgradeChance(sourceItem, targetCard) {
+  return Math.min(0.99, upgradeBaseChance(sourceItem, targetCard) + eventUpgradeBonus());
+}
+
+// "40 % + 5 %" quand l'événement Upgrade est actif.
+function upgradeChanceHtml(base, total) {
+  const bonus = Math.max(0, total - base);
+  return bonus > 0.0001 ? `${formatPercent(base)}<small class="upg-bonus">+${formatPercent(bonus)}</small>` : formatPercent(total);
+}
+
+// Les cartes mutées s'upgradent entre elles: même mutation obligatoire, et la cible garde cette mutation.
+function sameUpgradeMutation(a, b) {
+  return (a?.mutation || "") === (b?.mutation || "");
 }
 
 function formatPercent(value) {
@@ -3229,8 +3250,10 @@ function tradeWireCardId(item) {
 function showUpgradeOverlay(sourceItem, target, success, chance) {
   if (!ui.upgradeOverlay || !ui.upgradeOverlayStage) return;
   const source = sourceItem?.card || sourceItem;
-  const keptPsa = psaLabel(sourceItem);
+  const mutation = mutationById(sourceItem?.mutation);
+  const keptPsa = `${psaLabel(sourceItem)}${mutation ? ` ${mutation.label}` : ""}`;
   const extra = (sourceItem?.upgradeItems?.length || 1) - 1;
+  const baseChance = Math.min(chance, upgradeBaseChance(sourceItem, target));
   const arc = chance * 360;
   // La roue s'arrete dans la zone verte si c'est reussi, dans la zone sombre sinon (marge pour ne pas tomber pile sur le bord).
   const margin = Math.min(6, arc * 0.15, (360 - arc) * 0.15);
@@ -3240,7 +3263,7 @@ function showUpgradeOverlay(sourceItem, target, success, chance) {
   ui.upgradeOverlay.classList.remove("hidden", "is-success", "is-fail");
   ui.upgradeOverlay.classList.add(success ? "is-success" : "is-fail");
   ui.upgradeOverlayStage.innerHTML = `
-    <div class="upg-cine ${success ? "is-success" : "is-fail"}" style="--p:${chance.toFixed(4)};--end:${(1440 + end).toFixed(1)}deg">
+    <div class="upg-cine ${success ? "is-success" : "is-fail"}" style="--p:${chance.toFixed(4)};--b:${(chance - baseChance).toFixed(4)};--end:${(1440 + end).toFixed(1)}deg">
       <div class="upg-cine-cards">
         <article class="upg-cine-card is-source">
           <div class="upg-cine-thumb ${psaVisualClass(sourceItem)}">${thumbImageTag(source)}${extra ? `<em class="upg-more">+${extra}</em>` : ""}</div>
@@ -3250,7 +3273,7 @@ function showUpgradeOverlay(sourceItem, target, success, chance) {
         <div class="upg-cine-ring">
           <div class="upg-cine-needle"><i></i></div>
           <div class="upg-cine-center">
-            <b>${formatPercent(chance)}</b>
+            <b>${upgradeChanceHtml(baseChance, chance)}</b>
             <span>de chance</span>
           </div>
         </div>
@@ -3296,7 +3319,7 @@ function runUpgrade() {
   renderUpgrade();
   // On retire les cartes tout de suite et on sauvegarde: recharger pendant l'animation ne les duplique plus.
   items.forEach((item) => removeItemsByUid(state.binder.get(item.card.id), new Set([item.uid])));
-  if (success) addToBinder({ card: target, psa: sourceItem.psa, finish: sourceItem.finish });
+  if (success) addToBinder({ card: target, psa: sourceItem.psa, finish: sourceItem.finish, ...(sourceItem.mutation ? { mutation: sourceItem.mutation } : {}) });
   state.upgradeSourceUids = [];
   flushSave();
   // Les minuteurs demarrent apres le premier affichage de l'animation: le rendu ci-dessus peut
@@ -10135,10 +10158,10 @@ function tickMutations() {
   });
 }
 
-/* ----- Événements aléatoires (toutes les 15 min, les mêmes pour tout le monde) -----
-   Une fenêtre de 15 min commence à chaque multiple de 15 min (heure serveur du loto). L'événement démarre au début
+/* ----- Événements aléatoires (toutes les 10 min, les mêmes pour tout le monde) -----
+   Une fenêtre de 10 min commence à chaque multiple de 10 min (heure serveur du loto). L'événement démarre au début
    de la fenêtre. Le type est tiré par cycles de 5 (chaque événement passe une fois par cycle, jamais deux fois de suite). */
-const EVENT_PERIOD_MS = 15 * 60 * 1000;
+const EVENT_PERIOD_MS = 10 * 60 * 1000;
 const GAME_EVENTS = [
   { id: "xp", icon: "⭐", label: "Double XP", short: "XP x2", ms: 2 * 60 * 1000, color: "#ffd84d", desc: "Toute l'XP gagnée (boosters, casino, combats) est doublée." },
   { id: "income", icon: "💰", label: "Double revenus", short: "Revenus x2", ms: 2 * 60 * 1000, color: "#46dc8c", desc: "Les incubateurs produisent deux fois plus vite." },
@@ -10292,7 +10315,7 @@ function renderEvents() {
     <section class="dg-hero">
       <span class="px-kicker">Événements</span>
       <h2>Événements aléatoires</h2>
-      <p>Toutes les 15 min, un événement tiré au hasard se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
+      <p>Toutes les 10 min, un événement tiré au hasard se lance pour tout le monde en même temps (aux mêmes heures pour tous les joueurs). Il dure 2 ou 5 min selon le type. Une bannière défile en bas de l'écran au lancement, et l'onglet affiche le compte à rebours en direct. Les bonus de mutation et d'expédition comptent même si tu n'es pas connecté.</p>
     </section>
     ${live}
     <section class="ev-block">
@@ -13269,6 +13292,10 @@ ui.upgradeSourceGrid?.addEventListener("click", (event) => {
   const list = state.upgradeSourceUids;
   if (list.includes(uid)) {
     if (list.length > 1) state.upgradeSourceUids = list.filter((value) => value !== uid);
+  } else if (list.length && !sameUpgradeMutation(findInventoryItem(list[0]), findInventoryItem(uid))) {
+    // Pas de mélange de mutations (ni muté + normal): on repart sur une nouvelle sélection avec cette carte.
+    state.upgradeSourceUids = [uid];
+    showToast(`<strong>Même mutation obligatoire</strong><span>Les cartes misées ensemble doivent avoir la même mutation (ou aucune).</span>`);
   } else if (list.length >= UPGRADE_MAX_SOURCES) {
     showToast(`<strong>Maximum ${UPGRADE_MAX_SOURCES} cartes</strong><span>Retire une carte avant d'en ajouter une autre.</span>`);
     return;
