@@ -3068,7 +3068,7 @@ function renderUpgrade() {
           <span>de réussite</span>
         </div>
       </div>
-      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${keptLabel} (le PSA${mutation ? ` et la mutation` : ""} de ta meilleure carte). Les cartes mutées se misent entre elles, toutes mutations mélangées (max ${UPGRADE_MAX_SOURCES}), jamais avec des cartes normales.${chance > baseChance ? " Événement Upgrade : +5 % en orange." : ""}</p>
+      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${keptLabel} (le PSA${mutation ? ` et la mutation` : ""} de ta meilleure carte). Une mutation se mise seulement avec la même mutation (des Gold avec des Gold donnent une Gold), jamais avec des cartes normales.${chance > baseChance ? " Événement Upgrade : +5 % en orange." : ""}</p>
     ` : `<p class="empty">Sélectionne une carte de ta collection.</p>`;
   }
   if (ui.upgradeButton) {
@@ -3193,9 +3193,8 @@ function upgradeChanceHtml(base, total) {
 }
 
 // Les cartes mutées s'upgradent entre elles: même mutation obligatoire, et la cible garde cette mutation.
-// Les cartes mutees se misent entre elles (mutations melangeables), jamais avec des cartes normales.
 function sameUpgradeMutation(a, b) {
-  return Boolean(mutationById(a?.mutation)) === Boolean(mutationById(b?.mutation));
+  return (a?.mutation || "") === (b?.mutation || "");
 }
 
 function formatPercent(value) {
@@ -13316,7 +13315,7 @@ ui.upgradeSourceGrid?.addEventListener("click", (event) => {
   } else if (list.length && !sameUpgradeMutation(findInventoryItem(list[0]), findInventoryItem(uid))) {
     // Pas de mélange de mutations (ni muté + normal): on repart sur une nouvelle sélection avec cette carte.
     state.upgradeSourceUids = [uid];
-    showToast(`<strong>Pas de mélange</strong><span>Les cartes mutées se misent entre elles, jamais avec des cartes normales.</span>`);
+    showToast(`<strong>Pas de mélange</strong><span>Une mutation se mise seulement avec la même mutation (Gold avec Gold), jamais avec des cartes normales.</span>`);
   } else if (list.length >= UPGRADE_MAX_SOURCES) {
     showToast(`<strong>Maximum ${UPGRADE_MAX_SOURCES} cartes</strong><span>Retire une carte avant d'en ajouter une autre.</span>`);
     return;
