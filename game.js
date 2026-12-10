@@ -11598,6 +11598,11 @@ async function uploadAccountSave({ force = false } = {}) {
     if (error.status === 409 && error.restored) return downloadAccountSave();
     if (error.status === 409) return promptAccountConflict();
     setAccountStatus("error", error.message);
+    // Serveur qui freine (trop d'envois / anti-triche): on ne martele pas, on reessaie seul dans ~1 min.
+    if (error.status === 429) {
+      window.clearTimeout(state.accountSaveTimer);
+      state.accountSaveTimer = window.setTimeout(() => uploadAccountSave().catch(() => {}), 65000);
+    }
     throw error;
   } finally {
     state.accountUploading = false;
