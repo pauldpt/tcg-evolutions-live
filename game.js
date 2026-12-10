@@ -8990,7 +8990,10 @@ const LOTO_MUTATION_FROM_ROUND = 9982440;
 const LOTO_MUTATION_CHANCE = 0.4;
 // v101: manches toutes les 3 min (numeros >= 10,9 M) -> 33 % de mutation, mutation 100 % au hasard (uniforme).
 const LOTO_UNIFORM_FROM_ROUND = 10_900_000;
+// v141: a partir de cette manche, le lot a toujours une mutation (100 % au hasard parmi les mutations).
+const LOTO_ALWAYS_MUTATION_FROM_ROUND = 10_982_888;
 function lotoRollMutation(rng, round) {
+  if (round >= LOTO_ALWAYS_MUTATION_FROM_ROUND) return MUTATIONS[Math.floor(rng() * MUTATIONS.length)].id;
   if (round >= LOTO_UNIFORM_FROM_ROUND) {
     if (rng() >= 0.33) return undefined;
     return MUTATIONS[Math.floor(rng() * MUTATIONS.length)].id;
@@ -9008,7 +9011,7 @@ let lotoAllCards = null;
 function lotoPrize(seed, round = Infinity) {
   if (!seed || !state.data) return null;
   if (round < LOTO_RANDOM_FROM_ROUND) return lotoPrizeFromBooster(seed);
-  const key = `r:${seed}:${round >= LOTO_UNIFORM_FROM_ROUND ? 1 : 0}`;
+  const key = `r:${seed}:${round >= LOTO_ALWAYS_MUTATION_FROM_ROUND ? 2 : round >= LOTO_UNIFORM_FROM_ROUND ? 1 : 0}`;
   if (loto.prizes.has(key)) return loto.prizes.get(key);
   if (!lotoAllCards || lotoAllCards.data !== state.data) {
     const seen = new Map();
