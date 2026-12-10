@@ -3074,7 +3074,7 @@ function renderUpgrade() {
           <span>de réussite</span>
         </div>
       </div>
-      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${keptLabel} (le PSA de ta meilleure carte${mutation ? `, et la même mutation` : ""}). Les cartes mutées se misent entre elles : même mutation obligatoire (max ${UPGRADE_MAX_SOURCES}), jamais mélangées avec d'autres.${chance > baseChance ? " Événement Upgrade : +5 % en orange." : ""}</p>
+      <p class="upg-note">${extraCount ? `Clique plusieurs cartes à gauche pour les miser ensemble (max ${UPGRADE_MAX_SOURCES}). Si ça rate, elles sont toutes perdues.` : "Astuce : clique plusieurs cartes à gauche pour les miser ensemble et viser plus haut. Si ça rate, ta carte est perdue."} Si ça passe, tu gagnes la cible en ${keptLabel} (le PSA${mutation ? ` et la mutation` : ""} de ta meilleure carte). Les cartes mutées se misent entre elles, toutes mutations mélangées (max ${UPGRADE_MAX_SOURCES}), jamais avec des cartes normales.${chance > baseChance ? " Événement Upgrade : +5 % en orange." : ""}</p>
     ` : `<p class="empty">Sélectionne une carte de ta collection.</p>`;
   }
   if (ui.upgradeButton) {
@@ -3199,8 +3199,9 @@ function upgradeChanceHtml(base, total) {
 }
 
 // Les cartes mutées s'upgradent entre elles: même mutation obligatoire, et la cible garde cette mutation.
+// Les cartes mutees se misent entre elles (mutations melangeables), jamais avec des cartes normales.
 function sameUpgradeMutation(a, b) {
-  return (a?.mutation || "") === (b?.mutation || "");
+  return Boolean(mutationById(a?.mutation)) === Boolean(mutationById(b?.mutation));
 }
 
 function formatPercent(value) {
@@ -12095,15 +12096,15 @@ const AH_DURATIONS = [
 ];
 const AH_DEPOSIT_RATE = 0.015;
 const AH_BID_STEP = 0.05;
-const AH_PRICE_MIN_RATE = 0.5;
-const AH_PRICE_MAX_RATE = 2;
+// Prix libre a l'HDV: plus de fourchette 50-200 % autour de la cote.
+const AH_PRICE_MAX = 1e9;
 
 function ahPriceBounds(item) {
   const ref = Math.round(itemFinalValue(item) * 100) / 100;
   return {
     ref,
-    lo: Math.max(0.01, Math.round(ref * AH_PRICE_MIN_RATE * 100) / 100),
-    hi: Math.max(0.01, Math.round(ref * AH_PRICE_MAX_RATE * 100) / 100)
+    lo: 0.01,
+    hi: AH_PRICE_MAX
   };
 }
 let ahApiBase = AH_API;
@@ -12322,8 +12323,7 @@ async function ahPost(uid) {
   const deposit = ahDeposit(item, hours);
   const bounds = ahPriceBounds(item);
   if (!(startBid >= 0.01)) return setAhMessage("Mise à prix invalide.");
-  if (startBid < bounds.lo || startBid > bounds.hi) return setAhMessage(`La mise à prix doit être entre ${creditMoney(bounds.lo)} et ${creditMoney(bounds.hi)} (50 à 200 % de la cote).`);
-  if (buyout && buyout > bounds.hi) return setAhMessage(`L'achat immédiat ne peut pas dépasser ${creditMoney(bounds.hi)} (200 % de la cote).`);
+  if (startBid > bounds.hi || buyout > bounds.hi) return setAhMessage("Prix trop élevé.");
   if (buyout && buyout < startBid) return setAhMessage("L'achat immédiat doit être au moins égal à la mise à prix.");
   if (state.coins < deposit) return setAhMessage(`Il faut ${creditMoney(deposit)} de dépôt.`);
   const nonce = randomId("n-");
@@ -12567,7 +12567,7 @@ function renderAhSell() {
             <label class="stake-control"><span>Mise à prix</span><input type="number" min="${bounds.lo.toFixed(2)}" max="${bounds.hi.toFixed(2)}" step="0.01" inputmode="decimal" data-ah-start value="${clampPrice(base * 0.8).toFixed(2)}" /><b>€</b></label>
             <label class="stake-control"><span>Achat immédiat</span><input type="number" min="0" max="${bounds.hi.toFixed(2)}" step="0.01" inputmode="decimal" data-ah-buyout value="${clampPrice(competitors.length ? competitors[0] - 0.01 : base).toFixed(2)}" /><b>€</b></label>
           </div>
-          <small class="ah-price-range">Prix autorisé : ${money(bounds.lo)} à ${money(bounds.hi)} (50 à 200 % de la cote)</small>
+          <small class="ah-price-range">Prix libre : mets le prix que tu veux.</small>
           <div class="market-quick-prices" role="group" aria-label="Durée">
             ${AH_DURATIONS.map((duration) => `<button type="button" class="ghost-button ${duration.hours === ah.sellHours ? "active" : ""}" data-ah-hours="${duration.hours}">${duration.label}</button>`).join("")}
           </div>
@@ -13322,7 +13322,7 @@ ui.upgradeSourceGrid?.addEventListener("click", (event) => {
   } else if (list.length && !sameUpgradeMutation(findInventoryItem(list[0]), findInventoryItem(uid))) {
     // Pas de mélange de mutations (ni muté + normal): on repart sur une nouvelle sélection avec cette carte.
     state.upgradeSourceUids = [uid];
-    showToast(`<strong>Même mutation obligatoire</strong><span>Les cartes misées ensemble doivent avoir la même mutation (ou aucune).</span>`);
+    showToast(`<strong>Pas de mélange</strong><span>Les cartes mutées se misent entre elles, jamais avec des cartes normales.</span>`);
   } else if (list.length >= UPGRADE_MAX_SOURCES) {
     showToast(`<strong>Maximum ${UPGRADE_MAX_SOURCES} cartes</strong><span>Retire une carte avant d'en ajouter une autre.</span>`);
     return;
