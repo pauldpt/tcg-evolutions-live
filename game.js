@@ -10348,11 +10348,21 @@ function formatEventHour(serverMs) {
 
 function announceGameEvent(ev) {
   const t = ev.type;
-  showToast(`<strong>${t.icon} ${t.label} !</strong><span>${t.desc} Pendant ${Math.round(t.ms / 60000)} min.</span>`, { kind: "income", duration: 6000 });
   document.querySelector(".event-marquee")?.remove();
   const bar = document.createElement("div");
   bar.className = "event-marquee";
   bar.style.setProperty("--ev-color", t.color);
+  // Téléphone: une simple pastille d'une ligne (pas de toast + bandeau qui mangent l'écran).
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    bar.classList.add("is-compact");
+    bar.innerHTML = `<span class="ev-chip-icon">${t.icon}</span><span class="ev-chip-text"><b>${t.label}</b> · ${Math.round(t.ms / 60000)} min</span><span class="ev-chip-go">Voir ›</span>`;
+    bar.addEventListener("click", () => { bar.remove(); switchView("events"); });
+    document.body.appendChild(bar);
+    window.setTimeout(() => bar.classList.add("leaving"), 7000);
+    window.setTimeout(() => bar.remove(), 7500);
+    return;
+  }
+  showToast(`<strong>${t.icon} ${t.label} !</strong><span>${t.desc} Pendant ${Math.round(t.ms / 60000)} min.</span>`, { kind: "income", duration: 6000 });
   const text = `${t.icon} ÉVÉNEMENT : ${t.label.toUpperCase()} pendant ${Math.round(t.ms / 60000)} min ! ${t.desc}`;
   bar.innerHTML = `<div class="event-marquee-track"><span>${text}</span>${`<span aria-hidden="true">${text}</span>`.repeat(3)}</div>`;
   bar.addEventListener("click", () => { bar.remove(); switchView("events"); });
@@ -13862,6 +13872,232 @@ ui.clearSession?.addEventListener("click", () => {
   renderAll();
 });
 
+// ---------------------------------------------------------------------------
+// Chat global flottant: bulle + panneau, sondage léger, petite notif "Répondre".
+// ---------------------------------------------------------------------------
+const CHAT_API = ACCOUNT_API.replace(/account$/, "chat");
+const CHAT_READ_KEY = "tcg-chat-read";
+const CHAT_MUTE_KEY = "tcg-chat-mute";
+
+function setupChat() {
+  const chat = { messages: [], ids: new Set(), open: false, loaded: false, timer: 0, busy: false, peekTimer: 0,
+    readAt: Number(localStorage.getItem(CHAT_READ_KEY)) || 0, muted: localStorage.getItem(CHAT_MUTE_KEY) === "1" };
+  const fab = Object.assign(document.createElement("button"), { type: "button", className: "chat-fab", id: "chatFab" });
+  fab.setAttribute("aria-label", "Ouvrir le chat");
+  fab.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor"/></svg><b class="chat-badge" hidden>0</b>`;
+  const panel = Object.assign(document.createElement("section"), { className: "chat-panel", id: "chatPanel" });
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "Chat");
+  panel.hidden = true;
+  panel.innerHTML = `
+    <header class="chat-head"><span class="chat-grip" aria-hidden="true"></span><strong>Chat</strong><small class="chat-online"></small>
+      <button type="button" class="chat-mute" title="Notifications du chat"></button>
+      <button type="button" class="chat-close" aria-label="Fermer le chat">✕</button></header>
+    <ol class="chat-list" aria-live="polite"></ol>
+    <form class="chat-form" autocomplete="off">
+      <input class="chat-input" name="text" maxlength="200" placeholder="Écris un message…" enterkeyhint="send" autocapitalize="sentences" />
+      <button type="submit" class="chat-send" aria-label="Envoyer">➤</button>
+    </form>
+    <button type="button" class="chat-login" hidden>Connecte-toi pour écrire</button>`;
+  const peek = Object.assign(document.createElement("div"), { className: "chat-peek", hidden: true });
+  document.body.append(fab, panel, peek);
+  const list = panel.querySelector(".chat-list");
+  const form = panel.querySelector(".chat-form");
+  const input = panel.querySelector(".chat-input");
+  const badge = fab.querySelector(".chat-badge");
+  const muteBtn = panel.querySelector(".chat-mute");
+  const loginBtn = panel.querySelector(".chat-login");
+
+  const myName = () => String(state.account?.name || "");
+  const timeOf = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const mentionsMe = (m) => myName() && m.text.toLowerCase().includes(`@${myName().toLowerCase()}`);
+
+  function renderMute() {
+    muteBtn.textContent = chat.muted ? "🔕" : "🔔";
+    muteBtn.setAttribute("aria-label", chat.muted ? "Activer les notifications du chat" : "Couper les notifications du chat");
+  }
+
+  function renderAuth() {
+    const logged = Boolean(state.account?.token);
+    form.hidden = !logged;
+    loginBtn.hidden = logged;
+  }
+
+  function renderBadge() {
+    const me = myName().toLowerCase();
+    const unread = chat.messages.filter((m) => m.t > chat.readAt && m.name.toLowerCase() !== me).length;
+    badge.hidden = unread === 0 || chat.open;
+    badge.textContent = unread > 9 ? "9+" : String(unread);
+    fab.classList.toggle("has-unread", unread > 0 && !chat.open);
+  }
+
+  function renderList() {
+    const me = myName().toLowerCase();
+    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+    list.innerHTML = chat.messages.length
+      ? chat.messages.map((m) => `<li class="${m.name.toLowerCase() === me ? "mine" : ""}${mentionsMe(m) ? " mention" : ""}">
+          <button type="button" class="chat-name" data-name="${escapeAttr(m.name)}">${escapeAttr(m.name)}</button><time>${timeOf(m.t)}</time>
+          <p>${escapeAttr(m.text)}</p></li>`).join("")
+      : `<li class="chat-empty">Personne n'a encore parlé. Lance la conversation !</li>`;
+    if (nearBottom || !chat.loaded) list.scrollTop = list.scrollHeight;
+  }
+
+  function markRead() {
+    const last = chat.messages.at(-1);
+    if (last && last.t > chat.readAt) {
+      chat.readAt = last.t;
+      try { localStorage.setItem(CHAT_READ_KEY, String(last.t)); } catch {}
+    }
+    renderBadge();
+  }
+
+  function showPeek(m) {
+    if (chat.muted || chat.open || document.body.classList.contains("is-opening")) return;
+    peek.innerHTML = `<button type="button" class="chat-peek-body"><b>${escapeAttr(m.name)}</b><span>${escapeAttr(m.text)}</span></button>
+      <button type="button" class="chat-peek-reply">Répondre</button><button type="button" class="chat-peek-x" aria-label="Masquer">✕</button>`;
+    peek.hidden = false;
+    peek.classList.remove("visible");
+    window.requestAnimationFrame(() => peek.classList.add("visible"));
+    peek.querySelector(".chat-peek-body").onclick = () => openChat();
+    peek.querySelector(".chat-peek-reply").onclick = () => openChat(`@${m.name} `);
+    peek.querySelector(".chat-peek-x").onclick = hidePeek;
+    window.clearTimeout(chat.peekTimer);
+    chat.peekTimer = window.setTimeout(hidePeek, mentionsMe(m) ? 9000 : 5500);
+  }
+
+  function hidePeek() {
+    window.clearTimeout(chat.peekTimer);
+    peek.classList.remove("visible");
+    window.setTimeout(() => { if (!peek.classList.contains("visible")) peek.hidden = true; }, 250);
+  }
+
+  function merge(messages) {
+    const fresh = [];
+    for (const m of messages || []) {
+      if (!m?.id || chat.ids.has(m.id)) continue;
+      chat.ids.add(m.id);
+      chat.messages.push(m);
+      fresh.push(m);
+    }
+    if (!fresh.length) return;
+    chat.messages.sort((a, b) => a.t - b.t);
+    if (chat.messages.length > 80) chat.messages.splice(0, chat.messages.length - 80);
+    const me = myName().toLowerCase();
+    const others = fresh.filter((m) => m.name.toLowerCase() !== me && m.t > chat.readAt);
+    if (chat.loaded && others.length) showPeek(others.at(-1));
+    renderList();
+    if (chat.open) markRead(); else renderBadge();
+  }
+
+  async function poll() {
+    window.clearTimeout(chat.timer);
+    if (!document.hidden) {
+      try {
+        const response = await fetch(`${CHAT_API}?action=list`, { cache: "no-store" });
+        if (response.ok) {
+          const data = await response.json();
+          merge(data.messages);
+          if (!chat.loaded) { chat.loaded = true; renderList(); renderBadge(); }
+        }
+      } catch {}
+    }
+    chat.timer = window.setTimeout(poll, document.hidden ? 60000 : chat.open ? 3500 : 9000);
+  }
+
+  function openChat(prefill) {
+    chat.open = true;
+    hidePeek();
+    renderAuth();
+    panel.hidden = false;
+    document.body.classList.add("chat-open");
+    window.requestAnimationFrame(() => panel.classList.add("visible"));
+    renderList();
+    list.scrollTop = list.scrollHeight;
+    markRead();
+    if (prefill != null && state.account?.token) {
+      input.value = prefill;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    } else if (!window.matchMedia("(hover: none)").matches && state.account?.token) {
+      input.focus();
+    }
+    poll();
+  }
+
+  function closeChat() {
+    chat.open = false;
+    input.blur();
+    panel.classList.remove("visible");
+    document.body.classList.remove("chat-open");
+    panel.style.removeProperty("--chat-kb");
+    window.setTimeout(() => { if (!chat.open) panel.hidden = true; }, 220);
+    renderBadge();
+  }
+
+  fab.addEventListener("click", () => (chat.open ? closeChat() : openChat()));
+  panel.querySelector(".chat-close").addEventListener("click", closeChat);
+  muteBtn.addEventListener("click", () => {
+    chat.muted = !chat.muted;
+    try { localStorage.setItem(CHAT_MUTE_KEY, chat.muted ? "1" : "0"); } catch {}
+    renderMute();
+  });
+  loginBtn.addEventListener("click", () => { closeChat(); openAccountModal("login"); });
+  list.addEventListener("click", (event) => {
+    const name = event.target.closest(".chat-name")?.dataset.name;
+    if (!name || !state.account?.token || name.toLowerCase() === myName().toLowerCase()) return;
+    input.value = `@${name} ${input.value.replace(/^@\S+\s*/, "")}`;
+    input.focus();
+  });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && chat.open) closeChat(); });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || chat.busy) return;
+    if (!state.account?.token) return renderAuth();
+    chat.busy = true;
+    form.classList.add("busy");
+    try {
+      const response = await fetch(`${CHAT_API}?action=send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.account.token}` },
+        body: JSON.stringify({ text })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `Erreur ${response.status}`);
+      input.value = "";
+      chat.readAt = Math.max(chat.readAt, data.message.t);
+      merge([data.message]);
+      list.scrollTop = list.scrollHeight;
+      markRead();
+    } catch (error) {
+      showToast(`<strong>Chat</strong><span>${escapeAttr(error.message || "Envoi impossible.")}</span>`, { kind: "warn", duration: 3000 });
+    } finally {
+      chat.busy = false;
+      form.classList.remove("busy");
+    }
+  });
+
+  // Clavier mobile: on remonte le panneau au-dessus du clavier (visualViewport).
+  const vv = window.visualViewport;
+  if (vv) {
+    const fit = () => {
+      if (!chat.open) return;
+      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      panel.style.setProperty("--chat-kb", `${Math.round(kb)}px`);
+      panel.classList.toggle("kb-open", kb > 80);
+      if (kb > 80) list.scrollTop = list.scrollHeight;
+    };
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+  }
+
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  renderMute();
+  renderAuth();
+  window.setTimeout(poll, 1500);
+}
+
 setupAhEvents();
 setupTilt();
 setupPerfMode();
@@ -13873,6 +14109,7 @@ setupFavorites();
 setupFlip();
 setupLoto();
 setupDuels();
+setupChat();
 
 init().catch((error) => {
   console.error(error);
