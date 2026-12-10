@@ -6,3 +6,4 @@ export_tcgdex_fr.py
 build_booster_app_data.py
 .vercel
 .env*
+.claude/

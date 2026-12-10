@@ -212,3 +212,131 @@ html body .view-panel.active { transform: none; animation-fill-mode: backwards !
 
 /* Table PSA: la barre de valeur des hautes notes (x5) depassait de sa case */
 html body .psa-bar { overflow: hidden !important; }
+
+/* =====================================================================
+   TELEPHONE v2 (m18): en-tete compact sur une ligne + barre d'onglets fixee en bas
+   ===================================================================== */
+@media (max-width: 760px) {
+  /* Le flou de l'en-tete rendait la barre du bas "fixed" relative a l'en-tete: on le retire. */
+  html body .sidebar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: linear-gradient(170deg, rgba(26, 44, 210, .97), rgba(10, 16, 110, .97)) !important;
+    grid-template-columns: auto minmax(0, 1fr) auto auto !important;
+    grid-template-rows: auto !important;
+    gap: 6px !important;
+    padding: calc(6px + env(safe-area-inset-top)) 8px 6px !important;
+    border-radius: 0 0 18px 18px !important;
+    min-height: 0 !important;
+  }
+  html body .brand-mark, html body .brand-mark img { width: 34px !important; height: 34px !important; }
+  html body .profile-strip { padding: 4px 8px !important; gap: 7px !important; border-radius: 14px !important; min-height: 0 !important; }
+  html body .profile-strip .avatar { width: 30px !important; height: 30px !important; font-size: 13px !important; }
+  html body .profile-strip strong { font-size: 12px !important; line-height: 1.15 !important; white-space: nowrap !important; display: block; }
+  html body .profile-strip span { font-size: 10.5px !important; line-height: 1.2 !important; }
+  html body #accountButton, html body #perfButton { width: 38px !important; height: 38px !important; border-radius: 12px !important; }
+
+  /* Barre du bas: Booster, Inventaire, Incubateurs, Combat + "Plus" */
+  html body .sidebar .app-tabs {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    z-index: 900 !important;
+    display: flex !important;
+    gap: 2px !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    padding: 6px 64px calc(6px + env(safe-area-inset-bottom)) 6px !important;
+    border-radius: 18px 18px 0 0 !important;
+    border: 0 !important;
+    border-top: 1px solid rgba(255, 255, 255, .14) !important;
+    background: linear-gradient(180deg, rgba(24, 36, 190, .98), rgba(10, 14, 100, .98)) !important;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, .3) !important;
+    scroll-snap-type: none !important;
+  }
+  html body .sidebar .app-tabs .tab-button { display: none !important; }
+  html body .sidebar .app-tabs .tab-button:is([data-view="opener"], [data-view="inventory"], [data-view="sleeve"], [data-view="flip"]):not([hidden]) {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+    align-items: center !important;
+    min-height: 44px !important;
+    padding: 6px 2px !important;
+    font-size: 11.5px !important;
+    letter-spacing: -.01em;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    border-radius: 12px !important;
+  }
+  html body .nav-menu-button {
+    position: fixed !important;
+    right: 6px !important;
+    bottom: calc(6px + env(safe-area-inset-bottom)) !important;
+    z-index: 901 !important;
+    width: 54px !important;
+    height: 44px !important;
+    border-radius: 12px !important;
+    flex-direction: column;
+    gap: 1px;
+  }
+  html body .nav-menu-button::after { content: "Plus"; font-size: 10px; font-weight: 800; line-height: 1; }
+  html body .nav-menu-button svg { width: 18px; height: 18px; }
+  /* Onglet actif hors barre: le bouton "Plus" s'allume */
+  html body .sidebar:has(.tab-button.active:not([data-view="opener"]):not([data-view="inventory"]):not([data-view="sleeve"]):not([data-view="flip"])) .nav-menu-button {
+    background: #fff !important;
+    color: #1b1a63 !important;
+  }
+  html body .sidebar:has(.app-tabs .tab-button.has-news:not([data-view="opener"]):not([data-view="inventory"]):not([data-view="sleeve"]):not([data-view="flip"])) .nav-menu-button::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff4f8b;
+  }
+
+  /* Place pour la barre du bas */
+  html body .app-shell { padding-bottom: calc(68px + env(safe-area-inset-bottom)) !important; }
+
+  /* Contenu: moins de marges perdues */
+  html body .view-panel { padding-inline: 8px !important; }
+  html body .view-panel > section, html body .view-panel > .panel { border-radius: 18px !important; }
+
+  /* Upgrade: plus de liste qui defile dans la page, c'est la page qui defile */
+  html body .upgrade-grid { max-height: none !important; overflow: visible !important; }
+
+  /* Fenetre "Mode d'affichage": centree, entierement visible */
+  html body #perfModal { padding: 12px !important; display: grid; place-items: center; }
+  html body #perfModal .modal-card, html body #perfModal > div { width: min(100%, 420px) !important; max-width: 100% !important; margin: 0 auto !important; left: auto !important; right: auto !important; transform: none !important; }
+
+  /* Notifications au-dessus de la barre du bas */
+  html body .toast, html body .toast-stack, html body #toast { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+
+  /* Booster: roue et paquet plus petits => boutons "Ouvrir" visibles sans descendre autant */
+  html body .arena-header { padding: 12px 14px !important; gap: 8px !important; }
+  html body .arena-header h2 { font-size: 21px !important; }
+  html body .booster-ring { min-height: 300px !important; }
+  html body .ring-stage { inset: 46px 0 58px !important; }
+  html body .ring-pack { scale: .82; }
+  html body .pack-zone .pack-card { width: min(44vw, 175px) !important; }
+  html body .booster-stage { padding: 10px !important; }
+
+  /* En-tete collant: .app-shell avait overflow:auto, ce qui cassait le "sticky" (l'en-tete partait avec la page) */
+  html body .app-shell { overflow: visible !important; }
+  /* Bandeau d'evenement juste au-dessus de la barre d'onglets (il la recouvrait) */
+  html body .event-marquee { bottom: calc(57px + env(safe-area-inset-bottom)) !important; }
+  html body .profile-strip strong #playerLevel { display: inline !important; font-size: inherit !important; }
+  /* scrollIntoView ne cache plus le haut d'un bloc sous l'en-tete ni le bas sous la barre d'onglets */
+  html { scroll-padding-top: 76px; scroll-padding-bottom: 72px; }
+  /* pendant l'ouverture d'un booster le bandeau ne masque pas le bas de l'ecran */
+  html body.is-opening .event-marquee { display: none !important; }
+  /* la croix de la fiche carte reste visible quand on fait defiler la fiche */
+  html body #cardModal #closeModal { position: sticky !important; top: 0 !important; right: auto !important; grid-area: 1 / 1 !important; justify-self: end; align-self: start; z-index: 20; }
+  html body #cardModal #modalContent { grid-area: 1 / 1 !important; }
+}

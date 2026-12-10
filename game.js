@@ -1239,6 +1239,9 @@ function setupPerfMode() {
     applyPerfMode(button.dataset.perf);
     modal.classList.add("hidden");
   }));
+  modal?.addEventListener("click", (event) => {
+    if (event.target === modal) modal.classList.add("hidden");
+  });
   renderPerfChip();
   if (!readPerfChoice()) openPerfModal(true);
 }
@@ -12735,7 +12738,7 @@ function setupMobileMenu() {
   document.body.appendChild(sheet);
   const close = () => sheet.classList.add("hidden");
   button.addEventListener("click", () => {
-    const tabs = [...nav.querySelectorAll(".tab-button")].filter((tab) => !tab.hidden && getComputedStyle(tab).display !== "none");
+    const tabs = [...nav.querySelectorAll(".tab-button")].filter((tab) => !tab.hidden);
     sheet.innerHTML = `<div class="nav-sheet-card">
       <header><strong>Onglets</strong><button type="button" class="nav-sheet-close" aria-label="Fermer">✕</button></header>
       <div class="nav-sheet-grid">${tabs.map((tab) => `<button type="button" data-goto-view="${tab.dataset.view}" class="${tab.classList.contains("active") ? "active" : ""} ${tab.classList.contains("has-news") ? "has-news" : ""}">${escapeAttr(tab.textContent.trim())}</button>`).join("")}</div>
