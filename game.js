@@ -9340,7 +9340,7 @@ function setupFlip() {
 }
 
 /* ---------- Duel de boosters (remplace le coinflip) ---------- */
-const DUEL_MAX_PACKS = 10;
+const DUEL_MAX_PACKS = 50;
 const duelUi = { creating: false, packs: new Map(), query: "", overlay: null, busy: false };
 
 function duelSeededRandom(seed) {
@@ -9604,7 +9604,7 @@ function openDuelOverlay(duel, result) {
     </div>`;
   document.body.appendChild(root);
   const count = Math.max(result.a.items.length, result.b.items.length);
-  const step = Math.max(90, Math.min(420, 16000 / Math.max(1, count)));
+  const step = Math.max(25, Math.min(420, 16000 / Math.max(1, count)));
   const totals = { a: 0, b: 0 };
   let index = 0;
   const overlay = { root, duel, result, timer: 0, finished: false };
