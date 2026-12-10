@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" class="neo">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TCG Evolutions</title>
-    <meta name="theme-color" content="#0a14c8" />
+    <meta name="theme-color" content="#0b0c0e" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="noel.css?v=noel-35" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
     <link rel="stylesheet" href="mobile.css?v=m21" />
+    <link rel="stylesheet" href="neo.css?v=neo-1" />
   </head>
   <body>
     <main class="app-shell">
@@ -37,24 +38,39 @@
         <button id="saveButton" class="perf-chip save-chip" type="button" title="Sauvegarder la partie maintenant"></button>
 
         <nav class="app-tabs" aria-label="Navigation">
-          <button class="tab-button active" type="button" data-view="opener">Booster</button>
-          <button class="tab-button" type="button" data-view="inventory">Inventaire</button>
-          <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
-          <button class="tab-button" type="button" data-view="mutation" hidden>Mutations</button>
-          <button class="tab-button loto-tab-button" type="button" data-view="loto">Loto</button>
-          <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
-          <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
-          <button class="tab-button" type="button" data-view="dungeon" hidden>Expéditions</button>
-          <button class="tab-button events-tab-button" type="button" data-view="events">Événements</button>
-          <button class="tab-button" type="button" data-view="rarityLab">PSA</button>
-          <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
-          <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
-          <button class="tab-button" type="button" data-view="collection">Cartes</button>
-          <button class="tab-button top-tab-button" type="button" data-view="top">Meilleures cartes</button>
-          <button class="tab-button prestige-tab-button" type="button" data-view="prestige">Prestige</button>
-          <button class="tab-button" type="button" data-view="achievements">Succès</button>
-          <button class="tab-button" type="button" data-view="leaderboard">Classement</button>
-          <button class="tab-button" type="button" data-view="profile">Profil</button>
+          <div class="nav-group" data-pole="play" data-index="01" data-label="Jouer">
+            <span class="nav-group-label"><i>01</i>Jouer</span>
+            <button class="tab-button active" type="button" data-view="opener">Booster</button>
+            <button class="tab-button loto-tab-button" type="button" data-view="loto">Loto</button>
+            <button class="tab-button flip-tab-button" type="button" data-view="flip">Combat</button>
+            <button class="tab-button casino-tab-button" type="button" data-view="casino">Casino</button>
+            <button class="tab-button events-tab-button" type="button" data-view="events">Événements</button>
+            <button class="tab-button" type="button" data-view="dungeon" hidden>Expéditions</button>
+          </div>
+          <div class="nav-group" data-pole="collect" data-index="02" data-label="Collection">
+            <span class="nav-group-label"><i>02</i>Collection</span>
+            <button class="tab-button" type="button" data-view="inventory">Inventaire</button>
+            <button class="tab-button" type="button" data-view="collection">Cartes</button>
+            <button class="tab-button top-tab-button" type="button" data-view="top">Meilleures cartes</button>
+          </div>
+          <div class="nav-group" data-pole="lab" data-index="03" data-label="Atelier">
+            <span class="nav-group-label"><i>03</i>Atelier</span>
+            <button class="tab-button" type="button" data-view="upgrade">Upgrade</button>
+            <button class="tab-button" type="button" data-view="sleeve">Incubateurs</button>
+            <button class="tab-button" type="button" data-view="rarityLab">PSA</button>
+            <button class="tab-button" type="button" data-view="mutation" hidden>Mutations</button>
+          </div>
+          <div class="nav-group" data-pole="market" data-index="04" data-label="Marché">
+            <span class="nav-group-label"><i>04</i>Marché</span>
+            <button class="tab-button market-tab-button" type="button" data-view="market">Hôtel des ventes</button>
+          </div>
+          <div class="nav-group" data-pole="me" data-index="05" data-label="Profil">
+            <span class="nav-group-label"><i>05</i>Profil</span>
+            <button class="tab-button" type="button" data-view="leaderboard">Classement</button>
+            <button class="tab-button" type="button" data-view="achievements">Succès</button>
+            <button class="tab-button prestige-tab-button" type="button" data-view="prestige">Prestige</button>
+            <button class="tab-button" type="button" data-view="profile">Profil</button>
+          </div>
         </nav>
       </aside>
 
@@ -84,7 +100,7 @@
           <section id="boosterRing" class="booster-ring" tabindex="0" aria-label="Choix du booster">
             <canvas class="ring-grid" aria-hidden="true"></canvas>
             <div class="ring-head">
-              <span class="ring-kicker">🎄 Noël</span>
+              <span class="ring-kicker">Sélection</span>
               <strong>Boosters</strong>
             </div>
             <div class="ring-stage"></div>

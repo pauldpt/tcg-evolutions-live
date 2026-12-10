@@ -13076,6 +13076,7 @@ function setupBoosterRingInput(root) {
 
 /* ----- Neige (decoration de Noel) ----- */
 function setupSnow() {
+  if (document.documentElement.classList.contains("neo")) return; // theme Neo: pas de neige
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   const canvas = document.createElement("canvas");
   canvas.className = "snow-canvas";
@@ -13174,7 +13175,56 @@ function setupMobileMenu() {
     if (event.key === "Escape") close();
   });
 }
-setupMobileMenu();
+// Navigation par poles (theme Neo): la barre laterale regroupe les onglets en 5 poles;
+// sur telephone une barre du bas montre les 5 poles et le haut n'affiche que les onglets du pole courant.
+function setupPoleNav() {
+  const nav = document.querySelector(".app-tabs");
+  const groups = nav ? [...nav.querySelectorAll(".nav-group")] : [];
+  if (!groups.length || document.querySelector(".pole-bar")) return false;
+  const icons = {
+    play: '<path d="M5 4h14v16H5z"/><path d="M9 9l6 3-6 3z" fill="currentColor"/>',
+    collect: '<path d="M4 6h10v14H4z"/><path d="M8 3h12v14"/>',
+    lab: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/>',
+    market: '<path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/>',
+    me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  };
+  const bar = document.createElement("nav");
+  bar.className = "pole-bar";
+  bar.setAttribute("aria-label", "Sections");
+  bar.innerHTML = groups.map((group) => `<button type="button" data-pole="${group.dataset.pole}">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${icons[group.dataset.pole] || ""}</svg>
+      <span>${escapeAttr(group.dataset.label || "")}</span><i>${escapeAttr(group.dataset.index || "")}</i>
+    </button>`).join("");
+  document.body.appendChild(bar);
+  const lastView = {};
+  const visibleTabs = (group) => [...group.querySelectorAll(".tab-button")].filter((tab) => !tab.hidden);
+  bar.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-pole]");
+    const group = button && groups.find((item) => item.dataset.pole === button.dataset.pole);
+    if (!group) return;
+    const tabs = visibleTabs(group);
+    const target = tabs.find((tab) => tab.dataset.view === lastView[group.dataset.pole]) || tabs[0];
+    if (!target) return;
+    switchView(target.dataset.view);
+    window.scrollTo({ top: 0 });
+  });
+  const sync = () => {
+    const active = nav.querySelector(".tab-button.active");
+    const current = active?.closest(".nav-group");
+    if (current) lastView[current.dataset.pole] = active.dataset.view;
+    groups.forEach((group) => {
+      group.classList.toggle("is-current", group === current);
+      group.classList.toggle("is-solo", visibleTabs(group).length < 2);
+      const button = bar.querySelector(`[data-pole="${group.dataset.pole}"]`);
+      button?.classList.toggle("active", group === current);
+      button?.classList.toggle("has-news", !!group.querySelector(".tab-button.has-news:not([hidden]):not(.active), .tab-button.is-event-live:not([hidden]):not(.active)"));
+    });
+  };
+  new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+  sync();
+  return true;
+}
+if (!setupPoleNav()) setupMobileMenu();
 document.querySelectorAll("[data-view-back]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.viewBack)));
 
 ui.collectionList?.addEventListener("click", (event) => {
