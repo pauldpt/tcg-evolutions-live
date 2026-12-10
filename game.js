@@ -1187,6 +1187,7 @@ async function init() {
   preloadInitialAssets();
   preloadRemainingAssets();
   registerServiceWorker();
+  setupInstallPrompt();
   initAccount();
   runWhenIdle(() => refreshAh({ mine: true, browse: activeView() === "market" }), 1500);
   runWhenIdle(() => refreshFlip(), 2500);
@@ -1581,6 +1582,51 @@ function preloadRemainingAssets() {
   runWhenIdle(() => {
     preloadImages(globalCardsForPreload().slice(0, 300).map((card) => cardImage(card, THUMB_IMAGE_SIZE)).filter(Boolean), null, 1, 160);
   }, 30000);
+}
+
+// Installation en appli (PWA) : bouton "Installer" sur Android/Chrome, mini-guide sur iPhone (Safari).
+// Proposé une fois par semaine maximum, uniquement sur téléphone et hors mode appli.
+function setupInstallPrompt() {
+  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (standalone) return;
+  const KEY = "tcg-evolutions-install-later";
+  const snoozed = () => {
+    try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 7 * 86400000; } catch { return false; }
+  };
+  const isPhone = window.matchMedia?.("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent) && !/CriOS|FxiOS/i.test(navigator.userAgent);
+  let deferred = null;
+  const show = (ios) => {
+    if (snoozed() || !isPhone || document.querySelector(".install-banner")) return;
+    const bar = document.createElement("div");
+    bar.className = "install-banner";
+    bar.setAttribute("role", "dialog");
+    bar.setAttribute("aria-label", "Installer l'appli");
+    bar.innerHTML = `<img src="icons/icon-192.png" alt="" width="40" height="40" />
+      <div><strong>Installe TCG Evolutions</strong><span>${ios ? "Touche <b>Partager</b> puis <b>Sur l'écran d'accueil</b>." : "Plein écran, plus rapide, comme une vraie appli."}</span></div>
+      ${ios ? "" : '<button type="button" data-install-go>Installer</button>'}
+      <button type="button" data-install-later aria-label="Plus tard">✕</button>`;
+    document.body.appendChild(bar);
+    bar.addEventListener("click", async (event) => {
+      if (event.target.closest("[data-install-later]")) {
+        try { localStorage.setItem(KEY, String(Date.now())); } catch {}
+        bar.remove();
+      } else if (event.target.closest("[data-install-go]") && deferred) {
+        deferred.prompt();
+        const choice = await deferred.userChoice.catch(() => null);
+        deferred = null;
+        if (choice?.outcome !== "accepted") try { localStorage.setItem(KEY, String(Date.now())); } catch {}
+        bar.remove();
+      }
+    });
+  };
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferred = event;
+    window.setTimeout(() => show(false), 4000);
+  });
+  window.addEventListener("appinstalled", () => document.querySelector(".install-banner")?.remove());
+  if (isIos) window.setTimeout(() => show(true), 8000);
 }
 
 function registerServiceWorker() {
@@ -3061,7 +3107,7 @@ function renderUpgrade() {
           <strong>${extraCount ? `${sourceItem.card.name} + ${extraCount}` : sourceItem.card.name}</strong>
           <small>${extraCount ? "Total" : psaLabel(sourceItem)} • ${money(upgradeSourceValue(sourceItem), sourceItem.card.currency)}</small>
         </article>
-        <div class="upg-arrow"><b>${selectedTarget ? `x${(upgradeTargetValue(sourceItem, selectedTarget) / Math.max(0.01, upgradeSourceValue(sourceItem))).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}` : "?"}</b>${icon("chart")}</div>
+        <div class="upg-arrow"><i aria-hidden="true"></i><b>${selectedTarget ? `×${(upgradeTargetValue(sourceItem, selectedTarget) / Math.max(0.01, upgradeSourceValue(sourceItem))).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}` : "—"}</b><i aria-hidden="true"></i></div>
         <article class="upg-slot is-target ${selectedTarget ? "" : "is-empty"}">
           <span class="upg-tag">Tu peux gagner</span>
           <div class="upg-thumb">${selectedTarget ? thumbImageTag(selectedTarget) : ""}</div>
@@ -5698,7 +5744,7 @@ function sleeveItem(slot) {
   const items = sortedInventoryItems(entry);
   const item = slot?.itemUid
     ? items.find((ownedItem) => ownedItem.uid === slot.itemUid)
-    : items.find((ownedItem) => !busyOutsideSleeves().has(ownedItem.uid)) || null;
+    : items.find((ownedItem) => !busyOutsideSleeves().has(ownedItem.uid) && !state.sleeves.some((other) => other !== slot && other?.itemUid === ownedItem.uid)) || null;
   if (!item) return null;
   if (slot.itemUid !== item.uid) {
     slot.itemUid = item.uid;
@@ -5867,9 +5913,8 @@ function autoEquipIncubators() {
   const used = new Set();
   const picked = [];
   for (const item of candidates) {
-    const key = `${item.card.id}:${psaById(item.psa).id}`;
-    if (used.has(key)) continue;
-    used.add(key);
+    if (used.has(item.uid)) continue;
+    used.add(item.uid);
     picked.push(item);
     if (picked.length >= state.sleeves.length) break;
   }
@@ -6059,12 +6104,9 @@ function equipSleeve(slotIndex, itemUid) {
     .find((item) => item.uid === itemUid);
   if (!selectedItem) return;
   if (busyOutsideSleeves().has(selectedItem.uid)) return showToast("<strong>Carte occupée</strong><span>Elle est dans un labo de mutation ou en expédition.</span>");
-  const duplicatePsa = state.sleeves.some((otherSlot, index) => {
-    if (index === slotIndex) return false;
-    const otherItem = sleeveItem(otherSlot);
-    return otherItem && otherItem.card.id === selectedItem.card.id && psaById(otherItem.psa).id === psaById(selectedItem.psa).id;
-  });
-  if (duplicatePsa) return;
+  // Un exemplaire ne peut etre que dans un incubateur; ses doublons (meme carte, meme PSA) peuvent aller ailleurs.
+  const sameItemElsewhere = state.sleeves.some((otherSlot, index) => index !== slotIndex && sleeveItem(otherSlot)?.uid === selectedItem.uid);
+  if (sameItemElsewhere) return showToast("<strong>Déjà posée</strong><span>Cet exemplaire est déjà dans un autre incubateur.</span>");
   accrueSleeveIncome(Date.now(), { force: true });
   slot.cardId = selectedItem.card.id;
   slot.itemUid = selectedItem.uid;
@@ -6203,15 +6245,15 @@ function renderSleevePicker() {
   const index = state.sleevePickerSlot;
   if (ui.sleevePickerTitle) ui.sleevePickerTitle.textContent = `Poser une carte dans l'incubateur ${index + 1}`;
   const busy = busyOutsideSleeves();
-  const slottedByCardAndPsa = new Set(
+  const slottedUids = new Set(
     state.sleeves
       .map((slot, slotIndex) => slotIndex === index ? null : sleeveItem(slot))
       .filter(Boolean)
-      .map((item) => `${item.card.id}:${psaById(item.psa).id}`)
+      .map((item) => item.uid)
   );
   const items = [...state.binder.values()]
     .flatMap((entry) => sortedInventoryItems(entry))
-    .filter((item) => !slottedByCardAndPsa.has(`${item.card.id}:${psaById(item.psa).id}`) && !busy.has(item.uid))
+    .filter((item) => !slottedUids.has(item.uid) && !busy.has(item.uid))
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a) || a.card.name.localeCompare(b.card.name, "fr"))
     .slice(0, 180);
   ui.sleevePickerGrid.innerHTML = items.length ? items.map((item) => {
@@ -12473,11 +12515,12 @@ function renderAh() {
     tab.classList.toggle("active", tab.dataset.marketTab === ah.tab);
     if (tab.dataset.marketTab === "mine") {
       const count = ah.selling.length + ah.bidding.length;
-      tab.textContent = `Mes enchères${count ? ` (${count})` : ""}`;
+      tab.innerHTML = `Mes ventes${count ? ` <i class="tab-count">${count}</i>` : ""}`;
     }
   });
   if (ui.marketMessage) ui.marketMessage.textContent = ah.message || "";
-  const html = ah.tab === "sell" ? renderAhSell() : ah.tab === "mine" ? renderAhMine() : ah.tab === "history" ? renderAhRecent() : renderAhBrowse();
+  if (ah.tab === "history") ah.tab = "browse";
+  const html = ah.tab === "sell" ? renderAhSell() : ah.tab === "mine" ? renderAhMine() : renderAhBrowse() + renderAhRecent();
   ui.marketBody.innerHTML = html;
 }
 
@@ -12512,7 +12555,7 @@ function renderAhBrowse() {
   });
   const toolbar = `
     <div class="market-toolbar">
-      <input type="search" data-market-filter placeholder="Chercher une carte aux enchères" value="${escapeAttr(ah.filter)}" autocomplete="off" />
+      <input type="search" data-market-filter placeholder="Rechercher" value="${escapeAttr(ah.filter)}" autocomplete="off" />
       <select data-ah-psa aria-label="PSA minimum">
         <option value="">Tous PSA</option>
         ${[6, 7, 8, 9, 10].map((grade) => `<option value="${grade}" ${String(grade) === ah.psaFilter ? "selected" : ""}>PSA ${grade}+</option>`).join("")}
@@ -12527,7 +12570,7 @@ function renderAhBrowse() {
     </div>
   `;
   if (!rows.length) {
-    return `${toolbar}<div class="market-empty"><strong>${ah.listings.length ? "Aucun résultat" : "Aucune enchère pour l'instant"}</strong><span>Sois le premier à mettre une carte en vente dans l'onglet « Vendre ». Les ventes restent en ligne même quand tu es déconnecté.</span></div>`;
+    return `${toolbar}<div class="market-empty"><strong>${ah.listings.length ? "Aucun résultat" : "Aucune enchère pour l'instant"}</strong><span>Mets une carte en vente depuis « Vendre ».</span></div>`;
   }
   return toolbar + `<div class="market-grid">${rows.slice(0, 150).map(({ listing, item }, index) => {
     const mine = listing.sid === state.player.id;
@@ -12565,7 +12608,7 @@ function renderAhSell() {
     .sort((a, b) => itemFinalValue(b) - itemFinalValue(a))
     .slice(0, 120);
   const selected = findInventoryItem(ah.sellUid);
-  let form = `<p class="market-hint">Choisis une carte à mettre aux enchères. Comme dans WoW: tu fixes une mise à prix et (optionnel) un achat immédiat, tu paies un petit dépôt (rendu si ça se vend), et l'HDV prend 5 % de la vente. La vente continue même quand tu es hors ligne : l'argent ou la carte invendue arrivent dans ton courrier.</p>`;
+  let form = `<p class="market-hint">Choisis une carte. Tu fixes une mise à prix et un achat immédiat ; dépôt rendu si elle se vend.</p>`;
   if (selected) {
     const ref = itemFinalValue(selected);
     const market = ahMarketPrice(selected.card.id, psaById(selected.psa).id);
@@ -12599,7 +12642,7 @@ function renderAhSell() {
   }
   return `
     ${form}
-    <div class="market-toolbar"><input type="search" data-market-filter placeholder="Chercher dans ton inventaire" value="${escapeAttr(ah.filter)}" autocomplete="off" /></div>
+    <div class="market-toolbar"><input type="search" data-market-filter placeholder="Rechercher dans ton inventaire" value="${escapeAttr(ah.filter)}" autocomplete="off" /></div>
     <div class="owned-grid market-pick-grid">
       ${items.length ? items.map((item) => `
         <button class="owned-card ${psaVisualClass(item)}${item.mutation ? ` has-tag mutc-${item.mutation}` : ""} ${item.uid === ah.sellUid ? "selected" : ""}" type="button" data-market-pick="${escapeAttr(item.uid)}" title="${escapeAttr(item.card.name)} • ${psaLabel(item)}${item.mutation ? ` • ${escapeAttr(mutationById(item.mutation)?.label || "")}` : ""} • ${money(itemFinalValue(item))}">
@@ -12635,13 +12678,13 @@ function renderAhMine() {
       <span class="ah-flag ${leading ? "win" : "lose"}">${leading ? "Tu mènes" : "Surenchéri"}</span>
     `);
   }).join("")}</div>` : `<div class="market-empty"><span>Tu n'as aucune enchère en cours.</span></div>`;
-  return `<h3 class="market-subtitle">Mes ventes (${selling.length}/20)</h3>${sell}<h3 class="market-subtitle">Mes enchères</h3>${bids}`;
+  return `<h3 class="market-subtitle">En vente <i>${selling.length}/20</i></h3>${sell}<h3 class="market-subtitle">Mes enchères <i>${bidding.length}</i></h3>${bids}`;
 }
 
 function renderAhRecent() {
-  const rows = state.ah.recent.slice(0, 30);
-  if (!rows.length) return `<div class="market-empty"><strong>Aucune vente récente</strong><span>Les dernières ventes de tous les joueurs apparaîtront ici.</span></div>`;
-  return `<div class="market-history">${rows.map((row) => {
+  const rows = state.ah.recent.slice(0, 12);
+  if (!rows.length) return "";
+  return `<details class="market-recent" ${state.ah.recentOpen ? "open" : ""}><summary>Dernières ventes <i>${rows.length}</i></summary><div class="market-history">${rows.map((row) => {
     const card = state.cardsById.get(row.c);
     const date = new Date(row.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     return `
@@ -12652,7 +12695,7 @@ function renderAhRecent() {
         <b>${money(row.price)}</b>
       </article>
     `;
-  }).join("")}</div>`;
+  }).join("")}</div></details>`;
 }
 
 function setupAhEvents() {
@@ -12692,6 +12735,9 @@ function setupAhEvents() {
       renderAh();
     }
   });
+  ui.marketBody?.addEventListener("toggle", (event) => {
+    if (event.target.matches?.(".market-recent")) state.ah.recentOpen = event.target.open;
+  }, true);
   ui.marketBody?.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.matches("[data-ah-bid-input]")) ahBid(event.target.dataset.ahBidInput);
   });

@@ -7,3 +7,11 @@ build_booster_app_data.py
 .vercel
 .env*
 .claude/
+
+# TWA / APK
+twa/android.keystore
+twa/*.apk
+twa/*.aab
+twa/app/
+twa/build/
+twa/.gradle/

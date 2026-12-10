@@ -7,19 +7,19 @@
    ===================================================================== */
 
 html.neo {
-  --n-bg: #0a0b0d;
-  --n-bg-2: #0e1013;
-  --n-surface: #121418;
-  --n-surface-2: #181b20;
-  --n-surface-3: #1f232a;
-  --n-line: rgba(236, 235, 228, .09);
-  --n-line-2: rgba(236, 235, 228, .17);
-  --n-line-3: rgba(236, 235, 228, .32);
-  --n-ink: #eceae3;
-  --n-ink-2: #c4c3bc;
-  --n-muted: #7d8089;
+  --n-bg: #080c14;
+  --n-bg-2: #0c111c;
+  --n-surface: #111827;
+  --n-surface-2: #172033;
+  --n-surface-3: #1e2a40;
+  --n-line: rgba(170, 196, 255, .09);
+  --n-line-2: rgba(170, 196, 255, .16);
+  --n-line-3: rgba(170, 196, 255, .3);
+  --n-ink: #eef2fa;
+  --n-ink-2: #c2cadb;
+  --n-muted: #7a869e;
   --n-signal: #c8ff2e;
-  --n-signal-ink: #0a0b0d;
+  --n-signal-ink: #0a0f05;
   --n-signal-dim: rgba(200, 255, 46, .14);
   --n-hot: #ff5a1f;
   --n-gold: #ffc93c;
@@ -27,10 +27,14 @@ html.neo {
   --n-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
   --n-display: "DIN Condensed", "Avenir Next Condensed", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
   --n-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --n-r: 4px;
-  --n-r-lg: 6px;
+  --n-r: 12px;
+  --n-r-sm: 8px;
+  --n-r-lg: 18px;
   --n-tick: 9px;
-  --n-chamfer: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  --n-chamfer: inset(0 round 18px);
+  --n-blue: #4c8dff;
+  --n-glass: rgba(20, 30, 50, .62);
+  --n-glass-edge: rgba(170, 196, 255, .14);
 
   /* les anciens thèmes lisent ces variables: on les rebranche */
   --lg-font: var(--n-sans);
@@ -75,10 +79,15 @@ html.neo body {
 }
 html.neo body::before {
   background:
-    radial-gradient(rgba(236, 235, 228, .075) 1px, transparent 1.2px) 0 0 / 22px 22px,
-    linear-gradient(180deg, transparent 0, transparent 70%, rgba(0, 0, 0, .5) 100%),
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.5), transparent 60%),
+    radial-gradient(1px 1px at 68% 9%, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(1px 1px at 84% 42%, rgba(255,255,255,.3), transparent 60%),
+    radial-gradient(1px 1px at 31% 63%, rgba(255,255,255,.28), transparent 60%),
+    radial-gradient(1px 1px at 52% 86%, rgba(255,255,255,.25), transparent 60%),
+    radial-gradient(70% 50% at 50% -10%, rgba(76, 141, 255, .16), transparent 70%),
+    radial-gradient(50% 40% at 100% 100%, rgba(200, 255, 46, .045), transparent 70%),
     var(--n-bg) !important;
-  background-size: 22px 22px, 100% 100%, 100% 100% !important;
+  background-size: 100% 100% !important;
   animation: none !important;
   inset: 0 !important;
   filter: none !important;
@@ -125,7 +134,7 @@ html.neo body .kicker::before {
   display: inline-block;
   width: 6px !important;
   height: 6px !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   margin-right: 8px;
   background: var(--n-signal) !important;
   box-shadow: none !important;
@@ -206,7 +215,7 @@ html.neo body .score-strip > div {
   background: transparent !important;
   border: 0 !important;
   border-right: 1px solid var(--n-line) !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   padding: 10px 16px !important;
 }
 html.neo body .score-strip > div:last-child { border-right: 0 !important; }
@@ -221,7 +230,7 @@ html.neo body .score-strip strong {
 html.neo body .primary-button,
 html.neo body .flip-cta,
 html.neo body .casino-go {
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   clip-path: var(--n-chamfer);
   background: var(--n-signal) !important;
   background-image: none !important;
@@ -289,7 +298,7 @@ html.neo body .flip-picker-tabs {
 html.neo body .market-tabs button,
 html.neo body .casino-switch button,
 html.neo body .flip-picker-tabs button {
-  border-radius: 2px !important;
+  border-radius: var(--n-r-sm) !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -338,7 +347,7 @@ html.neo body .sidebar {
   background-image: none !important;
   border: 0 !important;
   border-right: 1px solid var(--n-line) !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -382,7 +391,7 @@ html.neo body .brand-lockup span {
   color: var(--n-muted) !important;
 }
 html.neo body .brand-lockup > div::after {
-  content: "v.141 / live";
+  content: "v.142 / live";
   display: block;
   margin-top: 2px;
   font: 500 9px/1 var(--n-mono);
@@ -398,7 +407,7 @@ html.neo body .profile-strip {
   padding: 8px !important;
 }
 html.neo body .profile-strip .avatar {
-  border-radius: 2px !important;
+  border-radius: var(--n-r-sm) !important;
   background: var(--n-surface-3) !important;
   border: 1px solid var(--n-line-2) !important;
   color: var(--n-ink) !important;
@@ -465,7 +474,7 @@ html.neo body .app-tabs .tab-button {
   min-height: 32px !important;
   padding: 6px 10px 6px 20px !important;
   border: 0 !important;
-  border-radius: 2px !important;
+  border-radius: var(--n-r-sm) !important;
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
@@ -505,7 +514,7 @@ html.neo body .loto-tab-button.has-news::after {
   top: calc(50% - 3px) !important;
   width: 6px !important;
   height: 6px !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   background: var(--n-hot) !important;
   box-shadow: none !important;
   transform: rotate(45deg);
@@ -519,7 +528,7 @@ html.neo body .tab-button.events-tab-button.is-event-live::after {
   content: "LIVE" !important;
   position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
   font: 600 9px/1 var(--n-mono); letter-spacing: .12em;
-  padding: 3px 4px; border: 1px solid currentColor; border-radius: 2px;
+  padding: 3px 4px; border: 1px solid currentColor; border-radius: var(--n-r-sm);
   color: var(--n-hot); background: none !important; width: auto !important; height: auto !important;
 }
 
@@ -560,7 +569,7 @@ html.neo body .pack-card::after {
   animation: none !important;
   transform: none !important;
   pointer-events: none !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   filter: none !important;
 }
 html.neo body .pack-card::before {
@@ -584,7 +593,7 @@ html.neo body .pack-card #packPrice {
   color: var(--n-ink) !important;
   background: transparent !important;
   border: 1px solid var(--n-line-3) !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
@@ -641,7 +650,7 @@ html.neo body .event-marquee-track span::before { content: "▲ "; }
     background: var(--n-bg) !important;
     border-right: 0 !important;
     border-bottom: 1px solid var(--n-line) !important;
-    border-radius: 0 !important;
+    border-radius: var(--n-r) !important;
     grid-template-columns: auto minmax(0, 1fr) auto auto auto !important;
     grid-template-rows: auto auto !important;
     padding: calc(8px + env(safe-area-inset-top)) 10px 0 !important;
@@ -664,7 +673,7 @@ html.neo body .event-marquee-track span::before { content: "▲ "; }
     display: block !important;
     margin: 4px -10px 0 !important;
     padding: 0 !important;
-    border-radius: 0 !important;
+    border-radius: var(--n-r) !important;
     border-top: 1px solid var(--n-line) !important;
     background: none !important;
     box-shadow: none !important;
@@ -687,7 +696,7 @@ html.neo body .event-marquee-track span::before { content: "▲ "; }
     min-width: 0 !important;
     min-height: 40px !important;
     padding: 0 12px !important;
-    border-radius: 0 !important;
+    border-radius: var(--n-r) !important;
     font-size: 12.5px !important;
     color: var(--n-muted) !important;
     background: transparent !important;
@@ -797,7 +806,7 @@ html.neo body .account-chip.is-guest .ui-icon { color: var(--n-signal) !importan
 html.neo body main button:not(.ring-pack):not(.roul-cell):not(.inc-dome):not(.wish-button):not(.primary-button):not(.flip-cta):not(.casino-go):not(.cap-ball) {
   border-radius: var(--n-r) !important;
 }
-html.neo body .primary-button, html.neo body .flip-cta, html.neo body .casino-go { border-radius: 0 !important; }
+html.neo body .primary-button, html.neo body .flip-cta, html.neo body .casino-go { border-radius: var(--n-r) !important; }
 
 /* rangées de filtres / modes (upgrade, inventaire, marché...) */
 html.neo body .upgrade-multipliers button,
@@ -867,8 +876,8 @@ html.neo body .collection-card.active {
   outline: 1px solid var(--n-signal) !important;
   outline-offset: -1px;
 }
-html.neo body .upg-check { background: var(--n-signal) !important; color: var(--n-signal-ink) !important; border-radius: 2px !important; box-shadow: none !important; }
-html.neo body .upg-arrow { background: var(--n-signal) !important; color: var(--n-signal-ink) !important; border-radius: 2px !important; font-family: var(--n-mono) !important; box-shadow: none !important; }
+html.neo body .upg-check { background: var(--n-signal) !important; color: var(--n-signal-ink) !important; border-radius: var(--n-r-sm) !important; box-shadow: none !important; }
+html.neo body .upg-arrow { background: var(--n-signal) !important; color: var(--n-signal-ink) !important; border-radius: var(--n-r-sm) !important; font-family: var(--n-mono) !important; box-shadow: none !important; }
 html.neo body .upg-pair { background: transparent !important; background-image: none !important; border: 1px dashed var(--n-line-2) !important; border-radius: var(--n-r) !important; box-shadow: none !important; }
 html.neo body .upg-pair .kicker, html.neo body .upg-pair small { color: var(--n-muted) !important; }
 
@@ -925,7 +934,7 @@ html.neo body .market-empty { border-style: dashed !important; background: trans
 html.neo body .loto-join { color: var(--n-signal-ink) !important; }
 html.neo body .pf-avatar { color: var(--n-ink) !important; border-radius: var(--n-r) !important; }
 html.neo body .prestige2-view b { color: inherit; }
-html.neo body .psa-table-row { border-radius: 2px !important; }
+html.neo body .psa-table-row { border-radius: var(--n-r-sm) !important; }
 html.neo body .market-tabs { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
 html.neo body .market-tabs button { flex: 1 0 auto !important; white-space: nowrap; padding-inline: 12px !important; }
 
@@ -963,7 +972,7 @@ html.neo body .pack-controls #openTen {
   border: 1px solid var(--n-line-3) !important;
   box-shadow: none !important;
   color: var(--n-ink) !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   clip-path: var(--n-chamfer);
 }
 html.neo body #openTen:hover:not(:disabled) { border-color: var(--n-signal) !important; color: var(--n-signal) !important; }
@@ -1035,7 +1044,7 @@ html.neo body .upgrade-modes button::after {
   font-weight: 700;
   color: var(--n-ink-2);
   border: 1px solid var(--n-line-2);
-  border-radius: 2px;
+  border-radius: var(--n-r-sm);
 }
 html.neo body .upgrade-modes button:not([data-count])::after { display: none; }
 html.neo body .upgrade-modes button:hover { border-color: var(--n-line-3) !important; color: var(--n-ink) !important; }
@@ -1072,7 +1081,7 @@ html.neo body .upgrade-toolbar .upgrade-ranges {
 html.neo body .upgrade-toolbar .upgrade-ranges button {
   border: 0 !important;
   border-right: 1px solid var(--n-line) !important;
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   min-height: 40px;
   padding: 0 12px !important;
 }
@@ -1168,7 +1177,7 @@ html.neo body .primary-button[disabled] {
 
 /* cinématique d'upgrade: fond graphite, anneau lime, verdict en bandeau */
 html.neo body .upgrade-overlay {
-  background: #0a0b0d !important;
+  background: var(--n-bg) !important;
   background-image:
     linear-gradient(var(--n-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--n-line) 1px, transparent 1px) !important;
@@ -1192,7 +1201,7 @@ html.neo body .upg-cine-needle i { border-top-color: var(--n-ink) !important; fi
 html.neo body .upg-cine-center b { font-family: var(--n-display) !important; font-weight: 700 !important; font-size: 52px !important; letter-spacing: 0 !important; color: var(--n-ink) !important; }
 html.neo body .upg-cine-center span { font-family: var(--n-mono) !important; font-size: 10px !important; letter-spacing: .14em; text-transform: uppercase; color: var(--n-muted) !important; }
 html.neo body .upg-cine-result b {
-  border-radius: 0 !important;
+  border-radius: var(--n-r) !important;
   clip-path: var(--n-chamfer);
   box-shadow: none !important;
   font-family: var(--n-display) !important;
@@ -1206,7 +1215,7 @@ html.neo body .upg-cine.is-fail .upg-cine-result b { background: var(--n-hot) !i
 html.neo body .upg-cine-result span { color: var(--n-ink-2) !important; font-family: var(--n-mono) !important; font-size: 13px; }
 /* l'éclat de réussite: lime au lieu d'un flash blanc */
 html.neo body .pack-burst::before { background: radial-gradient(circle, rgba(200, 255, 46, .55), rgba(200, 255, 46, .12) 40%, transparent 70%) !important; }
-html.neo body .pack-burst i { background: var(--n-signal) !important; box-shadow: none !important; border-radius: 0 !important; }
+html.neo body .pack-burst i { background: var(--n-signal) !important; box-shadow: none !important; border-radius: var(--n-r) !important; }
 html.neo body .pack-burst i:nth-child(3n) { background: var(--n-ink) !important; }
 html.neo body .pack-burst i:nth-child(4n) { background: var(--n-gold) !important; }
 
@@ -1271,7 +1280,7 @@ html.neo body .dg-footer {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 14px; align-items: stretch;
 }
 html.neo body .dg-footer .dg-stats { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 1px !important; background: var(--n-line); border: 1px solid var(--n-line); }
-html.neo body .dg-footer .dg-stats article { background: var(--n-bg-2) !important; border-radius: 0 !important; padding: 8px 10px !important; }
+html.neo body .dg-footer .dg-stats article { background: var(--n-bg-2) !important; border-radius: var(--n-r) !important; padding: 8px 10px !important; }
 html.neo body .dg-footer .dg-stats b { font-family: var(--n-mono); font-size: 14px !important; color: var(--n-ink); }
 html.neo body .dg-footer .dg-stats span { font-family: var(--n-mono); font-size: 10px !important; letter-spacing: .06em; text-transform: uppercase; color: var(--n-muted); opacity: 1 !important; }
 html.neo body .dg-footer .dg-stat-bonus b { color: var(--n-signal) !important; }
@@ -1296,11 +1305,11 @@ html.neo.xmas {
 html.neo.xmas .snow-canvas { display: block !important; opacity: .7 !important; z-index: 5 !important; }
 html.neo.xmas body::before {
   background:
-    radial-gradient(rgba(236, 235, 228, .075) 1px, transparent 1.2px) 0 0 / 22px 22px,
-    radial-gradient(60% 40% at 100% 0%, rgba(255, 59, 79, .09), transparent 70%),
-    radial-gradient(50% 40% at 0% 100%, rgba(31, 164, 99, .08), transparent 70%),
+    radial-gradient(70% 50% at 50% -10%, rgba(76, 141, 255, .14), transparent 70%),
+    radial-gradient(60% 40% at 100% 0%, rgba(255, 59, 79, .08), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgba(31, 164, 99, .07), transparent 70%),
     var(--n-bg) !important;
-  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100% !important;
+  background-size: 100% 100% !important;
 }
 html.neo.xmas body .brand-lockup > div { position: relative; }
 html.neo.xmas body .brand-lockup > div::after {
@@ -1361,3 +1370,353 @@ html.neo.low-perf:not(#lp) body textarea:focus {
     border-bottom: 2px solid var(--n-signal) !important;
   }
 }
+
+/* =====================================================================
+   NEO 2 — booster à ouvrir : sachet sombre en verre, teinté par la rareté
+   ===================================================================== */
+html.neo body #revealStage .open-pack { --tier: #8a93a6; --tier-2: #5b6578; }
+html.neo body #revealStage .open-pack.pack-rarity-hidden { --tier: #6b7a96; --tier-2: #3b4760; }
+html.neo body #revealStage .open-pack.pack-rarity-slate { --tier: #8a93a6; --tier-2: #4d5668; }
+html.neo body #revealStage .open-pack.pack-rarity-white { --tier: #f2f4f8; --tier-2: #9aa6bd; }
+html.neo body #revealStage .open-pack.pack-rarity-blue { --tier: #4c8dff; --tier-2: #2448b8; }
+html.neo body #revealStage .open-pack.pack-rarity-cyan { --tier: #34e0f0; --tier-2: #137f9e; }
+html.neo body #revealStage .open-pack.pack-rarity-green { --tier: #3ddc84; --tier-2: #14804a; }
+html.neo body #revealStage .open-pack.pack-rarity-yellow { --tier: #ffd23f; --tier-2: #b07a0c; }
+html.neo body #revealStage .open-pack.pack-rarity-purple { --tier: #a66bff; --tier-2: #5a2fb8; }
+html.neo body #revealStage .open-pack.pack-rarity-pink { --tier: #ff5fae; --tier-2: #a8236b; }
+html.neo body #revealStage .open-pack.pack-rarity-red { --tier: #ff4d5e; --tier-2: #a3192a; }
+html.neo body #revealStage .open-pack.pack-rarity-gold { --tier: #ffc93c; --tier-2: #a8730f; }
+html.neo body #revealStage .open-pack.pack-rarity-rainbow { --tier: #ff7ad9; --tier-2: #4cc3ff; }
+
+html.neo body #revealStage .open-pack {
+  -webkit-mask: none !important;
+  mask: none !important;
+  width: min(68vw, 270px) !important;
+  aspect-ratio: 5 / 8 !important;
+  padding: 34px 22px 26px !important;
+  gap: 10px !important;
+  grid-template-rows: auto 1fr auto auto auto !important;
+  border-radius: 22px !important;
+  border: 1px solid color-mix(in srgb, var(--tier) 45%, transparent) !important;
+  color: var(--n-ink) !important;
+  background:
+    radial-gradient(120% 75% at 50% 0%, color-mix(in srgb, var(--tier) 42%, transparent), transparent 64%),
+    radial-gradient(60% 30% at 50% 45%, color-mix(in srgb, var(--tier) 16%, transparent), transparent 70%),
+    radial-gradient(90% 50% at 50% 110%, color-mix(in srgb, var(--tier-2) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, #17223a 0%, #0d1424 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .12),
+    inset 0 0 0 1px rgba(255, 255, 255, .03),
+    0 24px 60px rgba(0, 0, 0, .55),
+    0 0 70px color-mix(in srgb, var(--tier) 28%, transparent) !important;
+  filter: none !important;
+  transition: border-color .25s ease, box-shadow .25s ease !important;
+}
+html.neo body #revealStage .open-pack.pack-rarity-rainbow {
+  border-color: transparent !important;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 122, 217, .3), transparent 62%),
+    radial-gradient(90% 50% at 50% 110%, rgba(76, 195, 255, .28), transparent 70%),
+    linear-gradient(180deg, #17223a, #0d1424) padding-box,
+    conic-gradient(from 0deg, #ff5fae, #ffd23f, #3ddc84, #34e0f0, #a66bff, #ff5fae) border-box !important;
+  border: 1.5px solid transparent !important;
+}
+/* cadre intérieur fin (remplace le motif) */
+html.neo body #revealStage .open-pack::before {
+  inset: 10px !important;
+  z-index: 0;
+  border-radius: 14px !important;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--tier) 22%, transparent) 0 1px, transparent 1px 7px) top / 100% 8px no-repeat,
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--tier) 22%, transparent) 0 1px, transparent 1px 7px) bottom / 100% 8px no-repeat !important;
+  border: 1px solid rgba(255, 255, 255, .07) !important;
+  opacity: 1 !important;
+  mix-blend-mode: normal !important;
+}
+html.neo body #revealStage .open-pack::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .07), transparent) !important;
+}
+html.neo body #revealStage .open-pack .pack-seal {
+  position: static !important;
+  grid-row: 1;
+  width: 34px !important;
+  height: 4px !important;
+  border-radius: 99px !important;
+  background: var(--tier) !important;
+  box-shadow: 0 0 14px var(--tier) !important;
+  opacity: .9;
+}
+html.neo body #revealStage .open-pack .open-pack-logo {
+  grid-row: 2;
+  align-self: center;
+  width: 96% !important;
+  max-height: 150px !important;
+  object-fit: contain;
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 8px 22px color-mix(in srgb, var(--tier) 35%, rgba(0,0,0,.5))) !important;
+}
+html.neo body #revealStage .open-pack strong {
+  grid-row: 3;
+  position: relative;
+  z-index: 1;
+  font-family: var(--n-sans) !important;
+  font-size: clamp(1.05rem, 4.4vw, 1.3rem) !important;
+  font-weight: 750 !important;
+  letter-spacing: 0 !important;
+  text-align: center;
+  line-height: 1.15;
+  color: var(--n-ink) !important;
+  text-shadow: none !important;
+}
+html.neo body #revealStage .open-pack span {
+  position: relative !important;
+  grid-row: 5;
+  bottom: auto !important;
+  left: auto !important;
+  translate: none !important;
+  z-index: 1;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-family: var(--n-mono) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: .14em !important;
+  text-transform: uppercase;
+  color: var(--n-ink-2) !important;
+}
+html.neo body #revealStage .open-pack span::before {
+  content: "";
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--tier);
+  box-shadow: 0 0 0 0 var(--tier);
+  animation: neoTapDot 1.6s ease-out infinite;
+}
+@keyframes neoTapDot {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tier) 70%, transparent); }
+  100% { box-shadow: 0 0 0 9px transparent; }
+}
+html.neo body #revealStage .open-pack:not(.is-cracking):hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    0 28px 70px rgba(0, 0, 0, .6),
+    0 0 100px color-mix(in srgb, var(--tier) 42%, transparent) !important;
+}
+html.neo body .reveal-burst { opacity: .16 !important; }
+html.neo body #revealOverlay.reveal-overlay {
+  background: radial-gradient(70% 55% at 50% 42%, rgba(30, 46, 80, .55), transparent 75%), rgba(5, 8, 14, .92) !important;
+}
+html.neo body #revealOverlay .tap-hint,
+html.neo body #revealOverlay #revealCounter {
+  font-family: var(--n-mono) !important;
+  letter-spacing: .1em !important;
+  color: var(--n-muted) !important;
+}
+
+/* =====================================================================
+   NEO 2 — Upgrade : multiplicateur posé entre les deux cartes
+   ===================================================================== */
+html.neo body .upg-pair {
+  grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr) !important;
+  gap: 6px !important;
+  padding: 14px 12px !important;
+  border: 1px solid var(--n-line) !important;
+  border-radius: var(--n-r-lg) !important;
+  background: var(--n-bg-2) !important;
+}
+html.neo body .upg-arrow {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px !important;
+  align-self: center;
+  background: none !important;
+  color: var(--n-ink) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+html.neo body .upg-arrow i {
+  display: block;
+  width: 1px;
+  height: 26px;
+  background: linear-gradient(180deg, transparent, var(--n-line-3), transparent);
+}
+html.neo body .upg-arrow b {
+  display: inline-block;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-family: var(--n-mono) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+  color: var(--n-signal) !important;
+}
+
+/* ========== NEO 2 — Hôtel des ventes minimaliste ========== */
+html.neo body .market-tabs {
+  background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--n-line) !important;
+  border-radius: 0 !important; padding: 0 !important; gap: 4px !important;
+}
+html.neo body .market-tabs button {
+  flex: 1 1 0 !important; min-height: 44px !important; border-radius: 0 !important;
+  background: transparent !important; font-size: 14px !important; font-weight: 650 !important;
+  display: inline-flex !important; align-items: center; justify-content: center; gap: 7px;
+  box-shadow: none !important; position: relative;
+}
+html.neo body .market-tabs button.active { background: transparent !important; color: var(--n-ink) !important; box-shadow: inset 0 -2px 0 var(--n-blue) !important; }
+html.neo body .market-tabs .tab-count,
+html.neo body .market-subtitle i,
+html.neo body .market-recent summary i {
+  font-style: normal; font-family: var(--n-mono); font-size: 11px; font-weight: 700;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: rgba(76,141,255,.16); color: #9cc0ff; letter-spacing: 0;
+}
+html.neo body .market-toolbar { display: grid !important; grid-template-columns: 1fr auto auto; gap: 8px !important; margin: 14px 0 !important; }
+html.neo body .market-toolbar input, html.neo body .market-toolbar select { min-height: 42px !important; border-radius: var(--n-r) !important; }
+html.neo body .market-empty {
+  border: 0 !important; background: transparent !important; padding: 48px 16px !important; text-align: center;
+  display: grid !important; gap: 6px; justify-items: center;
+}
+html.neo body .market-empty strong { font-family: inherit !important; text-transform: none !important; font-size: 16px !important; font-weight: 650 !important; }
+html.neo body .market-empty span { color: var(--n-muted) !important; font-size: 13px; }
+html.neo body .market-subtitle {
+  display: flex !important; align-items: center; gap: 8px; margin: 18px 2px 10px !important;
+  font: 600 11px/1 var(--n-mono) !important; letter-spacing: .14em !important; text-transform: uppercase; color: var(--n-muted) !important;
+}
+html.neo body .market-card {
+  background: var(--n-glass) !important; border: 1px solid var(--n-glass-edge) !important;
+  border-radius: var(--n-r-lg) !important; box-shadow: none !important;
+}
+html.neo body .market-card:hover { border-color: rgba(76,141,255,.45) !important; }
+html.neo body .market-recent {
+  margin-top: 18px; border-top: 1px solid var(--n-line); padding-top: 4px;
+}
+html.neo body .market-recent summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 2px;
+  font: 600 11px/1 var(--n-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--n-muted);
+}
+html.neo body .market-recent summary::-webkit-details-marker { display: none; }
+html.neo body .market-recent summary::after { content: "›"; margin-left: auto; font-size: 18px; transition: transform .2s; }
+html.neo body .market-recent[open] summary::after { transform: rotate(90deg); }
+html.neo body .market-recent .market-row {
+  background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--n-line) !important; border-radius: 0 !important;
+}
+html.neo body .market-recent .market-row b { color: var(--n-gold) !important; font-family: var(--n-mono); }
+html.neo body .market-footnote { color: var(--n-muted) !important; font-size: 11.5px !important; text-align: center; opacity: .8; }
+@media (max-width: 640px) {
+  html.neo body .market-toolbar { grid-template-columns: 1fr 1fr; }
+  html.neo body .market-toolbar input { grid-column: 1 / -1; }
+}
+
+/* =====================================================================
+   NEO 2 — surfaces en verre marine, arrondies (mix ref. mobile + PC)
+   Pas de backdrop-filter sur les grands panneaux : rendu stable et léger sur téléphone.
+   ===================================================================== */
+html.neo body :is(.arena-header, .view-header, .pack-zone, .results-section, .rules-panel, .sets-view,
+  .collection-view, .upgrade-view, .rarity-lab-view, .sleeve-view, .prestige-view, .achievements-view,
+  .trade-view, .market-view, .history-view, .dormant-card, .booster-ring, .booster-stage) {
+  background: linear-gradient(180deg, rgba(28,40,64,.66), rgba(16,24,40,.72)) !important;
+  border: 1px solid var(--n-glass-edge) !important;
+  border-radius: var(--n-r-lg) !important;
+}
+html.neo body .modal-card {
+  background: linear-gradient(180deg, #172238, #0f1727) !important;
+  border: 1px solid var(--n-glass-edge) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 30px 80px rgba(0,0,0,.55) !important;
+}
+/* en-têtes : plus de trait/guirlande, juste un titre net */
+html.neo body .arena-header, html.neo body .view-header,
+html.neo.xmas body .view-header { border-left: 1px solid var(--n-glass-edge) !important; }
+html.neo.xmas body .view-header {
+  background: linear-gradient(180deg, rgba(28,40,64,.66), rgba(16,24,40,.72)) !important;
+}
+html.neo body .view-header > span::before,
+html.neo body .kicker::before,
+html.neo body .ring-kicker::before { border-radius: 999px !important; background: var(--n-blue) !important; }
+html.neo body .view-header strong { font-family: var(--n-sans) !important; text-transform: none; font-weight: 700 !important; font-size: 15px !important; letter-spacing: 0 !important; }
+
+/* sidebar PC : rangée active surlignée en bleu (ref. PC) */
+@media (min-width: 761px) {
+  html.neo body .sidebar { background: rgba(10,15,26,.78) !important; border-right: 1px solid var(--n-glass-edge) !important; border-radius: 0 !important; }
+  html.neo body .app-tabs .tab-button { border-radius: 10px !important; min-height: 34px !important; }
+  html.neo body .app-tabs .tab-button.active,
+  html.neo body .app-tabs .tab-button.active:not(:disabled):hover {
+    background: linear-gradient(90deg, rgba(76,141,255,.28), rgba(76,141,255,.1)) !important;
+    box-shadow: inset 0 0 0 1px rgba(76,141,255,.42) !important;
+  }
+  html.neo body .app-tabs .tab-button.active::before { background: var(--n-blue) !important; border-radius: 999px; }
+}
+
+/* =====================================================================
+   NEO 2 — barre du bas mobile : verre flottant + orbe « Jouer » au centre
+   ===================================================================== */
+@media (max-width: 760px) {
+  html.neo body .app-shell { padding-bottom: calc(132px + env(safe-area-inset-bottom)) !important; }
+  html.neo body .sidebar { background: rgba(8,12,20,.94) !important; border-radius: 0 0 18px 18px !important; }
+  .pole-bar {
+    left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom));
+    padding: 0; height: 64px; align-items: center;
+    background: rgba(17,25,42,.92);
+    border: 1px solid var(--n-glass-edge); border-radius: 22px;
+    box-shadow: 0 12px 34px rgba(0,0,0,.5);
+  }
+  .pole-bar button { border-right: 0; min-height: 64px; font: 600 10px/1 var(--n-sans); letter-spacing: 0; text-transform: none; gap: 5px; }
+  .pole-bar button i { display: none; }
+  .pole-bar button.active { background: none; color: #fff; }
+  .pole-bar button.active::before { left: 30%; right: 30%; top: auto; bottom: 7px; height: 3px; border-radius: 3px; background: var(--n-blue); }
+  .pole-bar button[data-pole="collect"] { order: 1; }
+  .pole-bar button[data-pole="lab"] { order: 2; }
+  .pole-bar button[data-pole="play"] { order: 3; }
+  .pole-bar button[data-pole="market"] { order: 4; }
+  .pole-bar button[data-pole="me"] { order: 5; }
+  .pole-bar button[data-pole="play"] svg {
+    box-sizing: content-box; width: 24px; height: 24px; padding: 13px; margin-top: -34px;
+    border-radius: 50%; color: #0a1222;
+    background: radial-gradient(circle at 35% 30%, #a9c8ff, #4c8dff 55%, #2a5bd0);
+    box-shadow: 0 0 0 5px var(--n-bg), 0 8px 22px rgba(76,141,255,.55);
+  }
+  .pole-bar button[data-pole="play"].active::before { display: none; }
+  .pole-bar button[data-pole="play"].active { color: #9cc0ff; }
+  html.neo body .event-marquee { bottom: calc(104px + env(safe-area-inset-bottom)) !important; }
+  html.neo body .toast, html.neo body .toast-stack, html.neo body #toast { bottom: calc(134px + env(safe-area-inset-bottom)) !important; }
+  html.neo { scroll-padding-bottom: 100px; }
+  html.neo body .sidebar .app-tabs .tab-button.active:not([hidden]):not(.x) { box-shadow: inset 0 -2px 0 var(--n-blue) !important; }
+}
+
+/* low-perf : mêmes indicateurs en bleu, panneaux opaques */
+html.neo.low-perf:not(#lp) body .market-tabs button.active { border-bottom-color: var(--n-blue) !important; }
+html.neo.low-perf:not(#lp) body :is(.view-header, .arena-header, .market-view, .upgrade-view, .collection-view, .pack-zone) { background: var(--n-surface) !important; }
+html.neo.low-perf:not(#lp) .pole-bar { background: #111a2b; box-shadow: none; }
+
+/* ========== NEO 2 — bannière d'installation (PWA) ========== */
+.install-banner {
+  position: fixed; left: 10px; right: 10px; z-index: 1200;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px;
+  background: rgba(20,30,50,.97); border: 1px solid rgba(76,141,255,.4); border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(0,0,0,.55); color: #eef2fa; font-family: var(--n-sans, system-ui);
+  animation: neoInstallIn .35s ease-out;
+}
+.install-banner img { border-radius: 10px; flex: none; }
+.install-banner div { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.install-banner strong { font-size: 14px; }
+.install-banner span { font-size: 12px; color: #9aa6bd; line-height: 1.3; }
+.install-banner button { flex: none; min-height: 40px; border: 0; border-radius: 12px; font: 700 13px/1 inherit; cursor: pointer; }
+.install-banner [data-install-go] { padding: 0 14px; background: #4c8dff; color: #fff; }
+.install-banner [data-install-later] { width: 40px; background: transparent; color: #7a869e; font-size: 16px; }
+@keyframes neoInstallIn { from { transform: translateY(20px); opacity: 0; } }

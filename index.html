@@ -2,9 +2,16 @@
 <html lang="fr" class="neo">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>TCG Evolutions</title>
-    <meta name="theme-color" content="#0b0c0e" />
+    <meta name="theme-color" content="#080c14" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="TCG Evo" />
     <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin />
     <link rel="preload" href="app_data/booster-lite.json?v=20261209f" as="fetch" crossorigin />
     <script>try{if(localStorage.getItem("tcg-evolutions-perf")==="low")document.documentElement.classList.add("low-perf")}catch(e){}</script>
@@ -13,7 +20,7 @@
     <link rel="stylesheet" href="noel.css?v=noel-35" />
     <link rel="stylesheet" href="mutations.css?v=mut-1" />
     <link rel="stylesheet" href="mobile.css?v=m21" />
-    <link rel="stylesheet" href="neo.css?v=neo-1" />
+    <link rel="stylesheet" href="neo.css?v=neo-3" />
   </head>
   <body>
     <main class="app-shell">
@@ -600,15 +607,14 @@
           </label>
           <div class="market-balance"><span>Solde</span><strong id="marketBalance">0,00 €</strong></div>
           <nav class="market-tabs" aria-label="Marché">
-            <button type="button" class="active" data-market-tab="browse">Parcourir</button>
+            <button type="button" class="active" data-market-tab="browse">Acheter</button>
             <button type="button" data-market-tab="sell">Vendre</button>
-            <button type="button" data-market-tab="mine">Mes enchères</button>
-            <button type="button" data-market-tab="history">Ventes récentes</button>
+            <button type="button" data-market-tab="mine">Mes ventes</button>
           </nav>
         </div>
         <p id="marketMessage" class="market-message" role="status" aria-live="polite"></p>
         <div id="marketBody" class="market-body"></div>
-        <p class="market-footnote">Hôtel des ventes commun à tous les joueurs, ouvert 24 h/24 : tes ventes continuent quand tu es hors ligne. Argent des ventes, cartes gagnées, remboursements et invendus arrivent automatiquement par courrier. Dépôt rendu si la carte se vend, taxe de 5 % sur chaque vente.</p>
+        <p class="market-footnote">Ouvert 24 h/24, même hors ligne · gains et invendus arrivent par courrier · taxe 5 %</p>
       </section>
 
       <section class="history-view view-panel" data-panel="history">
@@ -668,6 +674,6 @@
     </div>
 
     <div id="loading" class="loading">Chargement des 21 426 cartes...</div>
-    <script src="game.js?v=glass-20261211y16" defer></script>
+    <script src="game.js?v=neo-20261210a" defer></script>
   </body>
 </html>
