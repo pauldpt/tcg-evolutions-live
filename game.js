@@ -3017,12 +3017,6 @@ function renderUpgrade() {
     button.classList.toggle("active", on);
     button.setAttribute("aria-selected", String(on));
   });
-  const mutCount = document.getElementById("upgradeMutCount");
-  if (mutCount) {
-    const locked = lockedItemUids();
-    const n = [...state.binder.values()].reduce((sum, entry) => sum + (entry.items || []).filter((item) => mutationById(item.mutation) && !locked.has(item.uid)).length, 0);
-    mutCount.textContent = n ? String(n) : "";
-  }
   const targetCount = document.getElementById("upgradeTargetCount");
   if (targetCount) targetCount.textContent = sourceItem ? `${state.upgradeTargetTotal || 0} possibles` : "";
   if (ui.upgradeStatus) {
