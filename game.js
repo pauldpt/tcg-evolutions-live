@@ -6678,15 +6678,22 @@ function flushSave() {
       pack: record.pack.map((item) => ({ id: item.card.id, count: item.count }))
     }))
   };
+  const raw = JSON.stringify({ ...save, signed: 1 });
+  // La partie en memoire part au compte meme si le navigateur ne peut plus l'ecrire (stockage plein):
+  // avant, on envoyait l'ancienne copie du stockage, refusee par le serveur, et la progression etait perdue.
+  state.lastSaveRaw = raw;
+  let localFailed = false;
   try {
-    writeSignedSave(JSON.stringify({ ...save, signed: 1 }));
+    writeSignedSave(raw);
     state.localSaveError = "";
   } catch (error) {
+    localFailed = true;
     state.localSaveError = error?.message || "stockage du navigateur plein ou bloqué";
     console.warn("Sauvegarde impossible", error);
   }
   queueCloudSync();
-  scheduleAccountSave();
+  // Copie locale impossible: le compte est la seule copie a jour, on l'envoie vite.
+  scheduleAccountSave(localFailed ? 2000 : undefined);
 }
 
 function queueCloudSync() {
@@ -6727,15 +6734,18 @@ function pruneSaveCopies({ keepLatestBackup = false } = {}) {
   window.localStorage.removeItem(LEGACY_SAVE_KEY);
 }
 function writeSignedSave(raw) {
+  const sig = saveSignature(raw);
   try {
     window.localStorage.setItem(SAVE_KEY, raw);
+    window.localStorage.setItem(SAVE_SIG_KEY, sig);
   } catch {
     // Stockage plein: on jette les copies locales (le compte garde la vraie partie) et on reessaie.
     pruneSaveCopies();
+    window.localStorage.removeItem(SAVE_SIG_KEY);
     window.localStorage.removeItem(SAVE_KEY);
     window.localStorage.setItem(SAVE_KEY, raw);
+    window.localStorage.setItem(SAVE_SIG_KEY, sig);
   }
-  window.localStorage.setItem(SAVE_SIG_KEY, saveSignature(raw));
 }
 function saveLooksTampered(raw, save) {
   const sig = window.localStorage.getItem(SAVE_SIG_KEY);
@@ -6764,13 +6774,13 @@ function recoverFromAccount() {
 
 function loadSave() {
   // Menage au demarrage: on ne garde que la derniere copie de secours (les comptes ont la vraie partie sur le serveur).
-  try { pruneSaveCopies({ keepLatestBackup: true }); } catch { /* ignore */ }
+  // Plus aucune copie pleine taille: avec une grosse collection, save + copie depassaient le stockage (~5 Mo).
+  try { pruneSaveCopies(); } catch { /* ignore */ }
   try {
     const raw = window.localStorage.getItem(SAVE_KEY) || window.localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return;
     const save = JSON.parse(raw);
     if (saveLooksTampered(raw, save)) {
-      try { window.localStorage.setItem(`${SAVE_KEY}-tampered-${Date.now()}`, raw); } catch { /* stockage plein */ }
       window.localStorage.removeItem(SAVE_KEY);
       window.localStorage.removeItem(SAVE_SIG_KEY);
       state.saveTampered = true;
@@ -6783,7 +6793,6 @@ function loadSave() {
       return;
     }
     if ((Number(save.season) || 1) < SAVE_SEASON) {
-      try { window.localStorage.setItem(`${SAVE_KEY}-season${Number(save.season) || 1}`, raw); } catch { /* stockage plein */ }
       window.localStorage.removeItem(SAVE_KEY);
       window.localStorage.removeItem(LEGACY_SAVE_KEY);
       state.seasonReset = true;
@@ -6895,12 +6904,6 @@ function loadSave() {
   } catch (error) {
     console.error("Sauvegarde illisible", error);
     if (readAccount()) recoverFromAccount();
-    try {
-      const raw = window.localStorage.getItem(SAVE_KEY);
-      if (raw) window.localStorage.setItem(`${SAVE_KEY}-backup-${Date.now()}`, raw);
-    } catch {
-      // stockage plein: tant pis pour la copie
-    }
   }
 }
 
@@ -11864,8 +11867,6 @@ function applyForcedSeason(season, name) {
   const current = String(state.account?.name || "").toLowerCase();
   if (current !== id || localSaveSeason() >= wanted) return;
   try {
-    const raw = window.localStorage.getItem(SAVE_KEY);
-    if (raw) window.localStorage.setItem(`${SAVE_KEY}-season${localSaveSeason() || 1}`, raw);
     window.localStorage.removeItem(SAVE_KEY);
     window.localStorage.removeItem(LEGACY_SAVE_KEY);
   } catch {
@@ -11898,7 +11899,7 @@ async function gunzipText(data) {
 }
 
 async function accountPayload() {
-  const raw = window.localStorage.getItem(SAVE_KEY) || "";
+  const raw = state.lastSaveRaw || window.localStorage.getItem(SAVE_KEY) || "";
   return gzipText(JSON.stringify({ v: 1, save: raw, player: state.player }));
 }
 
@@ -11958,15 +11959,9 @@ async function downloadAccountSave() {
   window.clearTimeout(state.saveTimer);
   window.clearTimeout(state.accountSaveTimer);
   const previous = window.localStorage.getItem(SAVE_KEY);
-  // Une seule copie de la partie de l'appareil (avant: une de plus a chaque chargement, jusqu'a saturer le stockage).
+  state.lastSaveRaw = null;
+  // Aucune copie pleine taille de la partie de l'appareil: elle saturait le stockage (le compte garde la vraie partie).
   try { pruneSaveCopies(); } catch { /* ignore */ }
-  if (previous) {
-    try {
-      window.localStorage.setItem(`${SAVE_KEY}-backup-${Date.now()}`, previous);
-    } catch {
-      // ignore
-    }
-  }
   if (decoded.save) {
     try {
       writeSignedSave(decoded.save);
